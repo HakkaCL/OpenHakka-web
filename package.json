@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@hakkacl/hakka": "^0.3.2",
+    "@hakkacl/hakka": "^0.3.3",
     "fflate": "^0.8.2",
     "lucide-react": "^0.469.0",
     "maplibre-gl": "^6.23.1",
