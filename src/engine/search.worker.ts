@@ -39,7 +39,7 @@ type OutgoingMessage =
       record: CharRecord | null;
     };
 
-const CACHE_NAME = "openhakka-search-v1";
+const CACHE_NAME = "openhakka-search-v2";
 
 const workerSelf = globalThis as unknown as {
   addEventListener: typeof globalThis.addEventListener;
@@ -160,6 +160,10 @@ function startInit(builtAt: string): void {
     return;
   }
   initialized = true;
+
+  if (typeof caches !== "undefined") {
+    void caches.delete("openhakka-search-v1").catch(() => {});
+  }
 
   // Word track: 3-tier progressive binary (hot -> core -> extended), with JSON fallback
   loadBinaryWordPipeline(builtAt).catch(() => {

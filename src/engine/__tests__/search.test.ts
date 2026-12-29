@@ -174,4 +174,118 @@ describe("SearchIndex incremental indexing and helpers", () => {
       expect(binIdx.search(q)).toEqual(jsonIdx.search(q));
     }
   });
+
+  it("matches alternate dialect readings, displays matched reading, and searches char pinyin", () => {
+    const multiRows: SearchRow[] = [
+      ...SAMPLE_WORDS,
+      [
+        "頭擺",
+        "头摆",
+        "tiu2 bai3",
+        "tiu bai",
+        (1 << 4) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9),
+        "B",
+        "第一次、初次",
+        "last time",
+        "第一次|上次",
+        "teu2 bai3|tio2 bai3",
+      ],
+    ];
+    const multiChars: Record<string, CharRecord> = {
+      ...SAMPLE_CHARS,
+      頭: {
+        r: { huiyang: ["teu2"], "shenzhen-baoan": ["tiu2"], xingning: ["tio2"] },
+        s: "头",
+        g: "B",
+        zh: "腦袋",
+        en: "head",
+      },
+    };
+
+    const idx = new SearchIndex();
+    idx.setCoreChars(multiChars);
+    idx.appendRows(multiRows);
+
+    const teuHit = idx.search("teu bai");
+    expect(teuHit[0].headword).toBe("頭擺");
+    expect(teuHit[0].primaryHpp).toBe("teu2 bai3");
+    expect(teuHit[0].match).toBe("pinyin");
+
+    expect(idx.search("teu2 bai3")[0].headword).toBe("頭擺");
+    expect(idx.search("teubai")[0].primaryHpp).toBe("teu2 bai3");
+    expect(idx.search("tio bai")[0].primaryHpp).toBe("tio2 bai3");
+    expect(idx.search("tiu bai")[0].primaryHpp).toBe("tiu2 bai3");
+
+    // Single-character multi-dialect pinyin search honors dialectBit
+    const charHits = idx.search("teu2", { type: "char" });
+    expect(charHits.some((r) => r.headword === "頭" && r.primaryHpp === "teu2")).toBe(true);
+    expect(idx.search("tio2", { type: "char" }).some((r) => r.headword === "頭")).toBe(true);
+    expect(idx.search("teu2", { type: "char", dialectBit: 1 << 8 })).toEqual([]);
+    expect(idx.search("tio2", { type: "char", dialectBit: 1 << 8 }).some((r) => r.headword === "頭")).toBe(true);
+
+    // OHB2 encode/decode exact parity with appendRows including altHppPipe column
+    const encoder = new TextEncoder();
+    const n = multiRows.length;
+    const colStrings: string[][] = Array.from({ length: 10 }, () => []);
+    const dMasks = new Uint32Array(n);
+    const metas = new Uint32Array(n);
+    const gradeCode = (g: string) => (g === "A" ? 0 : g === "B" ? 1 : g === "C" ? 2 : 3);
+    const gradeBonus = (g: string) => (g === "A" ? 180 : g === "B" ? 90 : g === "C" ? 35 : 0);
+    const popcount = (x: number) => {
+      let c = 0;
+      let v = x >>> 0;
+      while (v) {
+        c += v & 1;
+        v >>>= 1;
+      }
+      return c;
+    };
+    const fuzzyMap: Record<string, string> = { "sid fan": "sid van" };
+
+    for (let i = 0; i < n; i += 1) {
+      const [hw, simp, hpp, tone, dm, g, zh, en, md, alt = ""] = multiRows[i];
+      const fk = fuzzyMap[tone] ?? tone;
+      const zc = zh.replace(/「[^」]*」/g, "");
+      const dc = popcount(dm);
+      const len = [...hw].length;
+      const bonus = gradeBonus(g) + Math.min(100, dc * 12);
+      dMasks[i] = dm >>> 0;
+      metas[i] = (gradeCode(g) & 3) | ((dc & 0x3f) << 2) | ((len & 0xff) << 8) | ((bonus & 0xffff) << 16);
+      colStrings[0].push(hw);
+      colStrings[1].push(simp);
+      colStrings[2].push(hpp);
+      colStrings[3].push(tone);
+      colStrings[4].push(fk === tone ? "" : fk);
+      colStrings[5].push(zh);
+      colStrings[6].push(zc === zh ? "" : zc);
+      colStrings[7].push(en);
+      colStrings[8].push(md);
+      colStrings[9].push(alt);
+    }
+
+    const colBytes = colStrings.map((arr) =>
+      arr.every((s) => s === "") ? new Uint8Array(0) : encoder.encode(arr.join("\0")),
+    );
+    const totalBytes = 48 + n * 8 + colBytes.reduce((acc, b) => acc + b.length, 0);
+    const out = new Uint8Array(totalBytes);
+    const header = new Uint32Array(out.buffer, 0, 12);
+    header[0] = 0x3242484f;
+    header[1] = n;
+    for (let c = 0; c < 10; c += 1) header[2 + c] = colBytes[c].length;
+    out.set(new Uint8Array(dMasks.buffer), 48);
+    out.set(new Uint8Array(metas.buffer), 48 + n * 4);
+    let off = 48 + n * 8;
+    for (let c = 0; c < 10; c += 1) {
+      out.set(colBytes[c], off);
+      off += colBytes[c].length;
+    }
+
+    const binIdx = new SearchIndex();
+    binIdx.setCoreChars(multiChars);
+    expect(binIdx.appendBinary(out.buffer)).toBe(n);
+
+    for (const q of ["teu bai", "teu2 bai3", "teubai", "tio bai", "tiu bai", "teu2", "tio2", "sit van"]) {
+      expect(binIdx.search(q)).toEqual(idx.search(q));
+    }
+  });
 });

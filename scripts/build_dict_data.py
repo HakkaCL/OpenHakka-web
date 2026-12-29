@@ -330,14 +330,14 @@ def fuzzy_pinyin_key(raw: str) -> str:
     return " ".join(out)
 
 
-def encode_ohb1(rows: list[list[object]]) -> bytes:
-    """Encode search rows into compact OHB1 columnar binary format."""
+def encode_ohb2(rows: list[list[object]]) -> bytes:
+    """Encode search rows into compact OHB2 columnar binary format (adds alt_hpp column)."""
     n = len(rows)
     grade_code = {"A": 0, "B": 1, "C": 2, "U": 3}
     grade_bonus = {"A": 180, "B": 90, "C": 35, "U": 0}
     d_masks: list[int] = []
     metas: list[int] = []
-    cols: list[list[str]] = [[] for _ in range(9)]
+    cols: list[list[str]] = [[] for _ in range(10)]
 
     for row in rows:
         hw = str(row[0]).replace("\0", "")
@@ -349,6 +349,7 @@ def encode_ohb1(rows: list[list[object]]) -> bytes:
         zh = str(row[6]).replace("\0", "")
         en = str(row[7]).replace("\0", "")
         md = str(row[8]).replace("\0", "")
+        alt = str(row[9]).replace("\0", "") if len(row) > 9 else ""
 
         fk = fuzzy_pinyin_key(tone)
         zc = re.sub(r"「[^」]*」", "", zh) if zh else ""
@@ -369,12 +370,13 @@ def encode_ohb1(rows: list[list[object]]) -> bytes:
         cols[6].append("" if zc == zh else zc)
         cols[7].append(en)
         cols[8].append(md)
+        cols[9].append(alt)
 
     col_blobs = [
         b"" if all(s == "" for s in col) else "\0".join(col).encode("utf-8")
         for col in cols
     ]
-    header = struct.pack("<11I", 0x3142484F, n, *(len(b) for b in col_blobs))
+    header = struct.pack("<12I", 0x3242484F, n, *(len(b) for b in col_blobs))
     d_mask_buf = struct.pack(f"<{n}I", *d_masks) if n else b""
     meta_buf = struct.pack(f"<{n}I", *metas) if n else b""
     return b"".join([header, d_mask_buf, meta_buf, *col_blobs])
@@ -1523,7 +1525,17 @@ def main() -> None:
             rich["ex"] = examples
         word_buckets[bidx][w] = rich
 
-        # Search row: [hw, simp_or_empty, primary_pron, toneless, d_mask, grade, gloss_zh, gloss_en, md_pipe]
+        # Search row: [hw, simp_or_empty, primary_pron, toneless, d_mask, grade, gloss_zh, gloss_en, md_pipe, alt_hpp_pipe?]
+        seen_prons: set[str] = {primary_pron} if primary_pron else set()
+        alt_prons: list[str] = []
+        for _slug, recs in dmap.items():
+            for r in recs:
+                p = str(r["p"]).strip()
+                if p and p not in seen_prons:
+                    seen_prons.add(p)
+                    alt_prons.append(p)
+        alt_pipe = "|".join(alt_prons)
+
         snippet_en = en_gloss[:90]
         md_pipe = "|".join(dict.fromkeys(mandarin_keys))[:50]
         s_row: list[object] = [
@@ -1537,6 +1549,8 @@ def main() -> None:
             snippet_en,
             md_pipe,
         ]
+        if alt_pipe:
+            s_row.append(alt_pipe)
         if final_grade in ("A", "B") or field_pts >= 2 or (d_mask & 1):
             search_core.append(s_row)
         else:
@@ -1730,9 +1744,9 @@ def main() -> None:
     hot_hw_set = {str(r[0]) for r in search_hot}
     search_core_rest = [r for r in search_core if str(r[0]) not in hot_hw_set]
 
-    (OUT_DIR / "search_hot.bin").write_bytes(encode_ohb1(search_hot))
-    (OUT_DIR / "search_core.bin").write_bytes(encode_ohb1(search_core_rest))
-    (OUT_DIR / "search_extended.bin").write_bytes(encode_ohb1(search_extended))
+    (OUT_DIR / "search_hot.bin").write_bytes(encode_ohb2(search_hot))
+    (OUT_DIR / "search_core.bin").write_bytes(encode_ohb2(search_core_rest))
+    (OUT_DIR / "search_extended.bin").write_bytes(encode_ohb2(search_extended))
     (OUT_DIR / "review_queue.json").write_text(
         json.dumps(
             {

@@ -33,12 +33,28 @@ export interface SidebarCharPreview {
   grade?: QualityGrade;
 }
 
+interface AltPronEntry {
+  raw: string;
+  low: string;
+  noSpace: string;
+  toneless: string;
+  tonelessNoSpace: string;
+  fuzzy: string;
+}
+
+interface CharPyHit {
+  ch: string;
+  hpp: string;
+  dMask: number;
+}
+
 interface HeapItem {
   score: number;
   len: number;
   headword: string;
   docId: number; // -1 for char results
   match: MatchKind;
+  matchedHpp?: string;
   charItem?: SearchResultItem;
 }
 
@@ -48,8 +64,48 @@ const QUOTE_RE = /「[^」]*」/g;
 const EN_WORD_RE = /[a-z0-9]+/g;
 const WS_RE = /\s+/g;
 const OHB1_MAGIC = 0x3142484f;
+const OHB2_MAGIC = 0x3242484f;
 const GRADE_CODES: QualityGrade[] = ["A", "B", "C", "U"];
 const TEXT_DECODER = new TextDecoder();
+
+// Matches CORE_DIALECTS bit ordering in scripts/build_dict_data.py
+const DIALECT_SLUG_BIT: Record<string, number> = {
+  huiyang: 1 << 0,
+  "huiyang-1987": 1 << 1,
+  "huiyang-danshui": 1 << 2,
+  "hongkong-newterritories": 1 << 3,
+  "shenzhen-baoan": 1 << 4,
+  "huidong-daling": 1 << 5,
+  meixian: 1 << 6,
+  "dabu-baihou": 1 << 7,
+  xingning: 1 << 8,
+  wuhua: 1 << 9,
+  changting: 1 << 10,
+};
+
+function parseAltProns(altPipe: string): AltPronEntry[] | null {
+  if (!altPipe) return null;
+  const parts = altPipe.split("|");
+  const out: AltPronEntry[] = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const raw = parts[i].trim();
+    if (!raw) continue;
+    const low = raw.toLowerCase();
+    const toneless = low
+      .split(WS_RE)
+      .map((t) => stripTone(t))
+      .join(" ");
+    out.push({
+      raw,
+      low,
+      noSpace: low.replace(WS_RE, ""),
+      toneless,
+      tonelessNoSpace: toneless.replace(WS_RE, ""),
+      fuzzy: fuzzyPinyinKey(toneless),
+    });
+  }
+  return out.length > 0 ? out : null;
+}
 
 function popcount(n: number): number {
   let c = 0;
@@ -157,7 +213,9 @@ export class SearchIndex {
 
   private hppLow: string[] = [];
   private hppNoSpace: string[] = [];
+  private tonelessNoSpace: string[] = [];
   private fuzzyKey: string[] = [];
+  private altProns: Array<AltPronEntry[] | null> = [];
   private zhClean: string[] = [];
   private enLow: string[] = [];
   private mdPadded: string[] = [];
@@ -174,6 +232,10 @@ export class SearchIndex {
   private enWordIdx = new Map<string, number[]>();
   private enTriIdx = new Map<string, number[]>();
 
+  private charPyExact = new Map<string, CharPyHit[]>();
+  private charPyToneless = new Map<string, CharPyHit[]>();
+  private charPyFuzzy = new Map<string, CharPyHit[]>();
+
   private visited = new Uint32Array(0);
   private visitStamp = 0;
 
@@ -187,7 +249,9 @@ export class SearchIndex {
     hppLow: string,
     hppNS: string,
     toneless: string,
+    tonelessNS: string,
     fk: string,
+    alts: AltPronEntry[] | null,
     zhClean: string,
     enLow: string,
     mdPipe: string,
@@ -202,15 +266,33 @@ export class SearchIndex {
       }
     }
 
-    for (const p of [toneless, hppLow, hppNS]) {
-      if (!p) continue;
+    const indexPyVariant = (p: string) => {
+      if (!p) return;
       addPosting(this.pyP1, p.slice(0, 1), id);
       if (p.length >= 2) addPosting(this.pyP2, p.slice(0, 2), id);
       if (p.length >= 3) addPosting(this.pyP3, p.slice(0, 3), id);
-    }
+    };
+    const indexFuzzyVariant = (f: string) => {
+      if (f.length === 2) addPosting(this.fuzzyExact, f, id);
+      if (f.length >= 3) addPosting(this.fuzzyP3, f.slice(0, 3), id);
+    };
 
-    if (fk.length === 2) addPosting(this.fuzzyExact, fk, id);
-    if (fk.length >= 3) addPosting(this.fuzzyP3, fk.slice(0, 3), id);
+    indexPyVariant(toneless);
+    indexPyVariant(tonelessNS);
+    indexPyVariant(hppLow);
+    indexPyVariant(hppNS);
+    indexFuzzyVariant(fk);
+
+    if (alts) {
+      for (let a = 0; a < alts.length; a += 1) {
+        const alt = alts[a];
+        indexPyVariant(alt.toneless);
+        indexPyVariant(alt.tonelessNoSpace);
+        indexPyVariant(alt.low);
+        indexPyVariant(alt.noSpace);
+        indexFuzzyVariant(alt.fuzzy);
+      }
+    }
 
     if (enLow) {
       const words = enLow.match(EN_WORD_RE);
@@ -240,16 +322,21 @@ export class SearchIndex {
       this.rows.push(row);
 
       const [, simp, primaryHpp, toneless, dMask, grade, zhSnip, enSnip, mdPipe] = row;
+      const altPipe = row[9] ?? "";
       const hppLow = primaryHpp.toLowerCase();
       const hppNS = hppLow.replace(WS_RE, "");
+      const tonelessNS = toneless.replace(WS_RE, "");
       const fk = fuzzyPinyinKey(toneless);
+      const alts = parseAltProns(altPipe);
       const zhClean = zhSnip ? zhSnip.replace(QUOTE_RE, "") : "";
       const enLow = enSnip ? enSnip.toLowerCase() : "";
       const dc = popcount(dMask);
 
       this.hppLow.push(hppLow);
       this.hppNoSpace.push(hppNS);
+      this.tonelessNoSpace.push(tonelessNS);
       this.fuzzyKey.push(fk);
+      this.altProns.push(alts);
       this.zhClean.push(zhClean);
       this.enLow.push(enLow);
       this.mdPadded.push(mdPipe ? `|${mdPipe}|` : "");
@@ -257,7 +344,7 @@ export class SearchIndex {
       this.baseBonus.push(gradeBonus(grade) + Math.min(100, dc * 12));
       this.hwLen.push([...hw].length);
 
-      this.indexRow(id, hw, simp, hppLow, hppNS, toneless, fk, zhClean, enLow, mdPipe);
+      this.indexRow(id, hw, simp, hppLow, hppNS, toneless, tonelessNS, fk, alts, zhClean, enLow, mdPipe);
     }
 
     this.visited = new Uint32Array(this.rows.length);
@@ -266,23 +353,31 @@ export class SearchIndex {
 
   appendBinary(buffer: ArrayBuffer): number {
     if (buffer.byteLength < 44) {
-      throw new Error("Invalid OHB1 binary search shard: truncated header");
+      throw new Error("Invalid OHB binary search shard: truncated header");
     }
-    const header = new Uint32Array(buffer, 0, 11);
-    if (header[0] !== OHB1_MAGIC) {
-      throw new Error("Invalid OHB1 binary search shard: bad magic");
+    const magicView = new Uint32Array(buffer, 0, 2);
+    const magic = magicView[0];
+    const isV2 = magic === OHB2_MAGIC;
+    if (!isV2 && magic !== OHB1_MAGIC) {
+      throw new Error("Invalid OHB binary search shard: bad magic");
     }
+    const colCount = isV2 ? 10 : 9;
+    const headerBytes = (2 + colCount) * 4;
+    if (buffer.byteLength < headerBytes) {
+      throw new Error("Invalid OHB binary search shard: truncated header");
+    }
+    const header = new Uint32Array(buffer, 0, 2 + colCount);
     const n = header[1];
     if (n === 0) return 0;
 
-    let off = 44;
+    let off = headerBytes;
     const dMaskView = new Uint32Array(buffer, off, n);
     off += n * 4;
     const metaView = new Uint32Array(buffer, off, n);
     off += n * 4;
 
-    const cols: Array<string[] | null> = new Array(9);
-    for (let c = 0; c < 9; c += 1) {
+    const cols: Array<string[] | null> = new Array(colCount);
+    for (let c = 0; c < colCount; c += 1) {
       const len = header[2 + c];
       if (len === 0) {
         cols[c] = null;
@@ -301,6 +396,7 @@ export class SearchIndex {
     const zcDiffCol = cols[6];
     const enCol = cols[7];
     const mdCol = cols[8];
+    const altCol = isV2 ? cols[9] : null;
 
     let added = 0;
     for (let r = 0; r < n; r += 1) {
@@ -316,6 +412,7 @@ export class SearchIndex {
       const zcDiff = zcDiffCol ? zcDiffCol[r] : "";
       const enSnip = enCol ? enCol[r] : "";
       const mdPipe = mdCol ? mdCol[r] : "";
+      const altPipe = altCol ? altCol[r] : "";
 
       const dMask = dMaskView[r];
       const meta = metaView[r];
@@ -325,17 +422,24 @@ export class SearchIndex {
       const baseBonus = (meta >>> 16) & 0xffff;
 
       const id = this.rows.length;
-      this.rows.push([hw, simp, primaryHpp, toneless, dMask, grade, zhSnip, enSnip, mdPipe]);
+      const rowTuple: SearchRow = altPipe
+        ? [hw, simp, primaryHpp, toneless, dMask, grade, zhSnip, enSnip, mdPipe, altPipe]
+        : [hw, simp, primaryHpp, toneless, dMask, grade, zhSnip, enSnip, mdPipe];
+      this.rows.push(rowTuple);
 
       const hppLow = primaryHpp.toLowerCase();
       const hppNS = hppLow.replace(WS_RE, "");
+      const tonelessNS = toneless.replace(WS_RE, "");
       const fk = fkDiff || toneless;
+      const alts = parseAltProns(altPipe);
       const zhClean = zcDiff || zhSnip;
       const enLow = enSnip ? enSnip.toLowerCase() : "";
 
       this.hppLow.push(hppLow);
       this.hppNoSpace.push(hppNS);
+      this.tonelessNoSpace.push(tonelessNS);
       this.fuzzyKey.push(fk);
+      this.altProns.push(alts);
       this.zhClean.push(zhClean);
       this.enLow.push(enLow);
       this.mdPadded.push(mdPipe ? `|${mdPipe}|` : "");
@@ -343,7 +447,7 @@ export class SearchIndex {
       this.baseBonus.push(baseBonus);
       this.hwLen.push(hwLen);
 
-      this.indexRow(id, hw, simp, hppLow, hppNS, toneless, fk, zhClean, enLow, mdPipe);
+      this.indexRow(id, hw, simp, hppLow, hppNS, toneless, tonelessNS, fk, alts, zhClean, enLow, mdPipe);
       added += 1;
     }
 
@@ -354,16 +458,44 @@ export class SearchIndex {
 
   setCoreChars(coreChars: Record<string, CharRecord>, externalSimpTrad?: Record<string, string>): void {
     this.coreChars = coreChars;
-    if (externalSimpTrad) {
-      this.simpTrad = externalSimpTrad;
-      return;
-    }
+    this.charPyExact.clear();
+    this.charPyToneless.clear();
+    this.charPyFuzzy.clear();
+
+    const addCharHit = (map: Map<string, CharPyHit[]>, key: string, hit: CharPyHit) => {
+      if (!key) return;
+      const list = map.get(key);
+      if (!list) map.set(key, [hit]);
+      else list.push(hit);
+    };
+
     const map: Record<string, string> = {};
     for (const [ch, rec] of Object.entries(coreChars)) {
-      if (rec.t && rec.t !== ch) map[ch] = rec.t;
-      if (rec.s && rec.s !== ch && !map[rec.s]) map[rec.s] = ch;
+      if (!externalSimpTrad) {
+        if (rec.t && rec.t !== ch) map[ch] = rec.t;
+        if (rec.s && rec.s !== ch && !map[rec.s]) map[rec.s] = ch;
+      }
+      if (!rec.r) continue;
+      const readingMasks = new Map<string, number>();
+      for (const [slug, rlist] of Object.entries(rec.r)) {
+        const bit = DIALECT_SLUG_BIT[slug] ?? 0;
+        for (let i = 0; i < rlist.length; i += 1) {
+          const hpp = rlist[i]?.trim();
+          if (!hpp) continue;
+          readingMasks.set(hpp, (readingMasks.get(hpp) ?? 0) | bit);
+        }
+      }
+      for (const [hpp, dMask] of readingMasks.entries()) {
+        const hit: CharPyHit = { ch, hpp, dMask };
+        const low = hpp.toLowerCase();
+        const toneless = stripTone(low);
+        const fk = fuzzyPinyinKey(toneless);
+        addCharHit(this.charPyExact, low, hit);
+        if (toneless) addCharHit(this.charPyToneless, toneless, hit);
+        if (fk.length >= 2) addCharHit(this.charPyFuzzy, fk, hit);
+      }
     }
-    this.simpTrad = map;
+    this.simpTrad = externalSimpTrad ?? map;
   }
 
   getChar(ch: string): CharRecord | null {
@@ -419,6 +551,53 @@ export class SearchIndex {
           };
           pushTopK(heap, { score: charScore, len: 1, headword: ch, docId: -1, match: "exact", charItem }, limit);
         }
+      }
+    } else if (filters.type !== "word" && qIsLatin && !qLower.includes(" ")) {
+      // Single-syllable multi-dialect character pinyin lookup
+      const bestByChar = new Map<string, { score: number; match: MatchKind; hpp: string; dMask: number }>();
+      const considerCharHits = (hits: CharPyHit[] | undefined, baseScore: number, match: MatchKind) => {
+        if (!hits) return;
+        for (let k = 0; k < hits.length; k += 1) {
+          const hit = hits[k];
+          if (dialectBit != null && (hit.dMask & dialectBit) === 0) continue;
+          const prev = bestByChar.get(hit.ch);
+          if (!prev || baseScore > prev.score) {
+            bestByChar.set(hit.ch, { score: baseScore, match, hpp: hit.hpp, dMask: hit.dMask });
+          }
+        }
+      };
+
+      considerCharHits(this.charPyExact.get(qLower), 920, "pinyin");
+      considerCharHits(this.charPyToneless.get(qNoTone), 800, "pinyin");
+      if (qFuzzy.length >= 2) {
+        considerCharHits(this.charPyFuzzy.get(qFuzzy), 640, "fuzzy");
+      }
+
+      for (const [ch, best] of bestByChar.entries()) {
+        const rec = this.coreChars[ch];
+        if (!rec) continue;
+        const charGrade = rec.g ?? (rec.mc ? "B" : "U");
+        if (gradeFilter && gradeFilter !== "ALL" && charGrade !== gradeFilter) continue;
+        const dc = Object.keys(rec.r ?? {}).length;
+        const totalScore = best.score + Math.round(gradeBonus(charGrade) / 4) + Math.min(40, dc * 4);
+        const charItem: SearchResultItem = {
+          kind: "char",
+          headword: ch,
+          simp: rec.s ?? "",
+          primaryHpp: best.hpp,
+          dialectMask: best.dMask,
+          dialectCount: dc,
+          grade: charGrade,
+          zhSnippet: rec.zh ?? (rec.mc ? `《廣韻》${rec.mc}` : ""),
+          enSnippet: rec.en ?? "",
+          match: best.match,
+          score: totalScore,
+        };
+        pushTopK(
+          heap,
+          { score: totalScore, len: 1, headword: ch, docId: -1, match: best.match, charItem },
+          limit,
+        );
       }
     }
 
@@ -534,6 +713,7 @@ export class SearchIndex {
 
         let match: MatchKind | null = null;
         let score = 0;
+        let matchedHpp: string | undefined;
 
         if (qHasHan) {
           if (hw === q || hw === qTrad || (simp && simp === q)) {
@@ -562,34 +742,60 @@ export class SearchIndex {
             }
           }
         } else {
+          const consider = (s: number, m: MatchKind, hp?: string) => {
+            if (s > score) {
+              score = s;
+              match = m;
+              matchedHpp = hp;
+            }
+          };
+
           const hwP = this.hppLow[i];
+          const hwNS = this.hppNoSpace[i];
+          const tlNS = this.tonelessNoSpace[i];
           const enLow = this.enLow[i];
           const fk = this.fuzzyKey[i];
+
           if (hwP === qLower || toneless === qNoTone) {
-            match = "pinyin";
-            score = 1080;
-          } else if (this.hppNoSpace[i] === qNoSpace) {
-            match = "pinyin";
-            score = 1020;
-          } else if (enLow && enLow.includes(qLower)) {
-            if (wordBoundary!.test(enLow)) {
-              match = "english";
-              score = grade === "A" ? 990 : 840;
-            } else if (qLower.length >= 3) {
-              match = "english";
-              score = 600;
+            consider(1080, "pinyin");
+          } else if (hwNS === qNoSpace || tlNS === qNoSpace) {
+            consider(1020, "pinyin");
+          } else if (toneless.startsWith(qNoTone) || hwP.startsWith(qLower)) {
+            consider(760, "pinyin");
+          } else if (qFuzzy.length >= 2) {
+            if (fk === qFuzzy) {
+              consider(710, "fuzzy");
+            } else if (qFuzzy.length >= 3 && fk.startsWith(qFuzzy)) {
+              consider(540, "fuzzy");
             }
           }
-          if (!match && (toneless.startsWith(qNoTone) || hwP.startsWith(qLower))) {
-            match = "pinyin";
-            score = 760;
-          } else if (!match && qFuzzy.length >= 2) {
-            if (fk === qFuzzy) {
-              match = "fuzzy";
-              score = 710;
-            } else if (qFuzzy.length >= 3 && fk.startsWith(qFuzzy)) {
-              match = "fuzzy";
-              score = 540;
+
+          const alts = this.altProns[i];
+          if (alts) {
+            for (let a = 0; a < alts.length; a += 1) {
+              const alt = alts[a];
+              if (alt.low === qLower || alt.toneless === qNoTone) {
+                consider(1075, "pinyin", alt.raw);
+                break;
+              } else if (alt.noSpace === qNoSpace || alt.tonelessNoSpace === qNoSpace) {
+                consider(1015, "pinyin", alt.raw);
+              } else if (alt.toneless.startsWith(qNoTone) || alt.low.startsWith(qLower)) {
+                consider(755, "pinyin", alt.raw);
+              } else if (qFuzzy.length >= 2) {
+                if (alt.fuzzy === qFuzzy) {
+                  consider(705, "fuzzy", alt.raw);
+                } else if (qFuzzy.length >= 3 && alt.fuzzy.startsWith(qFuzzy)) {
+                  consider(535, "fuzzy", alt.raw);
+                }
+              }
+            }
+          }
+
+          if (enLow && enLow.includes(qLower)) {
+            if (wordBoundary!.test(enLow)) {
+              consider(grade === "A" ? 990 : 840, "english");
+            } else if (qLower.length >= 3) {
+              consider(600, "english");
             }
           }
         }
@@ -597,7 +803,11 @@ export class SearchIndex {
         if (!match) continue;
         const totalScore = score + this.baseBonus[i];
         if (heap.length >= limit && totalScore < heap[0].score) continue;
-        pushTopK(heap, { score: totalScore, len: this.hwLen[i], headword: hw, docId: i, match }, limit);
+        pushTopK(
+          heap,
+          { score: totalScore, len: this.hwLen[i], headword: hw, docId: i, match, matchedHpp },
+          limit,
+        );
       }
     }
 
@@ -615,7 +825,7 @@ export class SearchIndex {
           kind: "word",
           headword: hw,
           simp,
-          primaryHpp,
+          primaryHpp: item.matchedHpp || primaryHpp,
           dialectMask: dMask,
           dialectCount: this.dCount[docId],
           grade,

@@ -143,7 +143,7 @@ export interface WordRecord {
 
 /**
  * Compact search row tuple from search_core.json / search_extended.json:
- * [headword, simp, primaryHpp, toneless, dialectMask, grade, zhSnippet, enSnippet, mandarinPipe]
+ * [headword, simp, primaryHpp, toneless, dialectMask, grade, zhSnippet, enSnippet, mandarinPipe, altHppPipe?]
  */
 export type SearchRow = [
   string,
@@ -155,6 +155,7 @@ export type SearchRow = [
   string,
   string,
   string,
+  string?,
 ];
 
 export type CldfFormTuple = [number, string, string]; // [langIdx, value, ipa]
