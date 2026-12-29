@@ -820,7 +820,7 @@ def main() -> None:
     (OUT_DIR / "moe_nd").mkdir(parents=True, exist_ok=True)
     REVIEW_OUT_TSV.parent.mkdir(parents=True, exist_ok=True)
 
-    # 1. Fetch to-hakka simp/trad + compact runtime weights
+    # 1. Fetch to-hakka simp/trad + full runtime chars/words (v0.2.0)
     st_path = download_cached(gh_raw_url(REPOS["to-hakka"], "data/simp_trad.tsv"), "to_hakka_simp_trad.tsv")
     simp_trad: dict[str, str] = {}
     trad_to_simp: dict[str, str] = {}
@@ -830,18 +830,10 @@ def main() -> None:
             if len(s) == 1 and len(t) == 1:
                 simp_trad[s] = t
                 trad_to_simp.setdefault(t, s)
+    # Keep a clean snapshot of to-hakka's 1-to-1 bridge before CC-CEDICT extends simp_trad.
+    to_hakka_simp_trad: dict[str, str] = dict(simp_trad)
 
-    hy_runtime_weights: dict[str, int] = {}
-    hy_rt_words_path = download_cached(
-        gh_raw_url(REPOS["to-hakka"], "data/huiyang_words.tsv"), "to_hakka_huiyang_words_rt.tsv"
-    )
-    for line in hy_rt_words_path.read_text(encoding="utf-8").splitlines():
-        if not line or "\t" not in line:
-            continue
-        parts = line.split("\t")
-        if len(parts) >= 3 and parts[2].isdigit():
-            hy_runtime_weights[parts[0]] = int(parts[2])
-
+    hy_rt_chars: dict[str, list[str]] = {}
     hy_rt_tags: dict[str, str] = {}
     hy_rt_chars_path = download_cached(
         gh_raw_url(REPOS["to-hakka"], "data/huiyang_chars.tsv"), "to_hakka_huiyang_chars_rt.tsv"
@@ -850,8 +842,50 @@ def main() -> None:
         if not line or "\t" not in line:
             continue
         parts = line.split("\t")
-        if len(parts) >= 3 and parts[2]:
-            hy_rt_tags[parts[0]] = parts[2]
+        ch = parts[0].strip()
+        if len(ch) != 1:
+            continue
+        prons = [p.strip() for p in parts[1].split("|") if p.strip()]
+        if prons:
+            hy_rt_chars[ch] = prons
+        if len(parts) >= 3 and parts[2].strip():
+            hy_rt_tags[ch] = parts[2].strip()
+
+    def expand_hy_default_pron(word: str) -> str | None:
+        syls: list[str] = []
+        for ch in word:
+            c_prons = hy_rt_chars.get(ch)
+            if not c_prons:
+                trad = to_hakka_simp_trad.get(ch)
+                if trad:
+                    c_prons = hy_rt_chars.get(trad)
+            if not c_prons:
+                return None
+            syls.append(c_prons[0])
+        return " ".join(syls)
+
+    hy_runtime_weights: dict[str, int] = {}
+    hy_rt_words: dict[str, tuple[list[str], int]] = {}
+    hy_rt_words_path = download_cached(
+        gh_raw_url(REPOS["to-hakka"], "data/huiyang_words.tsv"), "to_hakka_huiyang_words_rt.tsv"
+    )
+    for line in hy_rt_words_path.read_text(encoding="utf-8").splitlines():
+        if not line or "\t" not in line:
+            continue
+        parts = line.split("\t")
+        w = parts[0].strip()
+        if not w:
+            continue
+        wt = int(parts[2]) if len(parts) >= 3 and parts[2].strip().isdigit() else 10
+        hy_runtime_weights[w] = wt
+        raw_prons = parts[1].strip() if len(parts) >= 2 else ""
+        if raw_prons:
+            prons = [re.sub(r"\s+", " ", p.strip()) for p in raw_prons.split("|") if p.strip()]
+        else:
+            expanded = expand_hy_default_pron(w)
+            prons = [expanded] if expanded else []
+        if prons:
+            hy_rt_words[w] = (prons, wt)
 
     # 2. Load curated A-grade glossary + OpenHakka pan-dialect original glossary + Zenodo 24754884 (CC BY-SA 4.0)
     glossary, synsets = load_curated_glossary(GLOSSARY_TSV)
@@ -1590,16 +1624,28 @@ def main() -> None:
 
     for d in CORE_DIALECTS:
         slug = str(d["slug"])
-        ann_payload = {
-            "dialect": slug,
-            "name": d["name"],
-            "toneValues": d["toneValues"],
-            "chars": annotator_chars[slug],
-            "charTags": annotator_char_tags[slug],
-            "words": {w: ps for w, (ps, _wt) in annotator_words[slug].items()},
-            "weights": {w: wt for w, (_ps, wt) in annotator_words[slug].items()},
-            "simpTrad": simp_trad,
-        }
+        if slug == "huiyang":
+            ann_payload = {
+                "dialect": slug,
+                "name": d["name"],
+                "toneValues": d["toneValues"],
+                "chars": hy_rt_chars,
+                "charTags": hy_rt_tags,
+                "words": {w: ps for w, (ps, _wt) in hy_rt_words.items()},
+                "weights": {w: wt for w, (_ps, wt) in hy_rt_words.items()},
+                "simpTrad": to_hakka_simp_trad,
+            }
+        else:
+            ann_payload = {
+                "dialect": slug,
+                "name": d["name"],
+                "toneValues": d["toneValues"],
+                "chars": annotator_chars[slug],
+                "charTags": annotator_char_tags[slug],
+                "words": {w: ps for w, (ps, _wt) in annotator_words[slug].items()},
+                "weights": {w: wt for w, (_ps, wt) in annotator_words[slug].items()},
+                "simpTrad": to_hakka_simp_trad,
+            }
         (OUT_DIR / "annotator" / f"{slug}.json").write_text(
             json.dumps(ann_payload, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",

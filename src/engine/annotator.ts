@@ -158,26 +158,18 @@ export function annotateText(
     const l = Array.from(w).length;
     if (l > maxWordLen) maxWordLen = l;
   }
-  if (maxWordLen > 12) maxWordLen = 12;
-
   type Span = { end: number; prons: string[]; source: TokenSource; word?: string };
   const dp: number[] = new Array(n + 1).fill(-Infinity);
   const back: Array<Span | null> = new Array(n + 1).fill(null);
   dp[n] = 0;
 
   for (let i = n - 1; i >= 0; i -= 1) {
-    // 1-char baseline step
-    const chRes = lookupChar(cps[i], lex, customChars);
-    let bestScore = (chRes.source === "custom" ? CUSTOM_WORD_WEIGHT : 0) + dp[i + 1];
-    let bestSpan: Span = {
-      end: i + 1,
-      prons: chRes.prons,
-      source: chRes.source,
-    };
+    let bestScore = -1;
+    let bestSpan: Span | null = null;
 
-    // Multi-char word candidates (length 2..maxWordLen)
+    // Multi-char word candidates (longest-first tie-breaking to match to-hakka v0.2.0)
     const upper = Math.min(maxWordLen, n - i);
-    for (let L = 2; L <= upper; L += 1) {
+    for (let L = upper; L >= 2; L -= 1) {
       const slice = cps.slice(i, i + L);
       const chunk = slice.join("");
       const wHit = lookupWord(chunk, slice, lex, customWords);
@@ -194,6 +186,18 @@ export function annotateText(
           word: chunk,
         };
       }
+    }
+
+    // 1-char step (matches to-hakka: word wins on exact tie, custom char still overrides)
+    const chRes = lookupChar(cps[i], lex, customChars);
+    const singleScore = (chRes.source === "custom" ? CUSTOM_WORD_WEIGHT : 0) + dp[i + 1];
+    if (bestSpan === null || singleScore > bestScore) {
+      bestScore = singleScore;
+      bestSpan = {
+        end: i + 1,
+        prons: chRes.prons,
+        source: chRes.source,
+      };
     }
 
     dp[i] = bestScore;
