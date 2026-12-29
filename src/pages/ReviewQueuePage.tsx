@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { CheckCircle2, Plus } from "lucide-react";
 import type { Manifest, NotationMode, ReviewQueueData } from "../types";
+import type { ContributionTrigger } from "../engine/contribution";
 import { loadReviewQueue } from "../engine/dataLoader";
 import { formatHppSequence } from "../engine/phonology";
+import type { SubmittedContribution } from "../engine/userStorage";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 
@@ -11,6 +13,8 @@ interface Props {
   notation: NotationMode;
   nlFuzzy: boolean;
   navigate: (path: string) => void;
+  openContribute: (trigger: ContributionTrigger) => void;
+  submittedMap: Record<string, SubmittedContribution>;
 }
 
 export function ReviewQueuePage(props: Props) {
@@ -56,11 +60,21 @@ export function ReviewQueuePage(props: Props) {
   return (
     <div className="min-h-[calc(100vh-120px)] bg-paper-elevated animate-rise">
       <div className="mx-auto max-w-[1060px] px-4 py-8 sm:px-6 sm:py-10 space-y-8">
-        <header className="space-y-2">
-          <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-            {t.reviewTitle}
-          </h1>
-          <p className="max-w-2xl text-sm text-ink-secondary">{t.reviewDesc}</p>
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              {t.reviewTitle}
+            </h1>
+            <p className="max-w-2xl text-sm text-ink-secondary">{t.reviewDesc}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => props.openContribute({ mode: "new-word", headword: "" })}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-seal px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-seal-hover"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {locale === "en" ? "New word" : locale === "zh-Hans" ? "贡献新词" : "貢獻新詞"}
+          </button>
         </header>
 
         {/* Single proportional coverage bar + inline tabular stats */}
@@ -132,14 +146,32 @@ export function ReviewQueuePage(props: Props) {
 
         {/* Borderless 2-column hairline list */}
         <div className="grid gap-x-10 sm:grid-cols-2">
-          {filtered.slice(0, 120).map((it) => {
-            const issueUrl = `https://github.com/HakkaCL/OpenHakka-web/issues/new?title=${encodeURIComponent(
-              `[新增 A 級釋義] ${it.w}`,
-            )}&body=${encodeURIComponent(
-              `詞頭：${it.w}\n共見田野點數：${it.pts}\n參考讀音：${Object.entries(it.d)
-                .map(([k, v]) => `${k}: ${v}`)
-                .join(", ")}\n\n普通話對應：\nEnglish：\n中文原創釋義：\n英文原創釋義：\n客語例句：\n`,
-            )}`;
+          {filtered.slice(0, 120).map((it, idx) => {
+            const sub = props.submittedMap[it.w];
+            const openItem = (targetIdx: number) => {
+              const target = filtered[targetIdx];
+              if (!target) return;
+              const findNextUnsubmitted = () => {
+                for (let j = targetIdx + 1; j < Math.min(filtered.length, 120); j += 1) {
+                  if (!props.submittedMap[filtered[j].w]) {
+                    openItem(j);
+                    return;
+                  }
+                }
+                if (targetIdx + 1 < Math.min(filtered.length, 120)) {
+                  openItem(targetIdx + 1);
+                } else {
+                  props.openContribute({ mode: "new-word", headword: "" });
+                }
+              };
+              props.openContribute({
+                mode: "new-gloss",
+                headword: target.w,
+                contextDialects: target.d,
+                fieldworkPts: target.pts,
+                onNext: findNextUnsubmitted,
+              });
+            };
             return (
               <div
                 key={it.w}
@@ -157,15 +189,25 @@ export function ReviewQueuePage(props: Props) {
                     <span className="font-mono text-[11px] text-ink-muted">
                       {it.pts} {locale === "en" ? "dialects" : locale === "zh-Hans" ? "点共见" : "點共見"}
                     </span>
-                    <a
-                      href={issueUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-seal hover:text-seal-hover"
-                    >
-                      {t.reviewSubmit}
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                    {sub ? (
+                      <a
+                        href={sub.issueUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full bg-malachite-soft px-2.5 py-0.5 text-[11px] font-medium text-malachite hover:opacity-80"
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        {locale === "en" ? `Submitted #${sub.issueNumber}` : `已提交 #${sub.issueNumber}`}
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openItem(idx)}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-seal hover:text-seal-hover"
+                      >
+                        {t.reviewSubmit}
+                      </button>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">

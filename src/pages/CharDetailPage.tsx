@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { Bookmark, ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronRight, ChevronUp, Flag } from "lucide-react";
 import type { CharRecord, CldfFormTuple, Manifest, MoeEntry, NotationMode } from "../types";
+import type { ContributionTrigger } from "../engine/contribution";
 import { loadCldfCharForms, loadMoeEntry } from "../engine/dataLoader";
 import { searchClient } from "../engine/searchClient";
 import { formatHppSequence } from "../engine/phonology";
@@ -26,6 +27,7 @@ interface Props {
   isBookmarked: boolean;
   onToggleBookmark: () => void;
   navigate: (path: string) => void;
+  openContribute: (trigger: ContributionTrigger) => void;
 }
 
 const INITIAL_CLDF_COUNT = 20;
@@ -111,18 +113,35 @@ export function CharDetailPage(props: Props) {
               <div className="select-all font-serif text-[112px] font-normal leading-none text-ink sm:text-[124px]">
                 {props.char}
               </div>
-              <button
-                type="button"
-                onClick={props.onToggleBookmark}
-                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] transition-colors ${
-                  props.isBookmarked
-                    ? "border-seal/40 bg-seal-soft text-seal"
-                    : "border-paper-border text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
-                }`}
-              >
-                <Bookmark className={`h-3 w-3 ${props.isBookmarked ? "fill-current" : ""}`} />
-                {props.isBookmarked ? t.savedBookmark : t.saveBookmark}
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={props.onToggleBookmark}
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] transition-colors ${
+                    props.isBookmarked
+                      ? "border-seal/40 bg-seal-soft text-seal"
+                      : "border-paper-border text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                  }`}
+                >
+                  <Bookmark className={`h-3 w-3 ${props.isBookmarked ? "fill-current" : ""}`} />
+                  {props.isBookmarked ? t.savedBookmark : t.saveBookmark}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    props.openContribute({
+                      mode: "char-correction",
+                      headword: props.char,
+                      dialect: props.activeDialect,
+                      currentReading: rec?.r?.[props.activeDialect]?.[0] ?? rec?.r?.huiyang?.[0] ?? "",
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border border-paper-border px-3 py-1 text-[11px] text-seal transition-colors hover:border-seal/40 hover:bg-seal-soft"
+                >
+                  <Flag className="h-3 w-3" />
+                  {locale === "en" ? "Suggest reading" : locale === "zh-Hans" ? "纠音/补音" : "糾音/補音"}
+                </button>
+              </div>
             </div>
 
             <dl className="divide-y divide-paper-border border-b border-t border-paper-border text-xs">

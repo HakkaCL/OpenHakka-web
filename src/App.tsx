@@ -7,14 +7,19 @@ import {
   loadBookmarks,
   loadPrefs,
   loadRecent,
+  loadSubmittedContributions,
   pushRecent,
+  recordSubmittedContribution,
   savePrefs,
   type SavedEntry,
+  type SubmittedContribution,
   toggleBookmark as toggleStoredBookmark,
 } from "./engine/userStorage";
+import type { ContributionTrigger } from "./engine/contribution";
 import { I18nContext, MESSAGES } from "./i18n/messages";
 import { Header, type RouteName } from "./components/Header";
 import { SearchStrip, type SearchStripTab } from "./components/SearchStrip";
+import { ContributionDrawer } from "./components/ContributionDrawer";
 import { DictionaryPage } from "./pages/DictionaryPage";
 import { WordDetailPage } from "./pages/WordDetailPage";
 import { CharDetailPage } from "./pages/CharDetailPage";
@@ -60,6 +65,10 @@ export function App() {
   const [locale, setLocale] = useState<Locale>(initialPrefs.locale ?? "zh-Hant");
   const [recent, setRecent] = useState<SavedEntry[]>(() => loadRecent());
   const [bookmarks, setBookmarks] = useState<SavedEntry[]>(() => loadBookmarks());
+  const [submittedMap, setSubmittedMap] = useState<Record<string, SubmittedContribution>>(() =>
+    loadSubmittedContributions(),
+  );
+  const [contributionTrigger, setContributionTrigger] = useState<ContributionTrigger | null>(null);
   const [dark, setDark] = useState(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("hakka_dict_theme") === "dark";
@@ -154,6 +163,14 @@ export function App() {
 
   const handleClearRecent = useCallback(() => {
     setRecent(clearStoredRecent());
+  }, []);
+
+  const handleContributionSubmitted = useCallback((item: SubmittedContribution) => {
+    setSubmittedMap(recordSubmittedContribution(item));
+  }, []);
+
+  const handleCloseContribution = useCallback(() => {
+    setContributionTrigger(null);
   }, []);
 
   const groupWord =
@@ -261,6 +278,7 @@ export function App() {
               onToggleBookmark={() => handleToggleBookmark({ kind: "word", text: param })}
               navigate={navigate}
               sendToAnnotator={handleSendToAnnotator}
+              openContribute={setContributionTrigger}
             />
           ) : route === "char" ? (
             <CharDetailPage
@@ -276,6 +294,7 @@ export function App() {
               isBookmarked={bookmarks.some((b) => b.kind === "char" && b.text === param)}
               onToggleBookmark={() => handleToggleBookmark({ kind: "char", text: param })}
               navigate={navigate}
+              openContribute={setContributionTrigger}
             />
           ) : route === "guide" ? (
             <PhonologyGuidePage
@@ -302,6 +321,8 @@ export function App() {
               notation={notation}
               nlFuzzy={nlFuzzy}
               navigate={navigate}
+              openContribute={setContributionTrigger}
+              submittedMap={submittedMap}
             />
           ) : (
             <DictionaryPage
@@ -316,6 +337,7 @@ export function App() {
               onClearRecent={handleClearRecent}
               bookmarks={bookmarks}
               navigate={navigate}
+              openContribute={setContributionTrigger}
             />
           )}
         </main>
@@ -336,6 +358,17 @@ export function App() {
             </div>
           </div>
         </footer>
+
+        {manifest && (
+          <ContributionDrawer
+            trigger={contributionTrigger}
+            manifest={manifest}
+            activeDialect={activeDialect}
+            dark={dark}
+            onClose={handleCloseContribution}
+            onSubmitted={handleContributionSubmitted}
+          />
+        )}
       </div>
     </I18nContext.Provider>
   );

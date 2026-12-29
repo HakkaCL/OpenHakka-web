@@ -154,3 +154,58 @@ export function saveAnnotatorOverrides(dialectSlug: string, overrides: Record<st
     safeSet(ANN_OVERRIDES_PREFIX + dialectSlug, JSON.stringify(overrides));
   }
 }
+
+export interface SubmittedContribution {
+  headword: string;
+  issueNumber: number;
+  issueUrl: string;
+  submittedAt: string;
+}
+
+const SUBMITTED_KEY = "openhakka_submitted";
+const MAX_SUBMITTED = 200;
+
+export function loadSubmittedContributions(): Record<string, SubmittedContribution> {
+  const raw = safeGet(SUBMITTED_KEY);
+  if (!raw) return {};
+  try {
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+    const out: Record<string, SubmittedContribution> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (
+        v &&
+        typeof v === "object" &&
+        typeof (v as SubmittedContribution).headword === "string" &&
+        typeof (v as SubmittedContribution).issueNumber === "number" &&
+        typeof (v as SubmittedContribution).issueUrl === "string"
+      ) {
+        out[k] = v as SubmittedContribution;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function recordSubmittedContribution(
+  item: SubmittedContribution,
+): Record<string, SubmittedContribution> {
+  const prev = loadSubmittedContributions();
+  const next: Record<string, SubmittedContribution> = { ...prev, [item.headword]: item };
+  const keys = Object.keys(next);
+  if (keys.length > MAX_SUBMITTED) {
+    const sorted = keys.sort((a, b) =>
+      (next[b].submittedAt || "").localeCompare(next[a].submittedAt || ""),
+    );
+    const trimmed: Record<string, SubmittedContribution> = {};
+    for (const k of sorted.slice(0, MAX_SUBMITTED)) {
+      trimmed[k] = next[k];
+    }
+    safeSet(SUBMITTED_KEY, JSON.stringify(trimmed));
+    return trimmed;
+  }
+  safeSet(SUBMITTED_KEY, JSON.stringify(next));
+  return next;
+}

@@ -7,6 +7,7 @@ import type {
   Manifest,
   NotationMode,
 } from "../types";
+import type { ContributionTrigger } from "../engine/contribution";
 import { prefetchChar, prefetchWord } from "../engine/dataLoader";
 import { formatHppSequence } from "../engine/phonology";
 import type { MatchKind, SearchResultItem } from "../engine/search";
@@ -28,6 +29,7 @@ interface Props {
   onClearRecent: () => void;
   bookmarks: SavedEntry[];
   navigate: (path: string) => void;
+  openContribute: (trigger: ContributionTrigger) => void;
 }
 
 const QUICK_QUERIES = ["發夢", "回家", "thumb", "ngai2", "𠊎兜", "㓾豬", "手指公", "lit"];
@@ -548,8 +550,29 @@ export function DictionaryPage(props: Props) {
             !isReadyForCurrentType ? (
               <div className="py-16 text-center text-sm text-ink-muted">{t.loadingIndex}</div>
             ) : (
-              <div className="py-16 text-center space-y-3">
+              <div className="py-16 text-center space-y-4">
                 <p className="text-sm text-ink-secondary">{t.noResults}</p>
+                {activeQuery.trim() && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        props.openContribute({
+                          mode: "new-word",
+                          headword: activeQuery.trim(),
+                          dialect: props.activeDialect,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full border border-seal/40 bg-seal-soft px-4 py-1.5 text-xs font-medium text-seal transition-colors hover:bg-seal hover:text-white"
+                    >
+                      {locale === "en"
+                        ? `Missing "${activeQuery.trim()}"? Contribute it →`
+                        : locale === "zh-Hans"
+                          ? `词典尚未收录「${activeQuery.trim()}」？立即贡献新词 →`
+                          : `詞典尚未收錄「${activeQuery.trim()}」？立即貢獻新詞 →`}
+                    </button>
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-center gap-2 text-xs text-ink-muted">
                   {QUICK_QUERIES.slice(0, 5).map((q) => (
                     <button

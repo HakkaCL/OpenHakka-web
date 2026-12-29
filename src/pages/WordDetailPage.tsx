@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bookmark, BookMarked, Check, ChevronDown, ChevronRight, ChevronUp, Copy, ExternalLink, Flag, Type } from "lucide-react";
 import type { Manifest, MoeEntry, NotationMode, WordRecord } from "../types";
+import type { ContributionTrigger } from "../engine/contribution";
 import { loadMoeEntry, loadWordRecord } from "../engine/dataLoader";
 import { formatHppSequence } from "../engine/phonology";
 import { formatDialectName, formatShortDialectTag } from "../i18n/dialectName";
@@ -20,6 +21,7 @@ interface Props {
   onToggleBookmark: () => void;
   navigate: (path: string) => void;
   sendToAnnotator: (text: string) => void;
+  openContribute: (trigger: ContributionTrigger) => void;
 }
 
 export function WordDetailPage(props: Props) {
@@ -104,11 +106,21 @@ export function WordDetailPage(props: Props) {
     toneValues: activeMeta?.toneValues,
   });
 
-  const issueUrl = `https://github.com/HakkaCL/OpenHakka-web/issues/new?title=${encodeURIComponent(
-    `[詞條修訂] ${record.w}`,
-  )}&body=${encodeURIComponent(
-    `詞頭：${record.w}\n目前讀音（${props.activeDialect}）：${primaryHpp}\n建議修訂／補充釋義：\n例句：\n來源／備註：`,
-  )}`;
+  const openCorrection = () =>
+    props.openContribute({
+      mode: "correction",
+      headword: record.w,
+      dialect: props.activeDialect,
+      currentReading: primaryHpp,
+    });
+
+  const openNewGloss = () =>
+    props.openContribute({
+      mode: "new-gloss",
+      headword: record.w,
+      dialect: props.activeDialect,
+      currentReading: primaryHpp,
+    });
 
   const bibtex = `@misc{openhakka_dict_${encodeURIComponent(record.w).replace(/%/g, "")},
   author = {{OpenHakka / HakkaCL Contributors}},
@@ -232,15 +244,14 @@ export function WordDetailPage(props: Props) {
                 )}
                 {copiedKey === "bib" ? t.copied : t.copyBibtex}
               </button>
-              <a
-                href={issueUrl}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={openCorrection}
                 className="inline-flex items-center gap-2 text-seal hover:text-seal-hover transition-colors"
               >
                 <Flag className="h-3.5 w-3.5" />
                 {t.reportEntry}
-              </a>
+              </button>
             </div>
 
             <div className="border-t border-paper-border pt-5">
@@ -394,15 +405,14 @@ export function WordDetailPage(props: Props) {
                   <BookMarked className="h-3.5 w-3.5" />
                   {copiedKey === "bib" ? t.copied : t.copyBibtex}
                 </button>
-                <a
-                  href={issueUrl}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={openCorrection}
                   className="inline-flex items-center gap-1 text-seal"
                 >
                   <Flag className="h-3.5 w-3.5" />
                   {t.reportEntry}
-                </a>
+                </button>
               </div>
             </header>
 
@@ -497,14 +507,13 @@ export function WordDetailPage(props: Props) {
 
                   {isEnOnlyView && t.enOnlyNote && (
                     <p className="pl-[34px] text-xs text-ink-muted">
-                      <a
-                        href={issueUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={openNewGloss}
                         className="underline decoration-paper-borderStrong underline-offset-4 hover:text-seal hover:decoration-seal transition-colors"
                       >
-                        {t.enOnlyNote} ↗
-                      </a>
+                        {t.enOnlyNote}
+                      </button>
                     </p>
                   )}
 
@@ -575,14 +584,13 @@ export function WordDetailPage(props: Props) {
               ) : (
                 <p className="mt-4 flex flex-wrap items-center gap-3 text-sm text-ink-muted">
                   <span>{t.noGlossYet}</span>
-                  <a
-                    href={issueUrl}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    onClick={openNewGloss}
                     className="text-xs text-seal underline decoration-paper-borderStrong underline-offset-4 hover:decoration-seal"
                   >
-                    {t.reviewSubmit} ↗
-                  </a>
+                    {t.reviewSubmit}
+                  </button>
                 </p>
               )}
             </section>
