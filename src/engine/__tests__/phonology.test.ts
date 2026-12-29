@@ -74,7 +74,7 @@ describe("phonology engine", () => {
     expect(formatHppSyllable("ziim1", "gd", "meixian")).toBe("zem1");
     expect(formatHppSyllable("leu2", "ipa", "changting")).toBe("ləɯ2");
     expect(formatHppSyllable("zhii1", "ipa", "xingning")).toBe("tʂʅ1");
-    expect(formatHppSyllable("id7", "hkilang", "hongkong-newterritories")).toBe("yit5");
+    expect(formatHppSyllable("id7", "hkilang", "hongkong-newterritories")).toBe("y\u012dt");
     expect(formatHppSyllable("???", "ipa", "huiyang")).toBe("???");
     expect(formatHppSequence("tian1 tan2", "ipa_value", "meixian", { sandhi: true })).toBe(
       "tʰian⁴⁵ tʰan¹¹",
@@ -82,6 +82,64 @@ describe("phonology engine", () => {
     expect(formatHppSequence("tian1 tan2", "hpp", "meixian", { sandhi: true })).toBe(
       "tian1* tan2",
     );
+  });
+
+  it("formats canonical HKILANG diacritics matching hakkastudies.org", () => {
+    const hk = "hongkong-newterritories";
+    // Six-tone minimal sets (Tone 1 acute, 2 macron, 3/5 breve U+0306, 4/6 grave)
+    expect(formatHppSyllable("sa1", "hkilang", hk)).toBe("s\u00e1");
+    expect(formatHppSyllable("sa2", "hkilang", hk)).toBe("s\u0101");
+    expect(formatHppSyllable("sa3", "hkilang", hk)).toBe("s\u0103");
+    expect(formatHppSyllable("sa5", "hkilang", hk)).toBe("s\u00e0");
+    expect(formatHppSyllable("fad7", "hkilang", hk)).toBe("f\u0103t");
+    expect(formatHppSyllable("fad8", "hkilang", hk)).toBe("f\u00e0t");
+    expect(formatHppSyllable("gib7", "hkilang", hk)).toBe("g\u012dp");
+    expect(formatHppSyllable("gib8", "hkilang", hk)).toBe("g\u00ecp");
+    expect(formatHppSequence("bod7 mung5", "hkilang", hk)).toBe("b\u014ft m\u00f9ng");
+
+    // Palatal zero-onset -> y-
+    expect(formatHppSyllable("id7", "hkilang", hk)).toBe("y\u012dt");
+    expect(formatHppSyllable("i1", "hkilang", hk)).toBe("y\u00ed");
+    expect(formatHppSyllable("i5", "hkilang", hk)).toBe("y\u00ec");
+    expect(formatHppSyllable("ia2", "hkilang", hk)).toBe("y\u0101");
+    expect(formatHppSyllable("ien2", "hkilang", hk)).toBe("y\u0113n");
+    expect(formatHppSyllable("ied7", "hkilang", hk)).toBe("y\u0115t");
+    expect(formatHppSyllable("ied8", "hkilang", hk)).toBe("y\u00e8t");
+    expect(formatHppSyllable("iug7", "hkilang", hk)).toBe("y\u016dk");
+    expect(formatHppSyllable("iui1", "hkilang", hk)).toBe("y\u00fai");
+    expect(formatHppSyllable("iu1", "hkilang", hk)).toBe("y\u00edu");
+    expect(formatHppSyllable("iu5", "hkilang", hk)).toBe("y\u00ecu");
+
+    // Open iu/ui (mark on first vowel) vs closed iun/iung/iut/iuk (mark on u)
+    expect(formatHppSyllable("siu3", "hkilang", hk)).toBe("s\u012du");
+    expect(formatHppSyllable("liu2", "hkilang", hk)).toBe("l\u012bu");
+    expect(formatHppSyllable("sui3", "hkilang", hk)).toBe("s\u016di");
+    expect(formatHppSyllable("gui5", "hkilang", hk)).toBe("g\u00f9i");
+    expect(formatHppSyllable("ngiun2", "hkilang", hk)).toBe("ngi\u016bn");
+    expect(formatHppSyllable("giung1", "hkilang", hk)).toBe("gi\u00fang");
+    expect(formatHppSyllable("kiud7", "hkilang", hk)).toBe("ki\u016dt");
+    expect(formatHppSyllable("ngiug8", "hkilang", hk)).toBe("ngi\u00f9k");
+
+    // Complex rhymes
+    expect(formatHppSyllable("ngai2", "hkilang", hk)).toBe("ng\u0101i");
+    expect(formatHppSyllable("biang3", "hkilang", hk)).toBe("bi\u0103ng");
+    expect(formatHppSyllable("liau5", "hkilang", hk)).toBe("li\u00e0u");
+    expect(formatHppSyllable("ngioi5", "hkilang", hk)).toBe("ngi\u00f2i");
+    expect(formatHppSyllable("giog7", "hkilang", hk)).toBe("gi\u014fk");
+    expect(formatHppSyllable("heu2", "hkilang", hk)).toBe("h\u0113u");
+
+    // Syllabic nasals, glottal zero-onset, neutral tone, and sandhi target
+    expect(formatHppSyllable("m1", "hkilang", hk)).toBe("\u1e3f");
+    expect(formatHppSyllable("m2", "hkilang", hk)).toBe("m\u0304");
+    expect(formatHppSyllable("ng2", "hkilang", hk)).toBe("n\u0304g");
+    expect(formatHppSyllable("ng3", "hkilang", hk)).toBe("n\u0306g");
+    expect(formatHppSyllable("'iu1", "hkilang", hk)).toBe("\u00edu");
+    expect(formatHppSyllable("e0", "hkilang", hk)).toBe("e");
+    expect(formatHppSyllable("sa1*2", "hkilang", hk)).toBe("s\u0101");
+
+    // Ensure breve (U+0306), never caron (U+030C)
+    expect(formatHppSyllable("id7", "hkilang", hk).normalize("NFD")).toContain("\u0306");
+    expect(formatHppSyllable("id7", "hkilang", hk).normalize("NFD")).not.toContain("\u030c");
   });
 
   it("memoizes formatHppSequence and fast-paths plain H++", () => {

@@ -149,6 +149,72 @@ function formatNarrowIpa(parsed: HakkaSyllable, resolved: string): string {
   return narrowSeg + suffix;
 }
 
+const HKILANG_TONE_MARKS: Record<string, string> = {
+  "1": "\u0301",
+  "01": "\u0301",
+  "2": "\u0304",
+  "3": "\u0306",
+  "4": "\u0306",
+  "5": "\u0300",
+  "6": "\u0300",
+  "7": "\u0306",
+  "8": "\u0300",
+};
+
+const HKILANG_STOP_CODA: Record<string, string> = {
+  b: "p",
+  d: "t",
+  g: "k",
+};
+
+function formatHkilang(parsed: HakkaSyllable): string {
+  let lookupTone = parsed.tone;
+  if (lookupTone.includes("*")) {
+    const starIdx = lookupTone.indexOf("*");
+    const baseTone = lookupTone.slice(0, starIdx);
+    const targetTone = lookupTone.slice(starIdx + 1);
+    lookupTone = targetTone || baseTone;
+  }
+  const mark = HKILANG_TONE_MARKS[lookupTone] ?? "";
+
+  if (parsed.is_syllabic_consonant) {
+    const nuc = parsed.nucleus;
+    if (!mark || !nuc) return nuc;
+    return `${nuc[0]}${mark}${nuc.slice(1)}`.normalize("NFC");
+  }
+
+  const coda = HKILANG_STOP_CODA[parsed.coda] ?? parsed.coda;
+  const nasal = parsed.nasalized ? "nn" : "";
+  let onset = parsed.onset;
+  let medial = parsed.medial;
+  const nucleus = parsed.nucleus;
+
+  if (onset === "'") {
+    onset = "";
+  } else if (onset === "" && (medial === "i" || nucleus === "i")) {
+    onset = "y";
+    if (medial === "i" && !(nucleus === "u" && coda === "")) {
+      medial = "";
+    }
+  }
+
+  if (!mark) {
+    return `${onset}${medial}${nucleus}${coda}${nasal}`;
+  }
+
+  const markOnMedial =
+    coda === "" &&
+    ((medial === "i" && nucleus === "u") || (medial === "u" && nucleus === "i"));
+
+  if (markOnMedial) {
+    return `${onset}${medial}${mark}${nucleus}${coda}${nasal}`.normalize("NFC");
+  }
+  if (nucleus) {
+    return `${onset}${medial}${nucleus[0]}${mark}${nucleus.slice(1)}${coda}${nasal}`.normalize("NFC");
+  }
+  return `${onset}${medial}${coda}${nasal}`;
+}
+
 export function formatHppSyllable(
   rawSyllable: string,
   mode: NotationMode,
@@ -175,13 +241,15 @@ export function formatHppSyllable(
   if (mode === "ipa_narrow") {
     return formatNarrowIpa(parsed, resolved);
   }
+  if (mode === "hkilang") {
+    return formatHkilang(parsed);
+  }
   if (
     mode === "hpp_diacritic" ||
     mode === "ipa" ||
     mode === "ipa_value" ||
     mode === "ipa_chao" ||
-    mode === "gd" ||
-    mode === "hkilang"
+    mode === "gd"
   ) {
     return hakkaFormatSyllable(parsed, mode, resolved);
   }
