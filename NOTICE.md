@@ -35,5 +35,7 @@
 
 ## Typefaces
 - **`HakkaAtlas IPA`** (`src/assets/fonts/HakkaAtlasIPA-*.woff2`): Subset of SIL Global's **Charis 7.000**, licensed under **SIL Open Font License 1.1** (`src/assets/fonts/OFL-Charis.txt`).
+- **`OpenHakka Serif Rare`** (`public/fonts/openhakka-serif-rare-*.woff2`): Sliced `unicode-range` subsets of **Noto Serif CJK TC** covering BMP URO characters missing from Google Fonts' `Noto Serif TC / SC` plus CJK Extension A, late URO, and Compatibility Ideographs present in OpenHakka data (**SIL Open Font License 1.1**; renamed per OFL Reserved Font Name terms).
+- **`OpenHakka Sans Rare`** (`public/fonts/openhakka-sans-bmp-*.woff2`): Sliced `unicode-range` subsets of **Noto Sans CJK TC** covering BMP URO characters missing from Google Fonts' `Noto Sans TC / SC` present in OpenHakka data (**SIL Open Font License 1.1**; renamed per OFL Reserved Font Name terms).
 - **`OpenHakka Rare ExtA`** (`public/fonts/openhakka-rare-exta.woff2`): Subset of **Noto Sans CJK TC** covering CJK Extension A, late URO, and Compatibility Ideographs present in OpenHakka data (**SIL Open Font License 1.1**; renamed per OFL Reserved Font Name terms).
 - **`OpenHakka Rare P1` / `OpenHakka Rare P2`** (`public/fonts/openhakka-rare-p1.woff2`, `public/fonts/openhakka-rare-p2.woff2`): Subsets of **Plangothic P1 / P2** covering CJK Extensions B–H and `U+FAD4` present in OpenHakka data (**SIL Open Font License 1.1**; renamed per OFL Reserved Font Name terms). Reproducible via `scripts/build_rare_cjk_fonts.py`.
