@@ -95,7 +95,7 @@ export function Header(props: HeaderProps) {
             className="h-7 w-7 shrink-0 sm:h-[30px] sm:w-[30px]"
           />
           <span className="font-serif text-[14px] font-semibold tracking-tight text-ink group-hover:text-seal transition-colors whitespace-nowrap sm:text-[16px]">
-            {t.siteTitle}
+            {t.navTitle}
           </span>
         </button>
 

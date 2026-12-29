@@ -3,6 +3,7 @@ import type { Locale } from "../types";
 
 export interface Messages {
   siteTitle: string;
+  navTitle: string;
   siteSubtitle: string;
   navDict: string;
   navGuide: string;
@@ -106,6 +107,7 @@ export interface Messages {
 
 const ZH_HANT: Messages = {
   siteTitle: "客家話開放詞典",
+  navTitle: "客家話開放詞典",
   siteSubtitle: "OpenHakka",
   navDict: "詞典查詢",
   navGuide: "擴展客拼",
@@ -211,6 +213,7 @@ const ZH_HANT: Messages = {
 const ZH_HANS: Messages = {
   ...ZH_HANT,
   siteTitle: "客家话开放词典",
+  navTitle: "客家话开放词典",
   navDict: "词典查询",
   navGuide: "扩展客拼",
   navAnnotate: "注音排版",
@@ -312,7 +315,8 @@ const ZH_HANS: Messages = {
 };
 
 const EN: Messages = {
-  siteTitle: "OpenHakka — Hakka Open Dictionary",
+  siteTitle: "OpenHakka Dictionary",
+  navTitle: "OpenHakka",
   siteSubtitle: "OpenHakka",
   navDict: "Dictionary",
   navGuide: "H++ Guide",

@@ -227,7 +227,7 @@ export function DictionaryPage(props: Props) {
                 height={48}
                 className="mx-auto h-12 w-12"
               />
-              <h1 className="mt-4 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-[42px]">
+              <h1 className="mt-4 font-serif text-3xl font-semibold leading-[1.15] tracking-tight text-ink text-balance sm:text-[42px]">
                 {t.siteTitle}
               </h1>
               <p className="mt-2.5 font-mono text-[13px] text-ink-muted">
