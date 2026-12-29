@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { Moon, SlidersHorizontal, Sun, X } from "lucide-react";
 import type { DialectMeta, Locale, NotationMode } from "../types";
 import { formatNotationLabel, NOTATION_LABELS } from "../engine/phonology";
 import { formatDialectName } from "../i18n/dialectName";
@@ -42,7 +42,7 @@ export function Header(props: HeaderProps) {
 
   useEffect(() => {
     if (!prefsOpen) return;
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
         setPrefsOpen(false);
       }
@@ -50,10 +50,10 @@ export function Header(props: HeaderProps) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setPrefsOpen(false);
     };
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [prefsOpen]);
@@ -80,12 +80,12 @@ export function Header(props: HeaderProps) {
 
   return (
     <header className="no-print sticky top-0 z-30 border-b border-paper-border bg-paper/95 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
+      <div className="relative mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-1.5 px-2.5 sm:gap-3 sm:px-6">
         {/* Left: Brand Lockup */}
         <button
           type="button"
           onClick={() => props.navigate("/")}
-          className="flex shrink-0 items-center gap-2 text-left focus:outline-none group sm:gap-2.5"
+          className="flex min-w-0 items-center gap-2 text-left focus:outline-none group sm:shrink-0 sm:gap-2.5"
         >
           <img
             src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
@@ -94,7 +94,7 @@ export function Header(props: HeaderProps) {
             height={30}
             className="h-7 w-7 shrink-0 sm:h-[30px] sm:w-[30px]"
           />
-          <span className="font-serif text-[14px] font-semibold tracking-tight text-ink group-hover:text-seal transition-colors whitespace-nowrap sm:text-[16px]">
+          <span className="truncate font-serif text-[14px] font-semibold tracking-tight text-ink group-hover:text-seal transition-colors sm:text-[16px]">
             {t.navTitle}
           </span>
         </button>
@@ -133,7 +133,7 @@ export function Header(props: HeaderProps) {
         {/* Right: Utilities & Phonology Preferences Popover */}
         <div className="flex shrink-0 items-center gap-1.5 text-xs sm:gap-2">
           {/* Phonology Preferences Trigger + Popover */}
-          <div className="relative" ref={popoverRef}>
+          <div className="sm:relative" ref={popoverRef}>
             <button
               type="button"
               onClick={() => setPrefsOpen((v) => !v)}
@@ -156,8 +156,19 @@ export function Header(props: HeaderProps) {
               <div
                 role="dialog"
                 aria-label={t.settingsLabel}
-                className="absolute right-0 mt-2 w-[340px] max-w-[calc(100vw-24px)] rounded-xl border border-paper-borderStrong bg-paper-elevated p-4 shadow-card z-50 space-y-4"
+                className="absolute left-3 right-3 top-full mt-2 max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-contain rounded-xl border border-paper-borderStrong bg-paper-elevated p-4 shadow-card z-50 space-y-4 sm:left-auto sm:right-0 sm:w-[340px] sm:max-h-[calc(100dvh-80px)]"
               >
+                <div className="flex items-center justify-between border-b border-paper-border pb-2.5 sm:hidden">
+                  <span className="text-xs font-semibold text-ink">{t.settingsLabel}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPrefsOpen(false)}
+                    aria-label={locale === "en" ? "Close" : locale === "zh-Hans" ? "关闭" : "關閉"}
+                    className="rounded-full p-1 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
                 <div>
                   <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
                     {t.dialectLabel}
@@ -267,7 +278,7 @@ export function Header(props: HeaderProps) {
             type="button"
             onClick={props.toggleDark}
             aria-label="Toggle theme"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors sm:h-8 sm:w-8"
           >
             {props.dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
