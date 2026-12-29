@@ -7,6 +7,18 @@
 /data/core_chars.json
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
 
+/data/search_hot.bin
+  Content-Type: application/x-protobuf
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/data/search_core.bin
+  Content-Type: application/x-protobuf
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/data/search_extended.bin
+  Content-Type: application/x-protobuf
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
 /data/search_core.json
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
 

@@ -47,6 +47,9 @@ const LATIN_TEST = /^[a-zA-Z0-9\s'"*\-]+$/;
 const QUOTE_RE = /「[^」]*」/g;
 const EN_WORD_RE = /[a-z0-9]+/g;
 const WS_RE = /\s+/g;
+const OHB1_MAGIC = 0x3142484f;
+const GRADE_CODES: QualityGrade[] = ["A", "B", "C", "U"];
+const TEXT_DECODER = new TextDecoder();
 
 function popcount(n: number): number {
   let c = 0;
@@ -163,7 +166,6 @@ export class SearchIndex {
   private hwLen: number[] = [];
 
   private hanCharIdx = new Map<string, number[]>();
-  private hppNoSpaceExact = new Map<string, number[]>();
   private pyP1 = new Map<string, number[]>();
   private pyP2 = new Map<string, number[]>();
   private pyP3 = new Map<string, number[]>();
@@ -177,6 +179,54 @@ export class SearchIndex {
 
   private coreChars: Record<string, CharRecord> = {};
   private simpTrad: Record<string, string> = {};
+
+  private indexRow(
+    id: number,
+    hw: string,
+    simp: string,
+    hppLow: string,
+    hppNS: string,
+    toneless: string,
+    fk: string,
+    zhClean: string,
+    enLow: string,
+    mdPipe: string,
+  ): void {
+    // Index Hanzi codepoints across hw, simp, mdPipe, zhClean (codePointAt handles Ext-B pairs!)
+    for (const src of [hw, simp, mdPipe, zhClean]) {
+      if (!src) continue;
+      for (const ch of src) {
+        if ((ch.codePointAt(0) ?? 0) >= 0x3400) {
+          addPosting(this.hanCharIdx, ch, id);
+        }
+      }
+    }
+
+    for (const p of [toneless, hppLow, hppNS]) {
+      if (!p) continue;
+      addPosting(this.pyP1, p.slice(0, 1), id);
+      if (p.length >= 2) addPosting(this.pyP2, p.slice(0, 2), id);
+      if (p.length >= 3) addPosting(this.pyP3, p.slice(0, 3), id);
+    }
+
+    if (fk.length === 2) addPosting(this.fuzzyExact, fk, id);
+    if (fk.length >= 3) addPosting(this.fuzzyP3, fk.slice(0, 3), id);
+
+    if (enLow) {
+      const words = enLow.match(EN_WORD_RE);
+      if (words) {
+        for (let w = 0; w < words.length; w += 1) {
+          if (words[w].length <= 2) {
+            addPosting(this.enWordIdx, words[w], id);
+          }
+        }
+      }
+      const maxPos = enLow.length - 3;
+      for (let p = 0; p <= maxPos; p += 1) {
+        addPosting(this.enTriIdx, enLow.slice(p, p + 3), id);
+      }
+    }
+  }
 
   appendRows(incoming: SearchRow[]): void {
     if (!incoming || incoming.length === 0) return;
@@ -207,43 +257,99 @@ export class SearchIndex {
       this.baseBonus.push(gradeBonus(grade) + Math.min(100, dc * 12));
       this.hwLen.push([...hw].length);
 
-      // Index Hanzi codepoints across hw, simp, mdPipe, zhClean (codePointAt handles Ext-B pairs!)
-      for (const src of [hw, simp, mdPipe, zhClean]) {
-        if (!src) continue;
-        for (const ch of src) {
-          if ((ch.codePointAt(0) ?? 0) >= 0x3400) {
-            addPosting(this.hanCharIdx, ch, id);
-          }
-        }
-      }
-
-      if (hppNS) addPosting(this.hppNoSpaceExact, hppNS, id);
-      for (const p of [toneless, hppLow]) {
-        if (!p) continue;
-        addPosting(this.pyP1, p.slice(0, 1), id);
-        if (p.length >= 2) addPosting(this.pyP2, p.slice(0, 2), id);
-        if (p.length >= 3) addPosting(this.pyP3, p.slice(0, 3), id);
-      }
-
-      if (fk.length === 2) addPosting(this.fuzzyExact, fk, id);
-      if (fk.length >= 3) addPosting(this.fuzzyP3, fk.slice(0, 3), id);
-
-      if (enLow) {
-        const words = enLow.match(EN_WORD_RE);
-        if (words) {
-          for (let w = 0; w < words.length; w += 1) {
-            addPosting(this.enWordIdx, words[w], id);
-          }
-        }
-        const maxPos = enLow.length - 3;
-        for (let p = 0; p <= maxPos; p += 1) {
-          addPosting(this.enTriIdx, enLow.slice(p, p + 3), id);
-        }
-      }
+      this.indexRow(id, hw, simp, hppLow, hppNS, toneless, fk, zhClean, enLow, mdPipe);
     }
 
     this.visited = new Uint32Array(this.rows.length);
     this.visitStamp = 0;
+  }
+
+  appendBinary(buffer: ArrayBuffer): number {
+    if (buffer.byteLength < 44) {
+      throw new Error("Invalid OHB1 binary search shard: truncated header");
+    }
+    const header = new Uint32Array(buffer, 0, 11);
+    if (header[0] !== OHB1_MAGIC) {
+      throw new Error("Invalid OHB1 binary search shard: bad magic");
+    }
+    const n = header[1];
+    if (n === 0) return 0;
+
+    let off = 44;
+    const dMaskView = new Uint32Array(buffer, off, n);
+    off += n * 4;
+    const metaView = new Uint32Array(buffer, off, n);
+    off += n * 4;
+
+    const cols: Array<string[] | null> = new Array(9);
+    for (let c = 0; c < 9; c += 1) {
+      const len = header[2 + c];
+      if (len === 0) {
+        cols[c] = null;
+      } else {
+        cols[c] = TEXT_DECODER.decode(new Uint8Array(buffer, off, len)).split("\0");
+        off += len;
+      }
+    }
+
+    const hwCol = cols[0];
+    const simpCol = cols[1];
+    const hppCol = cols[2];
+    const toneCol = cols[3];
+    const fkDiffCol = cols[4];
+    const zhCol = cols[5];
+    const zcDiffCol = cols[6];
+    const enCol = cols[7];
+    const mdCol = cols[8];
+
+    let added = 0;
+    for (let r = 0; r < n; r += 1) {
+      const hw = hwCol ? hwCol[r] : "";
+      if (this.seenHeadwords.has(hw)) continue;
+      this.seenHeadwords.add(hw);
+
+      const simp = simpCol ? simpCol[r] : "";
+      const primaryHpp = hppCol ? hppCol[r] : "";
+      const toneless = toneCol ? toneCol[r] : "";
+      const fkDiff = fkDiffCol ? fkDiffCol[r] : "";
+      const zhSnip = zhCol ? zhCol[r] : "";
+      const zcDiff = zcDiffCol ? zcDiffCol[r] : "";
+      const enSnip = enCol ? enCol[r] : "";
+      const mdPipe = mdCol ? mdCol[r] : "";
+
+      const dMask = dMaskView[r];
+      const meta = metaView[r];
+      const grade = GRADE_CODES[meta & 0x3] ?? "U";
+      const dc = (meta >>> 2) & 0x3f;
+      const hwLen = (meta >>> 8) & 0xff;
+      const baseBonus = (meta >>> 16) & 0xffff;
+
+      const id = this.rows.length;
+      this.rows.push([hw, simp, primaryHpp, toneless, dMask, grade, zhSnip, enSnip, mdPipe]);
+
+      const hppLow = primaryHpp.toLowerCase();
+      const hppNS = hppLow.replace(WS_RE, "");
+      const fk = fkDiff || toneless;
+      const zhClean = zcDiff || zhSnip;
+      const enLow = enSnip ? enSnip.toLowerCase() : "";
+
+      this.hppLow.push(hppLow);
+      this.hppNoSpace.push(hppNS);
+      this.fuzzyKey.push(fk);
+      this.zhClean.push(zhClean);
+      this.enLow.push(enLow);
+      this.mdPadded.push(mdPipe ? `|${mdPipe}|` : "");
+      this.dCount.push(dc);
+      this.baseBonus.push(baseBonus);
+      this.hwLen.push(hwLen);
+
+      this.indexRow(id, hw, simp, hppLow, hppNS, toneless, fk, zhClean, enLow, mdPipe);
+      added += 1;
+    }
+
+    this.visited = new Uint32Array(this.rows.length);
+    this.visitStamp = 0;
+    return added;
   }
 
   setCoreChars(coreChars: Record<string, CharRecord>, externalSimpTrad?: Record<string, string>): void {
@@ -353,7 +459,10 @@ export class SearchIndex {
         pushList(getHanCands(q));
         if (qTrad !== q) pushList(getHanCands(qTrad));
       } else if (qIsLatin) {
-        pushList(this.hppNoSpaceExact.get(qNoSpace));
+        if (qNoSpace.length >= 3) pushList(this.pyP3.get(qNoSpace.slice(0, 3)));
+        else if (qNoSpace.length === 2) pushList(this.pyP2.get(qNoSpace));
+        else if (qNoSpace.length === 1) pushList(this.pyP1.get(qNoSpace));
+
         if (qNoTone.length >= 3) pushList(this.pyP3.get(qNoTone.slice(0, 3)));
         else if (qNoTone.length === 2) pushList(this.pyP2.get(qNoTone));
         else if (qNoTone.length === 1) pushList(this.pyP1.get(qNoTone));

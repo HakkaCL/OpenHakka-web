@@ -8,6 +8,7 @@ import {
 } from "./searchIndex";
 
 export interface SearchIndexStatus {
+  hotReady: boolean;
   searchCoreReady: boolean;
   coreCharsReady: boolean;
   extendedReady: boolean;
@@ -40,6 +41,7 @@ class SearchClient {
   private nextId = 1;
 
   private status: SearchIndexStatus = {
+    hotReady: false,
     searchCoreReady: false,
     coreCharsReady: false,
     extendedReady: false,
@@ -79,6 +81,7 @@ class SearchClient {
           if (!msg) return;
           if (msg.type === "status") {
             this.emitStatus({
+              hotReady: msg.hotReady,
               searchCoreReady: msg.searchCoreReady,
               coreCharsReady: msg.coreCharsReady,
               extendedReady: msg.extendedReady,
@@ -125,7 +128,7 @@ class SearchClient {
     loadSearchCore()
       .then((rows) => {
         index.appendRows(rows);
-        this.emitStatus({ ...this.status, searchCoreReady: true });
+        this.emitStatus({ ...this.status, hotReady: true, searchCoreReady: true });
         loadSearchExtended()
           .then((ext) => {
             index.appendRows(ext);
@@ -136,7 +139,12 @@ class SearchClient {
           });
       })
       .catch(() => {
-        this.emitStatus({ ...this.status, searchCoreReady: true, extendedReady: true });
+        this.emitStatus({
+          ...this.status,
+          hotReady: true,
+          searchCoreReady: true,
+          extendedReady: true,
+        });
       });
 
     loadCoreChars()

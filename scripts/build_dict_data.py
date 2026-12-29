@@ -30,6 +30,7 @@ import json
 import math
 import os
 import re
+import struct
 import sys
 import tarfile
 import urllib.parse
@@ -304,6 +305,79 @@ def bucket_index(text: str) -> int:
 
 def strip_tone(syl: str) -> str:
     return re.sub(r"[\d*]+$", "", syl.strip())
+
+
+def fuzzy_pinyin_key(raw: str) -> str:
+    """Mirror `fuzzyPinyinKey()` in `src/engine/phonology.ts`."""
+    cleaned = re.sub(r"[\d*'\"`]+", "", raw.lower().strip())
+    out: list[str] = []
+    for s in cleaned.split():
+        x = re.sub(r"^yi", "i", s)
+        x = re.sub(r"^y", "i", x)
+        x = re.sub(r"^wu", "u", x)
+        x = re.sub(r"^w", "u", x)
+        x = re.sub(r"^zh", "z", x)
+        x = re.sub(r"^ch", "c", x)
+        x = re.sub(r"^sh", "s", x)
+        x = re.sub(r"^f", "v", x)
+        x = re.sub(r"^rh", "r", x)
+        if x.startswith("n") and not x.startswith("ng"):
+            x = "l" + x[1:]
+        x = re.sub(r"p$", "b", x)
+        x = re.sub(r"t$", "d", x)
+        x = re.sub(r"k$", "g", x)
+        out.append(x)
+    return " ".join(out)
+
+
+def encode_ohb1(rows: list[list[object]]) -> bytes:
+    """Encode search rows into compact OHB1 columnar binary format."""
+    n = len(rows)
+    grade_code = {"A": 0, "B": 1, "C": 2, "U": 3}
+    grade_bonus = {"A": 180, "B": 90, "C": 35, "U": 0}
+    d_masks: list[int] = []
+    metas: list[int] = []
+    cols: list[list[str]] = [[] for _ in range(9)]
+
+    for row in rows:
+        hw = str(row[0]).replace("\0", "")
+        simp = str(row[1]).replace("\0", "")
+        hpp = str(row[2]).replace("\0", "")
+        tone = str(row[3]).replace("\0", "")
+        d_mask = int(row[4]) & 0xFFFFFFFF  # type: ignore[arg-type]
+        grade = str(row[5])
+        zh = str(row[6]).replace("\0", "")
+        en = str(row[7]).replace("\0", "")
+        md = str(row[8]).replace("\0", "")
+
+        fk = fuzzy_pinyin_key(tone)
+        zc = re.sub(r"「[^」]*」", "", zh) if zh else ""
+        dc = d_mask.bit_count()
+        hw_len = min(255, len(hw))
+        g_code = grade_code.get(grade, 3)
+        bonus = grade_bonus.get(grade, 0) + min(100, dc * 12)
+        meta = (g_code & 0x3) | ((dc & 0x3F) << 2) | ((hw_len & 0xFF) << 8) | ((bonus & 0xFFFF) << 16)
+
+        d_masks.append(d_mask)
+        metas.append(meta)
+        cols[0].append(hw)
+        cols[1].append(simp)
+        cols[2].append(hpp)
+        cols[3].append(tone)
+        cols[4].append("" if fk == tone else fk)
+        cols[5].append(zh)
+        cols[6].append("" if zc == zh else zc)
+        cols[7].append(en)
+        cols[8].append(md)
+
+    col_blobs = [
+        b"" if all(s == "" for s in col) else "\0".join(col).encode("utf-8")
+        for col in cols
+    ]
+    header = struct.pack("<11I", 0x3142484F, n, *(len(b) for b in col_blobs))
+    d_mask_buf = struct.pack(f"<{n}I", *d_masks) if n else b""
+    meta_buf = struct.pack(f"<{n}I", *metas) if n else b""
+    return b"".join([header, d_mask_buf, meta_buf, *col_blobs])
 
 
 def download_cached(url: str, cache_name: str, *, binary: bool = False) -> Path:
@@ -1612,6 +1686,27 @@ def main() -> None:
         json.dumps(search_extended, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
+
+    # Precomputed OHB1 columnar binary shards:
+    # - search_hot.bin: top 2,000 priority words for sub-150ms cold-start search
+    # - search_core.bin: disjoint remainder of search_core
+    # - search_extended.bin: full extended tail
+    _grade_rank = {"A": 0, "B": 1, "C": 2, "U": 3}
+    search_hot_indexed = sorted(
+        enumerate(search_core),
+        key=lambda item: (
+            _grade_rank.get(str(item[1][5]), 3),
+            -(int(item[1][4]).bit_count()),  # type: ignore[arg-type]
+            item[0],
+        ),
+    )[:2000]
+    search_hot = [item[1] for item in search_hot_indexed]
+    hot_hw_set = {str(r[0]) for r in search_hot}
+    search_core_rest = [r for r in search_core if str(r[0]) not in hot_hw_set]
+
+    (OUT_DIR / "search_hot.bin").write_bytes(encode_ohb1(search_hot))
+    (OUT_DIR / "search_core.bin").write_bytes(encode_ohb1(search_core_rest))
+    (OUT_DIR / "search_extended.bin").write_bytes(encode_ohb1(search_extended))
     (OUT_DIR / "review_queue.json").write_text(
         json.dumps(
             {
@@ -1734,6 +1829,7 @@ def main() -> None:
         "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "counts": {
             "words": len(words_readings),
+            "searchHot": len(search_hot),
             "searchCore": len(search_core),
             "searchExtended": len(search_extended),
             "chars": len(core_chars_out),
@@ -1794,12 +1890,13 @@ def main() -> None:
     print(f"  manifest.json: {len(manifest_raw)/1024:.1f} KiB raw, {manifest_gz/1024:.1f} KiB gz", flush=True)
     print("\n=== Background lazy index gzip sizes ===", flush=True)
     lazy_gz = 0
-    for fn in ("core_chars.json", "search_core.json", "search_extended.json"):
+    for fn in ("search_hot.bin", "search_core.bin", "search_extended.bin", "core_chars.json", "search_core.json", "search_extended.json"):
         raw = (OUT_DIR / fn).read_bytes()
         gz = len(gzip.compress(raw, compresslevel=6))
-        lazy_gz += gz
+        if fn.endswith(".bin") or fn == "core_chars.json":
+            lazy_gz += gz
         print(f"  {fn}: {len(raw)/1024:.1f} KiB raw, {gz/1024:.1f} KiB gz", flush=True)
-    print(f"  TOTAL background lazy gz: {lazy_gz/1024:.1f} KiB ({lazy_gz/1024/1024:.2f} MiB)", flush=True)
+    print(f"  TOTAL binary + chars lazy gz: {lazy_gz/1024:.1f} KiB ({lazy_gz/1024/1024:.2f} MiB)", flush=True)
     print(f"Review queue TSV written to: {REVIEW_OUT_TSV} ({len(review_top)} rows)", flush=True)
 
 

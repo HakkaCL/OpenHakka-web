@@ -99,4 +99,79 @@ describe("SearchIndex incremental indexing and helpers", () => {
     expect(limited.length).toBe(2);
     expect(limited[0].score).toBeGreaterThanOrEqual(limited[1].score);
   });
+
+  it("decodes OHB1 binary shards identically to JSON rows", () => {
+    const encoder = new TextEncoder();
+    const rows: SearchRow[] = [
+      ...SAMPLE_WORDS,
+      ["無釋義", "", "mo2", "mo", 2, "U", "", "", ""],
+    ];
+    const n = rows.length;
+    const fuzzyMap: Record<string, string> = {
+      "sid fan": "sid van",
+    };
+    const colStrings: string[][] = Array.from({ length: 9 }, () => []);
+    const dMasks = new Uint32Array(n);
+    const metas = new Uint32Array(n);
+    const gradeCode = (g: string) => (g === "A" ? 0 : g === "B" ? 1 : g === "C" ? 2 : 3);
+    const gradeBonus = (g: string) => (g === "A" ? 180 : g === "B" ? 90 : g === "C" ? 35 : 0);
+    const popcount = (x: number) => {
+      let c = 0;
+      let v = x >>> 0;
+      while (v) {
+        c += v & 1;
+        v >>>= 1;
+      }
+      return c;
+    };
+
+    for (let i = 0; i < n; i += 1) {
+      const [hw, simp, hpp, tone, dm, g, zh, en, md] = rows[i];
+      const fk = fuzzyMap[tone] ?? tone;
+      const zc = zh.replace(/「[^」]*」/g, "");
+      const dc = popcount(dm);
+      const len = [...hw].length;
+      const bonus = gradeBonus(g) + Math.min(100, dc * 12);
+      dMasks[i] = dm >>> 0;
+      metas[i] = (gradeCode(g) & 3) | ((dc & 0x3f) << 2) | ((len & 0xff) << 8) | ((bonus & 0xffff) << 16);
+      colStrings[0].push(hw);
+      colStrings[1].push(simp);
+      colStrings[2].push(hpp);
+      colStrings[3].push(tone);
+      colStrings[4].push(fk === tone ? "" : fk);
+      colStrings[5].push(zh);
+      colStrings[6].push(zc === zh ? "" : zc);
+      colStrings[7].push(en);
+      colStrings[8].push(md);
+    }
+
+    const colBytes = colStrings.map((arr) =>
+      arr.every((s) => s === "") ? new Uint8Array(0) : encoder.encode(arr.join("\0")),
+    );
+    const totalBytes = 44 + n * 8 + colBytes.reduce((acc, b) => acc + b.length, 0);
+    const out = new Uint8Array(totalBytes);
+    const header = new Uint32Array(out.buffer, 0, 11);
+    header[0] = 0x3142484f;
+    header[1] = n;
+    for (let c = 0; c < 9; c += 1) header[2 + c] = colBytes[c].length;
+    out.set(new Uint8Array(dMasks.buffer), 44);
+    out.set(new Uint8Array(metas.buffer), 44 + n * 4);
+    let off = 44 + n * 8;
+    for (let c = 0; c < 9; c += 1) {
+      out.set(colBytes[c], off);
+      off += colBytes[c].length;
+    }
+
+    const jsonIdx = new SearchIndex();
+    jsonIdx.setCoreChars(SAMPLE_CHARS);
+    jsonIdx.appendRows(rows);
+
+    const binIdx = new SearchIndex();
+    binIdx.setCoreChars(SAMPLE_CHARS);
+    expect(binIdx.appendBinary(out.buffer)).toBe(n);
+
+    for (const q of ["發夢", "发梦", "回家", "thumb", "sit van", "ngai2deu1", "𠊎", "mo2"]) {
+      expect(binIdx.search(q)).toEqual(jsonIdx.search(q));
+    }
+  });
 });

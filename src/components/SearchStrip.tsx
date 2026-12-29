@@ -95,6 +95,7 @@ export function SearchStrip(props: SearchStripProps) {
     searchDraft,
     open,
     composing,
+    props.searchStatus.hotReady,
     props.searchStatus.searchCoreReady,
     props.searchStatus.coreCharsReady,
     props.searchStatus.extendedReady,

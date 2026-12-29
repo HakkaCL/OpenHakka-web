@@ -143,6 +143,7 @@ export function DictionaryPage(props: Props) {
     dialectBit,
     typeFilter,
     props.activeDialect,
+    props.searchStatus.hotReady,
     props.searchStatus.searchCoreReady,
     props.searchStatus.coreCharsReady,
     props.searchStatus.extendedReady,

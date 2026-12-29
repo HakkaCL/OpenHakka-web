@@ -21,6 +21,7 @@ type IncomingMessage =
 type OutgoingMessage =
   | {
       type: "status";
+      hotReady: boolean;
       searchCoreReady: boolean;
       coreCharsReady: boolean;
       extendedReady: boolean;
@@ -38,6 +39,8 @@ type OutgoingMessage =
       record: CharRecord | null;
     };
 
+const CACHE_NAME = "openhakka-search-v1";
+
 const workerSelf = globalThis as unknown as {
   addEventListener: typeof globalThis.addEventListener;
   postMessage(message: OutgoingMessage): void;
@@ -45,6 +48,8 @@ const workerSelf = globalThis as unknown as {
 
 const index = new SearchIndex();
 let initialized = false;
+let cachePruned = false;
+let hotReady = false;
 let searchCoreReady = false;
 let coreCharsReady = false;
 let extendedReady = false;
@@ -52,20 +57,101 @@ let extendedReady = false;
 function postStatus(): void {
   workerSelf.postMessage({
     type: "status",
+    hotReady,
     searchCoreReady,
     coreCharsReady,
     extendedReady,
   });
 }
 
-function fetchShard<T>(relPath: string, builtAt: string): Promise<T> {
-  const qs = builtAt ? `?v=${encodeURIComponent(builtAt)}` : "";
-  return fetch(`/data/${relPath}${qs}`).then((res) => {
-    if (!res.ok) {
-      throw new Error(`Failed to load /data/${relPath} (HTTP ${res.status})`);
+async function pruneOldCacheEntries(cache: Cache, currentSuffix: string): Promise<void> {
+  if (!currentSuffix || cachePruned) return;
+  cachePruned = true;
+  try {
+    const keys = await cache.keys();
+    for (const req of keys) {
+      if (!req.url.endsWith(currentSuffix)) {
+        await cache.delete(req);
+      }
     }
-    return res.json() as Promise<T>;
-  });
+  } catch {
+    // Ignore cache eviction errors
+  }
+}
+
+async function fetchCached(relPath: string, builtAt: string): Promise<Response> {
+  const suffix = builtAt ? `?v=${encodeURIComponent(builtAt)}` : "";
+  const url = `/data/${relPath}${suffix}`;
+
+  if (typeof caches !== "undefined") {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(url);
+      if (cached) return cached;
+
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`Failed to load ${url} (HTTP ${res.status})`);
+      }
+      await cache.put(url, res.clone());
+      void pruneOldCacheEntries(cache, suffix);
+      return res;
+    } catch {
+      // Fall through to plain fetch if Cache API is unavailable or quota-limited
+    }
+  }
+
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Failed to load ${url} (HTTP ${res.status})`);
+  }
+  return res;
+}
+
+async function loadBinaryWordPipeline(builtAt: string): Promise<void> {
+  const hotRes = await fetchCached("search_hot.bin", builtAt);
+  const hotBuf = await hotRes.arrayBuffer();
+  index.appendBinary(hotBuf);
+  hotReady = true;
+  postStatus();
+
+  const coreRes = await fetchCached("search_core.bin", builtAt);
+  const coreBuf = await coreRes.arrayBuffer();
+  index.appendBinary(coreBuf);
+  searchCoreReady = true;
+  postStatus();
+
+  try {
+    const extRes = await fetchCached("search_extended.bin", builtAt);
+    const extBuf = await extRes.arrayBuffer();
+    index.appendBinary(extBuf);
+  } catch {
+    // Keep core results usable if extended shard fails
+  }
+  extendedReady = true;
+  postStatus();
+}
+
+async function loadJsonWordFallback(builtAt: string): Promise<void> {
+  try {
+    if (!searchCoreReady) {
+      const coreRes = await fetchCached("search_core.json", builtAt);
+      const rows = (await coreRes.json()) as SearchRow[];
+      index.appendRows(rows);
+      hotReady = true;
+      searchCoreReady = true;
+      postStatus();
+    }
+    const extRes = await fetchCached("search_extended.json", builtAt);
+    const ext = (await extRes.json()) as SearchRow[];
+    index.appendRows(ext);
+  } catch {
+    // Fall through and mark flags ready so UI never deadlocks
+  }
+  hotReady = true;
+  searchCoreReady = true;
+  extendedReady = true;
+  postStatus();
 }
 
 function startInit(builtAt: string): void {
@@ -75,30 +161,14 @@ function startInit(builtAt: string): void {
   }
   initialized = true;
 
-  fetchShard<SearchRow[]>("search_core.json", builtAt)
-    .then((rows) => {
-      index.appendRows(rows);
-      searchCoreReady = true;
-      postStatus();
+  // Word track: 3-tier progressive binary (hot -> core -> extended), with JSON fallback
+  loadBinaryWordPipeline(builtAt).catch(() => {
+    void loadJsonWordFallback(builtAt);
+  });
 
-      fetchShard<SearchRow[]>("search_extended.json", builtAt)
-        .then((ext) => {
-          index.appendRows(ext);
-          extendedReady = true;
-          postStatus();
-        })
-        .catch(() => {
-          extendedReady = true;
-          postStatus();
-        });
-    })
-    .catch(() => {
-      searchCoreReady = true;
-      extendedReady = true;
-      postStatus();
-    });
-
-  fetchShard<Record<string, CharRecord>>("core_chars.json", builtAt)
+  // Char track: concurrent with word track, persisted in Cache API
+  fetchCached("core_chars.json", builtAt)
+    .then((res) => res.json() as Promise<Record<string, CharRecord>>)
     .then((cc) => {
       index.setCoreChars(cc);
       coreCharsReady = true;

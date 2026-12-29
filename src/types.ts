@@ -58,6 +58,7 @@ export interface Manifest {
   builtAt: string;
   counts: {
     words: number;
+    searchHot?: number;
     searchCore: number;
     searchExtended: number;
     chars: number;
