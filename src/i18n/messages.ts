@@ -114,8 +114,8 @@ const ZH_HANT: Messages = {
   navAnnotate: "注音排版",
   navReview: "貢獻詞條",
   guideLinkLabel: "方案說明",
-  fleetIme: "輸入法",
-  fleetAtlas: "地圖集",
+  fleetIme: "客語輸入法",
+  fleetAtlas: "方言地圖集",
   heroEyebrow: "開放 · 跨腔 · 可溯源",
   heroTitle: "面向全球客家社群的\n多方言開放詞典與排版工作臺",
   heroDesc:
@@ -219,8 +219,8 @@ const ZH_HANS: Messages = {
   navAnnotate: "注音排版",
   navReview: "贡献词条",
   guideLinkLabel: "方案说明",
-  fleetIme: "输入法",
-  fleetAtlas: "地图集",
+  fleetIme: "客语输入法",
+  fleetAtlas: "方言地图集",
   heroEyebrow: "开放 · 跨腔 · 可溯源",
   heroTitle: "面向全球客家社群的\n多方言开放词典与排版工作台",
   heroDesc:
@@ -323,8 +323,8 @@ const EN: Messages = {
   navAnnotate: "Ruby Typesetter",
   navReview: "Contribute",
   guideLinkLabel: "Guide",
-  fleetIme: "Web IME",
-  fleetAtlas: "Atlas",
+  fleetIme: "HakkaIME",
+  fleetAtlas: "HakkaAtlas",
   heroEyebrow: "Open · Cross-Dialect · Provenanced",
   heroTitle: "An open multi-dialect Hakka\ndictionary & ruby typesetting desk",
   heroDesc:

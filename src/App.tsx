@@ -347,13 +347,13 @@ export function App() {
             <p>{t.footerNote}</p>
             <div className="flex items-center gap-4 shrink-0">
               <a href="https://ime.hakkacl.org" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
-                ime.hakkacl.org
+                {t.fleetIme} ↗
               </a>
               <a href="https://atlas.hakkacl.org" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
-                atlas.hakkacl.org
+                {t.fleetAtlas} ↗
               </a>
               <a href="https://github.com/HakkaCL/OpenHakka-web" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
-                GitHub
+                GitHub ↗
               </a>
             </div>
           </div>

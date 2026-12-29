@@ -132,25 +132,6 @@ export function Header(props: HeaderProps) {
 
         {/* Right: Utilities & Phonology Preferences Popover */}
         <div className="flex shrink-0 items-center gap-1.5 text-xs sm:gap-2">
-          <div className="hidden xl:flex items-center gap-3 pr-2 border-r border-paper-border text-ink-muted">
-            <a
-              href="https://ime.hakkacl.org"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-ink transition-colors whitespace-nowrap"
-            >
-              {t.fleetIme}
-            </a>
-            <a
-              href="https://atlas.hakkacl.org"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-ink transition-colors whitespace-nowrap"
-            >
-              {t.fleetAtlas}
-            </a>
-          </div>
-
           {/* Phonology Preferences Trigger + Popover */}
           <div className="relative" ref={popoverRef}>
             <button
