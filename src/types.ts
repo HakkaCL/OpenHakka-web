@@ -1,0 +1,183 @@
+export type QualityGrade = "A" | "B" | "C" | "U";
+
+export type NotationMode =
+  | "hpp"
+  | "hpp_diacritic"
+  | "toneless"
+  | "ipa"
+  | "ipa_narrow"
+  | "ipa_value"
+  | "ipa_chao"
+  | "gd"
+  | "hkilang";
+
+export type Locale = "zh-Hant" | "zh-Hans" | "en";
+
+export interface DialectMeta {
+  slug: string;
+  name: string;
+  nameEn: string;
+  cldfId: string;
+  toneValues: Record<string, string>;
+  note: string;
+  noteEn: string;
+  isFieldwork: boolean;
+  hasSandhi: boolean;
+  charCount: number;
+  wordCount: number;
+}
+
+export interface CldfVarietyMeta {
+  id: string;
+  name: string;
+  subgroup: string;
+  loc: string;
+  tier: string;
+  lat: number | null;
+  lng: number | null;
+  year: number | null;
+  isHist: boolean;
+  isShe: boolean;
+}
+
+export interface Manifest {
+  version: string;
+  builtAt: string;
+  counts: {
+    words: number;
+    searchCore: number;
+    searchExtended: number;
+    chars: number;
+    cldfVarieties: number;
+    cldfForms: number;
+    synsets: number;
+    kwicWords: number;
+    grades: Record<string, number>;
+    blankMultiDialect: number;
+    moeNdEntries?: number;
+    moeNdWordMatches?: number;
+    moeNdCharMatches?: number;
+    zenodoEntries?: number;
+  };
+  dialects: DialectMeta[];
+  cldfVarieties: CldfVarietyMeta[];
+  featuredWords: string[];
+  featuredChars: string[];
+  simpTradCount: number;
+}
+
+export interface CharRecord {
+  mc?: string;
+  mp?: [string, string, string, string, string, string];
+  r?: Record<string, string[]>;
+  s?: string;
+  t?: string;
+  g?: QualityGrade;
+  zh?: string;
+  en?: string;
+  cw?: string[];
+}
+
+export interface WordDialectReading {
+  p: string;
+  t: string;
+  s: string;
+  n?: string;
+}
+
+export interface GlossSource {
+  grade: "A" | "B" | "C";
+  src: string;
+  license: string;
+  zh?: string;
+  en?: string;
+  pos?: string;
+  reg?: string;
+  note?: string;
+  py?: string;
+  via?: string;
+}
+
+export interface WordExample {
+  hak: string;
+  hakS?: string;
+  zh?: string;
+  en?: string;
+  src: string;
+}
+
+export interface WordRecord {
+  w: string;
+  s: string;
+  g: QualityGrade;
+  p: string;
+  ps?: string;
+  d: Record<string, WordDialectReading[]>;
+  gl?: GlossSource[];
+  md?: string[];
+  cid?: string;
+  var?: string[];
+  syn?: string[];
+  ex?: WordExample[];
+}
+
+/**
+ * Compact search row tuple from search_core.json / search_extended.json:
+ * [headword, simp, primaryHpp, toneless, dialectMask, grade, zhSnippet, enSnippet, mandarinPipe]
+ */
+export type SearchRow = [
+  string,
+  string,
+  string,
+  string,
+  number,
+  QualityGrade,
+  string,
+  string,
+  string,
+];
+
+export type CldfFormTuple = [number, string, string]; // [langIdx, value, ipa]
+
+export interface AnnotatorLexicon {
+  dialect: string;
+  name: string;
+  toneValues: Record<string, string>;
+  chars: Record<string, string[]>;
+  charTags: Record<string, string>;
+  words: Record<string, string[]>;
+  weights: Record<string, number>;
+  simpTrad: Record<string, string>;
+}
+
+export interface ReviewItem {
+  w: string;
+  pts: number;
+  p: string;
+  d: Record<string, string>;
+}
+
+export interface ReviewQueueData {
+  totalBlankMultiDialect: number;
+  shown: number;
+  items: ReviewItem[];
+}
+
+export interface MoeDefinition {
+  type?: string;
+  def: string;
+  example?: string[];
+}
+
+export interface MoeHeteronym {
+  audio_id?: string;
+  pinyin?: string;
+  definitions?: MoeDefinition[];
+  synonyms?: string;
+  antonyms?: string;
+}
+
+export interface MoeEntry {
+  title: string;
+  heteronyms: MoeHeteronym[];
+}

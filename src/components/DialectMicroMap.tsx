@@ -1,0 +1,776 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Map as MapLibreMap } from "maplibre-gl";
+import type {
+  GeoJSONSource,
+  MapLayerMouseEvent,
+  StyleSpecification,
+} from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { Compass, Minus, Plus, Type, X } from "lucide-react";
+import type { CldfFormTuple, CldfVarietyMeta } from "../types";
+import { useI18n } from "../i18n/messages";
+
+const PALETTE = [
+  "#b83b28", // terracotta
+  "#244c6e", // indigo
+  "#2a7b68", // malachite
+  "#c48324", // ochre
+  "#6e4a8c", // plum
+  "#3b7a9e", // slate blue
+  "#8c5630", // umber
+  "#5a6b78", // stone
+];
+
+const INITIAL_CENTER: [number, number] = [115.6, 24.4];
+const INITIAL_ZOOM = 5.4;
+
+interface RegionPreset {
+  key: string;
+  center: [number, number];
+  zoom: number;
+  zhHant: string;
+  zhHans: string;
+  en: string;
+}
+
+const REGION_PRESETS: RegionPreset[] = [
+  { key: "all", center: [113.5, 22.8], zoom: 4.1, zhHant: "全圖", zhHans: "全图", en: "Overview" },
+  { key: "homeland", center: [115.6, 24.7], zoom: 6.4, zhHant: "閩粵贛原鄉", zhHans: "闽粤赣原乡", en: "Homeland" },
+  { key: "meihui", center: [115.5, 23.7], zoom: 7.4, zhHant: "梅惠核心", zhHans: "梅惠核心", en: "Meihui" },
+  { key: "taiwan", center: [120.9, 23.9], zoom: 7.1, zhHant: "臺灣", zhHans: "台湾", en: "Taiwan" },
+  { key: "islands", center: [111.5, 25.0], zoom: 4.5, zhHant: "方言島", zhHans: "方言岛", en: "Islands" },
+  { key: "nanyang", center: [110.5, 11.5], zoom: 3.5, zhHant: "南洋華南", zhHans: "南洋华南", en: "Nanyang" },
+];
+
+const PROVINCE_LABELS: Array<{ id: string; zhHant: string; zhHans: string; lng: number; lat: number }> = [
+  { id: "gd", zhHant: "廣東", zhHans: "广东", lng: 113.2, lat: 23.4 },
+  { id: "fj", zhHant: "福建", zhHans: "福建", lng: 118.1, lat: 26.0 },
+  { id: "jx", zhHant: "江西", zhHans: "江西", lng: 115.7, lat: 27.6 },
+  { id: "gx", zhHant: "廣西", zhHans: "广西", lng: 108.9, lat: 23.8 },
+  { id: "hn", zhHant: "湖南", zhHans: "湖南", lng: 111.7, lat: 27.5 },
+  { id: "tw", zhHant: "臺灣", zhHans: "台湾", lng: 121.0, lat: 23.7 },
+  { id: "hk", zhHant: "香港", zhHans: "香港", lng: 114.2, lat: 22.05 },
+  { id: "sc", zhHant: "四川", zhHans: "四川", lng: 103.5, lat: 30.2 },
+  { id: "hi", zhHant: "海南", zhHans: "海南", lng: 109.7, lat: 19.2 },
+];
+
+interface BasemapTheme {
+  background: string;
+  graticule: string;
+  graticuleOpacity: number;
+  worldFill: string;
+  worldOutline: string;
+  chinaFill: string;
+  rivers: string;
+  provinces: string;
+  chinaOutline: string;
+  tenDash: string;
+  labelInk: string;
+  pillBg: string;
+  pillStroke: string;
+}
+
+const PAPER_THEME: BasemapTheme = {
+  background: "#DDE6EC",
+  graticule: "#C8D4DD",
+  graticuleOpacity: 0.55,
+  worldFill: "#EBE6DC",
+  worldOutline: "#C4BDB1",
+  chinaFill: "#F6F2EA",
+  rivers: "#B3C9D7",
+  provinces: "#CFC7B7",
+  chinaOutline: "#A49B8C",
+  tenDash: "#8B8172",
+  labelInk: "rgba(92, 84, 73, 0.72)",
+  pillBg: "rgba(255, 255, 255, 0.90)",
+  pillStroke: "rgba(28, 27, 25, 0.16)",
+};
+
+const INKSTONE_THEME: BasemapTheme = {
+  background: "#13181F",
+  graticule: "#232D38",
+  graticuleOpacity: 0.65,
+  worldFill: "#1E1C19",
+  worldOutline: "#332F2A",
+  chinaFill: "#26231F",
+  rivers: "#283D4E",
+  provinces: "#403A33",
+  chinaOutline: "#5C5449",
+  tenDash: "#6E655A",
+  labelInk: "rgba(184, 176, 164, 0.68)",
+  pillBg: "rgba(30, 28, 26, 0.90)",
+  pillStroke: "rgba(242, 236, 225, 0.22)",
+};
+
+function geoAssetUrl(file: string): string {
+  if (typeof window === "undefined") return `/geo/${file}`;
+  try {
+    return new URL(`/geo/${file}`, window.location.origin).toString();
+  } catch {
+    return `/geo/${file}`;
+  }
+}
+
+function buildAtlasStyle(dark: boolean): StyleSpecification {
+  const th = dark ? INKSTONE_THEME : PAPER_THEME;
+  return {
+    version: 8,
+    name: dark ? "OpenHakka Inkstone Atlas" : "OpenHakka Paper Atlas",
+    sources: {
+      graticule: { type: "geojson", data: geoAssetUrl("graticule.geojson") },
+      land: { type: "geojson", data: geoAssetUrl("land.geojson") },
+      "china-provinces": { type: "geojson", data: geoAssetUrl("china_provinces.geojson") },
+      "china-outline": { type: "geojson", data: geoAssetUrl("china_outline.geojson") },
+      "china-ten-dash": { type: "geojson", data: geoAssetUrl("china_ten_dash.geojson") },
+      rivers: { type: "geojson", data: geoAssetUrl("rivers.geojson") },
+    },
+    layers: [
+      { id: "base-bg", type: "background", paint: { "background-color": th.background } },
+      {
+        id: "base-graticule",
+        type: "line",
+        source: "graticule",
+        paint: { "line-color": th.graticule, "line-width": 0.6, "line-opacity": th.graticuleOpacity },
+      },
+      {
+        id: "base-world-land",
+        type: "fill",
+        source: "land",
+        paint: { "fill-color": th.worldFill, "fill-outline-color": th.worldOutline },
+      },
+      {
+        id: "base-china-fill",
+        type: "fill",
+        source: "china-provinces",
+        paint: { "fill-color": th.chinaFill },
+      },
+      {
+        id: "base-rivers",
+        type: "line",
+        source: "rivers",
+        paint: { "line-color": th.rivers, "line-width": 0.8, "line-opacity": 0.85 },
+      },
+      {
+        id: "base-provinces",
+        type: "line",
+        source: "china-provinces",
+        paint: { "line-color": th.provinces, "line-width": 0.75 },
+      },
+      {
+        id: "base-china-outline",
+        type: "line",
+        source: "china-outline",
+        paint: { "line-color": th.chinaOutline, "line-width": 1.05 },
+      },
+      {
+        id: "base-ten-dash",
+        type: "line",
+        source: "china-ten-dash",
+        paint: { "line-color": th.tenDash, "line-width": 1.15 },
+      },
+    ],
+  };
+}
+
+function renderWatermarkImage(text: string, color: string) {
+  const ratio = 2;
+  const fontSize = 11 * ratio;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.font = `500 ${fontSize}px "Noto Sans TC", "PingFang TC", sans-serif`;
+  const tw = Math.ceil(ctx.measureText(text).width);
+  const w = tw + 12 * ratio;
+  const h = fontSize + 8 * ratio;
+  canvas.width = w;
+  canvas.height = h;
+  ctx.font = `500 ${fontSize}px "Noto Sans TC", "PingFang TC", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = color;
+  ctx.fillText(text, w / 2, h / 2);
+  const img = ctx.getImageData(0, 0, w, h);
+  return { width: w, height: h, data: new Uint8Array(img.data.buffer) };
+}
+
+function renderReadingSprite(text: string, accent: string, dark: boolean) {
+  const ratio = 2;
+  const fontSize = 10.5 * ratio;
+  const padX = 5 * ratio;
+  const padY = 2.5 * ratio;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const font = `600 ${fontSize}px "HakkaAtlas IPA", "JetBrains Mono", monospace`;
+  ctx.font = font;
+  const tw = Math.ceil(ctx.measureText(text).width);
+  const w = Math.max(16 * ratio, tw + padX * 2);
+  const h = Math.ceil(fontSize + padY * 2);
+  canvas.width = w;
+  canvas.height = h;
+
+  const r = 3.5 * ratio;
+  ctx.fillStyle = dark ? "rgba(30, 28, 26, 0.90)" : "rgba(255, 255, 255, 0.92)";
+  ctx.strokeStyle = dark ? "rgba(242, 236, 225, 0.24)" : "rgba(28, 27, 25, 0.16)";
+  ctx.lineWidth = ratio * 0.6;
+  ctx.beginPath();
+  ctx.moveTo(r, 0.5);
+  ctx.lineTo(w - r, 0.5);
+  ctx.quadraticCurveTo(w - 0.5, 0.5, w - 0.5, r);
+  ctx.lineTo(w - 0.5, h - r);
+  ctx.quadraticCurveTo(w - 0.5, h - 0.5, w - r, h - 0.5);
+  ctx.lineTo(r, h - 0.5);
+  ctx.quadraticCurveTo(0.5, h - 0.5, 0.5, h - r);
+  ctx.lineTo(0.5, r);
+  ctx.quadraticCurveTo(0.5, 0.5, r, 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = font;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = dark ? "#f2ece1" : accent;
+  ctx.fillText(text, w / 2, h / 2 + 0.5);
+  const img = ctx.getImageData(0, 0, w, h);
+  return { width: w, height: h, data: new Uint8Array(img.data.buffer) };
+}
+
+function initialBucket(ipa: string): string {
+  const clean = ipa.replace(/^[\d'*=\-+\s]+/, "").trim();
+  if (!clean) return "∅";
+  if (clean.startsWith("ŋ") || clean.startsWith("ɲ") || clean.startsWith("ȵ")) return "ŋ/ȵ";
+  if (clean.startsWith("tʃ") || clean.startsWith("tʂ")) return "tʃ/tʂ";
+  if (clean.startsWith("tɕ")) return "tɕ";
+  if (clean.startsWith("ts")) return "ts";
+  if (clean.startsWith("k")) return "k";
+  if (clean.startsWith("p")) return "p";
+  if (clean.startsWith("t")) return "t";
+  if (clean.startsWith("n")) return "n";
+  if (clean.startsWith("l")) return "l";
+  if (clean.startsWith("h") || clean.startsWith("x") || clean.startsWith("ç")) return "h/x";
+  if (clean.startsWith("f") || clean.startsWith("v")) return "f/v";
+  if (clean.startsWith("s") || clean.startsWith("ʃ") || clean.startsWith("ɕ")) return "s/ʃ";
+  return clean[0] || "∅";
+}
+
+interface PointDatum {
+  lidx: number;
+  v: CldfVarietyMeta;
+  val: string;
+  ipa: string;
+  bucket: string;
+  color: string;
+  labelShort: string;
+  isCore: boolean;
+}
+
+interface Props {
+  varieties: CldfVarietyMeta[];
+  forms: CldfFormTuple[];
+  dark: boolean;
+  onSelectVariety?: (name: string) => void;
+}
+
+export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Props) {
+  const { locale } = useI18n();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [webglError, setWebglError] = useState(false);
+  const [showLabels, setShowLabels] = useState(false);
+  const [activeBucket, setActiveBucket] = useState<string | null>(null);
+  const [activePreset, setActivePreset] = useState<string>("homeland");
+  const [hoverInfo, setHoverInfo] = useState<{ datum: PointDatum; x: number; y: number } | null>(null);
+  const [pinned, setPinned] = useState<PointDatum | null>(null);
+
+  const t = (zhHant: string, zhHans: string, en: string) =>
+    locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
+
+  const { points, legend, pointsByLidx } = useMemo(() => {
+    const byLang = new Map<number, { val: string; ipa: string }>();
+    for (const [lidx, val, ipa] of forms) {
+      if (!byLang.has(lidx)) byLang.set(lidx, { val, ipa });
+    }
+
+    const bucketCounts = new Map<string, number>();
+    for (const item of byLang.values()) {
+      const b = initialBucket(item.ipa || item.val);
+      bucketCounts.set(b, (bucketCounts.get(b) ?? 0) + 1);
+    }
+    const topBuckets = [...bucketCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, PALETTE.length)
+      .map(([k]) => k);
+    const colorOf = new Map<string, string>();
+    topBuckets.forEach((b, i) => colorOf.set(b, PALETTE[i]));
+
+    const pts: PointDatum[] = [];
+    const lookup = new Map<number, PointDatum>();
+    for (const [lidx, rec] of byLang.entries()) {
+      const v = varieties[lidx];
+      if (!v || v.lat == null || v.lng == null) continue;
+      const b = initialBucket(rec.ipa || rec.val);
+      const rawShort = (rec.val || rec.ipa || "").split(/[,;/\s]+/)[0].slice(0, 10);
+      const datum: PointDatum = {
+        lidx,
+        v,
+        val: rec.val,
+        ipa: rec.ipa,
+        bucket: b,
+        color: colorOf.get(b) ?? "#6c7582",
+        labelShort: rawShort,
+        isCore: v.tier === "standard" || v.tier === "core",
+      };
+      pts.push(datum);
+      lookup.set(lidx, datum);
+    }
+
+    return {
+      points: pts,
+      pointsByLidx: lookup,
+      legend: topBuckets.map((b) => ({
+        label: b,
+        count: bucketCounts.get(b) ?? 0,
+        color: colorOf.get(b) ?? "#6c7582",
+      })),
+    };
+  }, [varieties, forms]);
+
+  // Clear pinned/filter when char forms change
+  useEffect(() => {
+    setPinned(null);
+    setHoverInfo(null);
+    setActiveBucket(null);
+  }, [forms]);
+
+  const pointsByLidxRef = useRef(pointsByLidx);
+  pointsByLidxRef.current = pointsByLidx;
+
+  const syncOverlays = useCallback(
+    (map: MapLibreMap) => {
+      if (!map.isStyleLoaded()) return;
+      const theme = dark ? INKSTONE_THEME : PAPER_THEME;
+
+      // 1. Register province watermark sprites & source
+      const wmFeatures = PROVINCE_LABELS.map((p) => {
+        const imgId = `wm-${p.id}-${locale}`;
+        if (!map.hasImage(imgId)) {
+          const text = locale === "zh-Hans" ? p.zhHans : p.zhHant;
+          const img = renderWatermarkImage(text, theme.labelInk);
+          if (img) map.addImage(imgId, img, { pixelRatio: 2 });
+        }
+        return {
+          type: "Feature" as const,
+          geometry: { type: "Point" as const, coordinates: [p.lng, p.lat] },
+          properties: { icon: imgId },
+        };
+      });
+
+      const wmData = { type: "FeatureCollection" as const, features: wmFeatures };
+      const wmSrc = map.getSource("province-watermarks") as GeoJSONSource | undefined;
+      if (wmSrc) {
+        wmSrc.setData(wmData);
+      } else {
+        map.addSource("province-watermarks", { type: "geojson", data: wmData });
+        map.addLayer({
+          id: "province-watermarks-layer",
+          type: "symbol",
+          source: "province-watermarks",
+          layout: {
+            "icon-image": ["get", "icon"],
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+          },
+        });
+      }
+
+      // 2. Register reading label sprites if labels are visible
+      if (showLabels) {
+        for (const pt of points) {
+          if (!pt.labelShort) continue;
+          const sid = `lbl-${dark ? "d" : "l"}-${pt.color}-${pt.labelShort}`;
+          if (!map.hasImage(sid)) {
+            const img = renderReadingSprite(pt.labelShort, pt.color, dark);
+            if (img) map.addImage(sid, img, { pixelRatio: 2 });
+          }
+        }
+      }
+
+      // 3. Dialect points GeoJSON source
+      const features = points.map((pt) => {
+        const matchesFilter = activeBucket === null || pt.bucket === activeBucket;
+        const isPinned = pinned?.lidx === pt.lidx;
+        return {
+          type: "Feature" as const,
+          geometry: { type: "Point" as const, coordinates: [pt.v.lng!, pt.v.lat!] },
+          properties: {
+            lidx: pt.lidx,
+            color: pt.color,
+            radius: isPinned ? 8 : pt.isCore ? 5.8 : 4.1,
+            opacity: isPinned ? 1 : matchesFilter ? (pt.isCore ? 0.95 : 0.78) : 0.14,
+            strokeColor: isPinned
+              ? dark
+                ? "#f2ece1"
+                : "#1c1b19"
+              : pt.isCore
+                ? "#ffffff"
+                : dark
+                  ? "#1e1c19"
+                  : "#f6f2ea",
+            strokeWidth: isPinned ? 2.4 : pt.isCore ? 1.4 : 0.7,
+            labelIcon: pt.labelShort
+              ? `lbl-${dark ? "d" : "l"}-${pt.color}-${pt.labelShort}`
+              : "",
+            labelVisible: showLabels && matchesFilter ? 1 : 0,
+            sortKey: isPinned ? 3 : pt.isCore ? 2 : matchesFilter ? 1 : 0,
+          },
+        };
+      });
+
+      const ptData = { type: "FeatureCollection" as const, features };
+      const ptSrc = map.getSource("dialect-points") as GeoJSONSource | undefined;
+      if (ptSrc) {
+        ptSrc.setData(ptData);
+      } else {
+        map.addSource("dialect-points", { type: "geojson", data: ptData });
+        map.addLayer({
+          id: "dialect-points-circle",
+          type: "circle",
+          source: "dialect-points",
+          layout: { "circle-sort-key": ["get", "sortKey"] },
+          paint: {
+            "circle-radius": ["get", "radius"],
+            "circle-color": ["get", "color"],
+            "circle-opacity": ["get", "opacity"],
+            "circle-stroke-color": ["get", "strokeColor"],
+            "circle-stroke-width": ["get", "strokeWidth"],
+            "circle-stroke-opacity": ["get", "opacity"],
+          },
+        });
+        map.addLayer({
+          id: "dialect-points-labels",
+          type: "symbol",
+          source: "dialect-points",
+          filter: ["==", ["get", "labelVisible"], 1],
+          layout: {
+            "icon-image": ["get", "labelIcon"],
+            "icon-offset": [0, -14],
+            "icon-allow-overlap": false,
+            "icon-padding": 2,
+          },
+        });
+      }
+
+      if (map.getLayer("dialect-points-labels")) {
+        map.setLayoutProperty(
+          "dialect-points-labels",
+          "visibility",
+          showLabels ? "visible" : "none",
+        );
+      }
+    },
+    [points, dark, locale, showLabels, activeBucket, pinned],
+  );
+
+  const syncRef = useRef(syncOverlays);
+  syncRef.current = syncOverlays;
+
+  // Initialize MapLibre once
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    let map: MapLibreMap;
+    try {
+      map = new MapLibreMap({
+        container: containerRef.current,
+        style: buildAtlasStyle(dark),
+        center: INITIAL_CENTER,
+        zoom: INITIAL_ZOOM,
+        minZoom: 3.0,
+        maxZoom: 11.5,
+        attributionControl: false,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+      });
+    } catch {
+      setWebglError(true);
+      return;
+    }
+
+    mapRef.current = map;
+
+    const handleMove = (e: MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      const lidx = f?.properties?.lidx as number | undefined;
+      if (lidx == null) return;
+      const datum = pointsByLidxRef.current.get(Number(lidx));
+      if (!datum) return;
+      map.getCanvas().style.cursor = "pointer";
+      setHoverInfo({ datum, x: e.point.x, y: e.point.y });
+    };
+
+    const handleLeave = () => {
+      map.getCanvas().style.cursor = "";
+      setHoverInfo(null);
+    };
+
+    const handleClick = (e: MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      const lidx = f?.properties?.lidx as number | undefined;
+      if (lidx == null) return;
+      const datum = pointsByLidxRef.current.get(Number(lidx));
+      if (datum) setPinned(datum);
+    };
+
+    const bindInteractions = () => {
+      map.off("mousemove", "dialect-points-circle", handleMove);
+      map.off("mouseleave", "dialect-points-circle", handleLeave);
+      map.off("click", "dialect-points-circle", handleClick);
+      map.on("mousemove", "dialect-points-circle", handleMove);
+      map.on("mouseleave", "dialect-points-circle", handleLeave);
+      map.on("click", "dialect-points-circle", handleClick);
+    };
+
+    map.on("load", () => {
+      syncRef.current(map);
+      bindInteractions();
+      setMapReady(true);
+    });
+
+    map.on("style.load", () => {
+      syncRef.current(map);
+      bindInteractions();
+    });
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      setMapReady(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-style map when dark mode changes
+  const prevDarkRef = useRef(dark);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || prevDarkRef.current === dark) return;
+    prevDarkRef.current = dark;
+    map.setStyle(buildAtlasStyle(dark));
+  }, [dark]);
+
+  // Keep GeoJSON data & labels synced
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    syncOverlays(map);
+  }, [mapReady, syncOverlays]);
+
+  const flyToPreset = (preset: RegionPreset) => {
+    setActivePreset(preset.key);
+    mapRef.current?.flyTo({
+      center: preset.center,
+      zoom: preset.zoom,
+      duration: 650,
+    });
+  };
+
+  if (webglError) {
+    return (
+      <div className="rounded-lg border border-paper-border bg-paper px-4 py-8 text-center text-xs text-ink-muted">
+        {t(
+          "當前瀏覽器環境不支援 WebGL 地圖渲染，請參閱下方方言點列表。",
+          "当前浏览器环境不支持 WebGL 地图渲染，请参阅下方方言点列表。",
+          "WebGL map rendering is unavailable in this browser; see the full dialect list below.",
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="relative h-[380px] overflow-hidden rounded-xl border border-paper-border bg-paper sm:h-[440px]">
+        <div ref={containerRef} className="h-full w-full" />
+
+        {/* Subtle Top-left Hint when nothing pinned */}
+        {!pinned && (
+          <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-paper-border/80 bg-paper-elevated/85 px-2.5 py-1 text-[11px] text-ink-muted backdrop-blur-sm">
+            {t("可拖曳縮放 · 點擊圓點查看詳情", "可拖拽缩放 · 点击圆点查看详情", "Drag & zoom · Click a dot for details")}
+          </div>
+        )}
+
+        {/* Lightweight Hover Tooltip */}
+        {hoverInfo && (!pinned || pinned.lidx !== hoverInfo.datum.lidx) && (
+          <div
+            className="pointer-events-none absolute z-10 rounded-lg border border-paper-borderStrong bg-paper-elevated/95 px-2.5 py-1.5 text-xs shadow-card backdrop-blur-sm"
+            style={{
+              left: Math.min(hoverInfo.x + 12, 260),
+              top: Math.max(hoverInfo.y - 54, 12),
+            }}
+          >
+            <div className="font-semibold text-ink">{hoverInfo.datum.v.name}</div>
+            <div className="font-ipa text-[13px] font-medium text-seal">
+              {hoverInfo.datum.ipa || hoverInfo.datum.val}
+            </div>
+          </div>
+        )}
+
+        {/* Click-to-pin Inspector Card */}
+        {pinned && (
+          <div className="absolute right-3 top-3 z-20 w-[230px] rounded-xl border border-paper-borderStrong bg-paper-elevated/95 p-3.5 text-xs shadow-card backdrop-blur-sm space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-serif text-[15px] font-semibold text-ink">
+                    {pinned.v.name}
+                  </span>
+                  {pinned.v.isHist && (
+                    <span className="rounded bg-ochre-soft px-1 text-[9px] text-ochre">
+                      {t("歷史", "历史", "Hist.")}
+                    </span>
+                  )}
+                  {pinned.v.isShe && (
+                    <span className="rounded bg-malachite-soft px-1 text-[9px] text-malachite">
+                      {t("畬", "畲", "She")}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-ink-muted truncate">
+                  {pinned.v.loc || pinned.v.subgroup}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPinned(null)}
+                aria-label="Close inspector"
+                className="rounded-full p-0.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-1 border-t border-paper-border/70 pt-2">
+              <div className="font-ipa text-[16px] font-semibold text-seal">
+                {pinned.ipa || pinned.val}
+              </div>
+              {pinned.val && pinned.val !== pinned.ipa && (
+                <div className="font-mono text-[11px] text-ink-secondary">{pinned.val}</div>
+              )}
+              {pinned.v.year && (
+                <div className="font-mono text-[10px] text-ink-muted">{pinned.v.year}</div>
+              )}
+            </div>
+
+            {onSelectVariety && (
+              <button
+                type="button"
+                onClick={() => onSelectVariety(pinned.v.name)}
+                className="w-full rounded-full border border-seal/35 bg-seal-soft py-1 text-[11px] font-medium text-seal transition-colors hover:bg-seal hover:text-white"
+              >
+                {t("篩選下方列表", "筛选下方列表", "Filter list below")}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Bottom-left Camera Preset Bar */}
+        <div className="absolute bottom-3 left-3 right-14 z-10 flex flex-wrap items-center gap-1">
+          {REGION_PRESETS.map((p) => {
+            const active = activePreset === p.key;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => flyToPreset(p)}
+                className={`rounded-full border px-2.5 py-1 text-[11px] backdrop-blur-sm transition-colors ${
+                  active
+                    ? "border-seal/50 bg-paper-elevated font-medium text-seal shadow-sheet"
+                    : "border-paper-border/90 bg-paper-elevated/85 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                }`}
+              >
+                {locale === "en" ? p.en : locale === "zh-Hans" ? p.zhHans : p.zhHant}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Bottom-right Vertical Control Stack (+, -, Reset, T labels) */}
+        <div className="absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-xl border border-paper-borderStrong/80 bg-paper-elevated/92 shadow-sheet backdrop-blur-sm">
+          <button
+            type="button"
+            onClick={() => mapRef.current?.zoomIn({ duration: 250 })}
+            aria-label="Zoom in"
+            className="flex h-8 w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => mapRef.current?.zoomOut({ duration: 250 })}
+            aria-label="Zoom out"
+            className="flex h-8 w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActivePreset("homeland");
+              mapRef.current?.flyTo({ center: INITIAL_CENTER, zoom: INITIAL_ZOOM, duration: 550 });
+            }}
+            aria-label="Reset view"
+            title={t("重設視角", "重设视角", "Reset view")}
+            className="flex h-8 w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+          >
+            <Compass className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowLabels((v) => !v)}
+            aria-label="Toggle reading labels"
+            aria-pressed={showLabels}
+            title={t("顯示／隱藏讀音標籤", "显示／隐藏读音标签", "Toggle reading labels")}
+            className={`flex h-8 w-8 items-center justify-center transition-colors ${
+              showLabels
+                ? "bg-seal-soft text-seal"
+                : "text-ink-secondary hover:bg-paper-warm hover:text-ink"
+            }`}
+          >
+            <Type className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive Consonant-Group Filter Legend + Attribution */}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+        {legend.map((item) => {
+          const active = activeBucket === item.label;
+          const dimmed = activeBucket !== null && !active;
+          return (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => setActiveBucket((cur) => (cur === item.label ? null : item.label))}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 transition-all ${
+                active
+                  ? "border-seal/50 bg-seal-soft font-medium text-ink"
+                  : dimmed
+                    ? "border-transparent opacity-45 hover:opacity-80"
+                    : "border-paper-border bg-paper hover:border-paper-borderStrong"
+              }`}
+            >
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+              <span className="font-ipa">{item.label}</span>
+              <span className="text-[11px] text-ink-muted">({item.count})</span>
+            </button>
+          );
+        })}
+        <span className="ml-auto font-mono text-[10px] text-ink-muted">
+          {points.length} / {forms.length} ·{" "}
+          {t("邊界參考：DataV.GeoAtlas · Natural Earth", "边界参考：DataV.GeoAtlas · Natural Earth", "Basemap: DataV.GeoAtlas · Natural Earth")}
+        </span>
+      </div>
+    </div>
+  );
+}

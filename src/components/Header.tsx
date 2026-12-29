@@ -1,0 +1,348 @@
+import { useEffect, useRef, useState } from "react";
+import { Moon, SlidersHorizontal, Sun } from "lucide-react";
+import type { DialectMeta, Locale, NotationMode } from "../types";
+import { formatNotationLabel, NOTATION_LABELS } from "../engine/phonology";
+import { formatDialectName } from "../i18n/dialectName";
+import { useI18n } from "../i18n/messages";
+
+export type RouteName = "dict" | "word" | "char" | "guide" | "annotate" | "review";
+
+interface HeaderProps {
+  route: RouteName;
+  navigate: (path: string) => void;
+  dialects: DialectMeta[];
+  activeDialect: string;
+  setActiveDialect: (slug: string) => void;
+  notation: NotationMode;
+  setNotation: (mode: NotationMode) => void;
+  nlFuzzy: boolean;
+  setNlFuzzy: (v: boolean) => void;
+  locale: Locale;
+  setLocale: (loc: Locale) => void;
+  dark: boolean;
+  toggleDark: () => void;
+}
+
+const SHORT_NOTATION: Record<NotationMode, { zh: string; zhHans: string; en: string }> = {
+  hpp: { zh: "客拼", zhHans: "客拼", en: "H++" },
+  hpp_diacritic: { zh: "調符", zhHans: "调符", en: "Diac." },
+  toneless: { zh: "無調", zhHans: "无调", en: "Toneless" },
+  ipa: { zh: "IPA", zhHans: "IPA", en: "IPA" },
+  ipa_narrow: { zh: "嚴式 IPA", zhHans: "严式 IPA", en: "Narrow" },
+  ipa_value: { zh: "五度", zhHans: "五度", en: "Values" },
+  ipa_chao: { zh: "趙號", zhHans: "赵号", en: "Chao" },
+  gd: { zh: "廣拼", zhHans: "广拼", en: "GD60" },
+  hkilang: { zh: "HKILANG", zhHans: "HKILANG", en: "HKILANG" },
+};
+
+export function Header(props: HeaderProps) {
+  const { t, locale } = useI18n();
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!prefsOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setPrefsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPrefsOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [prefsOpen]);
+
+  const activeDialectMeta = props.dialects.find((d) => d.slug === props.activeDialect);
+  const dialectSummary = activeDialectMeta
+    ? formatDialectName(activeDialectMeta, locale)
+    : props.activeDialect;
+  const notationSummary =
+    locale === "en"
+      ? SHORT_NOTATION[props.notation].en
+      : locale === "zh-Hans"
+        ? SHORT_NOTATION[props.notation].zhHans
+        : SHORT_NOTATION[props.notation].zh;
+
+  const isDictActive = props.route === "dict" || props.route === "word" || props.route === "char";
+
+  const pillClass = (active: boolean) =>
+    `rounded-full px-3.5 py-1 text-[13px] transition-all whitespace-nowrap border ${
+      active
+        ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
+        : "border-transparent text-ink-secondary hover:text-ink"
+    }`;
+
+  return (
+    <header className="no-print sticky top-0 z-30 border-b border-paper-border bg-paper/95 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
+        {/* Left: Brand Lockup */}
+        <button
+          type="button"
+          onClick={() => props.navigate("/")}
+          className="flex shrink-0 items-center gap-2 text-left focus:outline-none group sm:gap-2.5"
+        >
+          <img
+            src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
+            alt="HakkaCL"
+            width={30}
+            height={30}
+            className="h-7 w-7 shrink-0 sm:h-[30px] sm:w-[30px]"
+          />
+          <span className="font-serif text-[14px] font-semibold tracking-tight text-ink group-hover:text-seal transition-colors whitespace-nowrap sm:text-[16px]">
+            {t.siteTitle}
+          </span>
+        </button>
+
+        {/* Center: HakkaAtlas Recessed Segmented Capsule Nav */}
+        <nav
+          aria-label="Primary"
+          className="hidden md:flex items-center gap-0.5 rounded-full border border-paper-border/80 bg-paper-warm p-1"
+        >
+          <button type="button" className={pillClass(isDictActive)} onClick={() => props.navigate("/")}>
+            {t.navDict}
+          </button>
+          <button
+            type="button"
+            className={pillClass(props.route === "guide")}
+            onClick={() => props.navigate("/guide")}
+          >
+            {t.navGuide}
+          </button>
+          <button
+            type="button"
+            className={pillClass(props.route === "annotate")}
+            onClick={() => props.navigate("/annotate")}
+          >
+            {t.navAnnotate}
+          </button>
+          <button
+            type="button"
+            className={pillClass(props.route === "review")}
+            onClick={() => props.navigate("/review")}
+          >
+            {t.navReview}
+          </button>
+        </nav>
+
+        {/* Right: Utilities & Phonology Preferences Popover */}
+        <div className="flex shrink-0 items-center gap-1.5 text-xs sm:gap-2">
+          <div className="hidden xl:flex items-center gap-3 pr-2 border-r border-paper-border text-ink-muted">
+            <a
+              href="https://ime.hakkacl.org"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-ink transition-colors whitespace-nowrap"
+            >
+              {t.fleetIme}
+            </a>
+            <a
+              href="https://atlas.hakkacl.org"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-ink transition-colors whitespace-nowrap"
+            >
+              {t.fleetAtlas}
+            </a>
+          </div>
+
+          {/* Phonology Preferences Trigger + Popover */}
+          <div className="relative" ref={popoverRef}>
+            <button
+              type="button"
+              onClick={() => setPrefsOpen((v) => !v)}
+              aria-expanded={prefsOpen}
+              aria-haspopup="dialog"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs transition-colors whitespace-nowrap sm:px-3 sm:py-1.5 ${
+                prefsOpen
+                  ? "border-seal/50 bg-seal-soft text-seal"
+                  : "border-paper-border bg-paper-elevated text-ink-secondary hover:border-seal/40 hover:text-ink"
+              }`}
+              title={t.settingsLabel}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline font-medium">{dialectSummary}</span>
+              <span className="hidden sm:inline text-ink-muted">·</span>
+              <span className="font-mono text-[11px]">{notationSummary}</span>
+            </button>
+
+            {prefsOpen && (
+              <div
+                role="dialog"
+                aria-label={t.settingsLabel}
+                className="absolute right-0 mt-2 w-[340px] max-w-[calc(100vw-24px)] rounded-xl border border-paper-borderStrong bg-paper-elevated p-4 shadow-card z-50 space-y-4"
+              >
+                <div>
+                  <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                    {t.dialectLabel}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {props.dialects.map((d) => {
+                      const active = d.slug === props.activeDialect;
+                      return (
+                        <button
+                          key={d.slug}
+                          type="button"
+                          onClick={() => props.setActiveDialect(d.slug)}
+                          className={`rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                            active
+                              ? "border-seal/50 bg-seal-soft font-medium text-seal"
+                              : "border-paper-border bg-paper/60 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                          }`}
+                        >
+                          {formatDialectName(d, locale)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="border-t border-paper-border pt-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                      {t.notationLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPrefsOpen(false);
+                        props.navigate("/guide");
+                      }}
+                      className="text-[11px] text-seal hover:text-seal-hover transition-colors"
+                    >
+                      {t.guideLinkLabel} ↗
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Object.keys(NOTATION_LABELS) as NotationMode[]).map((m) => {
+                      const active = m === props.notation;
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => props.setNotation(m)}
+                          className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                            active
+                              ? "border-seal/50 bg-seal-soft font-medium text-seal"
+                              : "border-paper-border bg-paper/60 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                          }`}
+                        >
+                          {formatNotationLabel(m, locale)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-paper-border pt-3">
+                  <span className="text-xs text-ink-secondary">{t.nlFuzzyLabel}</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={props.nlFuzzy}
+                    onClick={() => props.setNlFuzzy(!props.nlFuzzy)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                      props.nlFuzzy
+                        ? "border-seal bg-seal"
+                        : "border-paper-borderStrong bg-paper-warm"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                        props.nlFuzzy ? "translate-x-[18px]" : "translate-x-[2px]"
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Recessed Locale Switcher */}
+          <div className="inline-flex items-center rounded-full border border-paper-border/70 bg-paper-warm p-0.5 text-[11px]">
+            {(["zh-Hant", "zh-Hans", "en"] as Locale[]).map((loc) => (
+              <button
+                key={loc}
+                type="button"
+                onClick={() => props.setLocale(loc)}
+                className={`rounded-full px-1.5 py-0.5 transition-all sm:px-2 ${
+                  props.locale === loc
+                    ? "bg-paper-elevated font-medium text-ink shadow-sheet"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                {loc === "zh-Hant" ? "繁" : loc === "zh-Hans" ? "简" : "EN"}
+              </button>
+            ))}
+          </div>
+
+          {/* Theme Toggle */}
+          <button
+            type="button"
+            onClick={props.toggleDark}
+            aria-label="Toggle theme"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors"
+          >
+            {props.dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Slim Mobile-only Route Tabs */}
+      <nav
+        aria-label="Mobile"
+        className="flex md:hidden items-center gap-1 overflow-x-auto border-t border-paper-border/70 px-3 py-1.5"
+      >
+        <button
+          type="button"
+          className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition-all whitespace-nowrap ${
+            isDictActive
+              ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
+              : "border-transparent text-ink-secondary hover:text-ink"
+          }`}
+          onClick={() => props.navigate("/")}
+        >
+          {t.navDict}
+        </button>
+        <button
+          type="button"
+          className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition-all whitespace-nowrap ${
+            props.route === "guide"
+              ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
+              : "border-transparent text-ink-secondary hover:text-ink"
+          }`}
+          onClick={() => props.navigate("/guide")}
+        >
+          {t.navGuide}
+        </button>
+        <button
+          type="button"
+          className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition-all whitespace-nowrap ${
+            props.route === "annotate"
+              ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
+              : "border-transparent text-ink-secondary hover:text-ink"
+          }`}
+          onClick={() => props.navigate("/annotate")}
+        >
+          {t.navAnnotate}
+        </button>
+        <button
+          type="button"
+          className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition-all whitespace-nowrap ${
+            props.route === "review"
+              ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
+              : "border-transparent text-ink-secondary hover:text-ink"
+          }`}
+          onClick={() => props.navigate("/review")}
+        >
+          {t.navReview}
+        </button>
+      </nav>
+    </header>
+  );
+}

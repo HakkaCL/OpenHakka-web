@@ -1,0 +1,248 @@
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Search, X } from "lucide-react";
+import type { CharRecord, Manifest, NotationMode, SearchRow } from "../types";
+import { formatHppSequence } from "../engine/phonology";
+import { runUnifiedSearch } from "../engine/search";
+import { useI18n } from "../i18n/messages";
+
+export interface SearchStripTab {
+  label: string;
+  path: string;
+  active: boolean;
+}
+
+interface SearchStripProps {
+  initialValue?: string;
+  onQuerySubmit: (q: string) => void;
+  manifest: Manifest;
+  searchCore: SearchRow[];
+  searchExtended: SearchRow[] | null;
+  coreChars: Record<string, CharRecord>;
+  simpTrad: Record<string, string>;
+  activeDialect: string;
+  notation: NotationMode;
+  nlFuzzy: boolean;
+  navigate: (path: string) => void;
+  tabs?: SearchStripTab[];
+}
+
+export function SearchStrip(props: SearchStripProps) {
+  const { t, locale } = useI18n();
+  const [draft, setDraft] = useState(props.initialValue ?? "");
+  const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setDraft(props.initialValue ?? "");
+    setActiveIdx(-1);
+  }, [props.initialValue]);
+
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) {
+        return;
+      }
+      e.preventDefault();
+      inputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const activeMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
+
+  const suggestions = useMemo(() => {
+    const q = draft.trim();
+    if (!q || !open) return [];
+    return runUnifiedSearch(q, props.searchCore, props.searchExtended, props.coreChars, props.simpTrad, {
+      limit: 8,
+    });
+  }, [draft, open, props.searchCore, props.searchExtended, props.coreChars, props.simpTrad]);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (open && activeIdx >= 0 && activeIdx < suggestions.length) {
+      const picked = suggestions[activeIdx];
+      setOpen(false);
+      setActiveIdx(-1);
+      props.navigate(
+        picked.kind === "char"
+          ? `/char/${encodeURIComponent(picked.headword)}`
+          : `/word/${encodeURIComponent(picked.headword)}`,
+      );
+      return;
+    }
+    const q = draft.trim();
+    setOpen(false);
+    setActiveIdx(-1);
+    props.onQuerySubmit(q);
+  };
+
+  return (
+    <div className="no-print">
+      <div className="border-b border-paper-border bg-paper-elevated">
+        <div ref={wrapRef} className="relative mx-auto max-w-[1160px] px-4 sm:px-6">
+          <form onSubmit={handleSubmit} className="flex h-[50px] items-center gap-3">
+            <Search className="h-4 w-4 shrink-0 text-ink-muted" />
+            <input
+              ref={inputRef}
+              type="search"
+              value={draft}
+              onFocus={() => setOpen(true)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setOpen(true);
+                setActiveIdx(-1);
+              }}
+              onKeyDown={(e) => {
+                if (!open || suggestions.length === 0) return;
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setActiveIdx((i) => (i + 1) % suggestions.length);
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setActiveIdx((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
+                } else if (e.key === "Escape") {
+                  setOpen(false);
+                  setActiveIdx(-1);
+                }
+              }}
+              aria-activedescendant={activeIdx >= 0 ? `ss-opt-${activeIdx}` : undefined}
+              placeholder={t.searchPlaceholder}
+              aria-label="Dictionary search"
+              className="w-full bg-transparent text-[15px] text-ink placeholder:text-ink-muted/75 focus:outline-none"
+            />
+            {draft && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft("");
+                  setOpen(false);
+                }}
+                aria-label="Clear search"
+                className="rounded-full p-1 text-ink-muted hover:bg-paper-warm hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="submit"
+              aria-label="Submit search"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper-warm hover:text-seal transition-colors"
+            >
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </form>
+
+          {/* Instant-lookup dropdown */}
+          {open && draft.trim().length > 0 && suggestions.length > 0 && (
+            <div
+              role="listbox"
+              className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-xl border border-t-0 border-paper-borderStrong bg-paper-elevated shadow-card sm:left-6 sm:right-auto sm:w-full"
+            >
+              <div className="divide-y divide-paper-border/70">
+                {suggestions.map((item, idx) => {
+                  const pron = formatHppSequence(item.primaryHpp, props.notation, props.activeDialect, {
+                    nlFuzzy: props.nlFuzzy,
+                    toneValues: activeMeta?.toneValues,
+                  });
+                  const target =
+                    item.kind === "char"
+                      ? `/char/${encodeURIComponent(item.headword)}`
+                      : `/word/${encodeURIComponent(item.headword)}`;
+                  const isActive = idx === activeIdx;
+                  return (
+                    <button
+                      id={`ss-opt-${idx}`}
+                      role="option"
+                      aria-selected={isActive}
+                      key={`${item.kind}:${item.headword}`}
+                      type="button"
+                      onMouseEnter={() => setActiveIdx(idx)}
+                      onClick={() => {
+                        setOpen(false);
+                        setActiveIdx(-1);
+                        props.navigate(target);
+                      }}
+                      className={`flex w-full items-baseline justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
+                        isActive ? "bg-paper" : "hover:bg-paper"
+                      }`}
+                    >
+                      <div className="flex items-baseline gap-2.5 min-w-0">
+                        <span className="font-serif text-[18px] font-medium text-ink shrink-0">
+                          {item.headword}
+                        </span>
+                        {pron && (
+                          <span className="font-ipa text-[13px] text-seal shrink-0">{pron}</span>
+                        )}
+                        {(item.zhSnippet || item.enSnippet) && (
+                          <span className="truncate text-xs text-ink-secondary">
+                            {locale !== "en" && !item.zhSnippet && item.enSnippet && (
+                              <span className="mr-1.5 rounded bg-paper-warm px-1 py-0.5 font-mono text-[10px] text-ink-muted">
+                                EN
+                              </span>
+                            )}
+                            {locale === "en"
+                              ? item.enSnippet || item.zhSnippet
+                              : item.zhSnippet || item.enSnippet}
+                          </span>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-[10px] font-medium text-ink-muted">
+                        {item.kind === "char" ? t.typeChar : t.typeWord}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Multi-character / entry tab strip (jyut.net style) */}
+      {props.tabs && props.tabs.length > 0 && (
+        <div className="border-b border-paper-border bg-paper/70">
+          <div className="mx-auto flex max-w-[1160px] items-center gap-1 overflow-x-auto px-4 sm:px-6">
+            {props.tabs.map((tab) => (
+              <button
+                key={tab.path}
+                type="button"
+                onClick={() => props.navigate(tab.path)}
+                className={`h-[42px] shrink-0 border-b-2 px-4 font-serif text-[15px] transition-colors ${
+                  tab.active
+                    ? "border-seal font-semibold text-ink"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

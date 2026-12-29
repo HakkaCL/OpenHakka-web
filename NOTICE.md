@@ -1,0 +1,38 @@
+# NOTICE — Data, Font & Third-Party Attributions
+
+`OpenHakka-web` (`openhakka.com`) separates software license from linguistic data and font licenses so every component can be audited and reused cleanly.
+
+## Software
+- Application source code, search engine, Viterbi annotator, exporters, and build scripts: **MIT License** (`LICENSE`).
+
+## Linguistic Data Sources
+1. **HakkaCL Curated Tables & Core Glossary (CC BY 4.0)**
+   - [`HakkaCL/to-hakka`](https://github.com/HakkaCL/to-hakka) — Standard Huiyang lexicon (`惠陽標準_{chars,words}.tsv`)
+   - [`HakkaCL/Hakka-Char-Tables`](https://github.com/HakkaCL/Hakka-Char-Tables) — 10 core Hakka character tables (incl. `惠陽1987` & `惠陽淡水` archived separately)
+   - [`HakkaCL/Hakka-Word-Tables`](https://github.com/HakkaCL/Hakka-Word-Tables) — 9 core fieldwork word tables
+   - [`HakkaCL/Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) — CLDF 1.2 comparative dataset across 229 Hakka & She varieties (1860–2024) and Middle Chinese positions
+   - `data/glossary/core_hakka_glossary.tsv` & `data/glossary/panhakka_original_glossary.tsv` — Original OpenHakka entries and synsets (unified as `OpenHakka 詞義庫`)
+2. **Hong Kong New Territories Word/Char Source (MIT)**
+   - [`hkilang/TTS`](https://github.com/hkilang/TTS) via `Hakka-Char-Tables` / `Hakka-Word-Tables`
+3. **Open Multilingual Glosses & Examples (CC BY-SA 4.0)**
+   - **CC-CEDICT** (MDBG, CC BY-SA 4.0) — General Chinese–English glosses marked explicitly as **Grade C**
+   - **Chinese Wiktionary (`zh.wiktionary.org`) via `kaikki.org` (`zh-extract.jsonl.gz`)** (CC BY-SA 4.0) — Hakka-tagged Chinese definitions marked **Grade B**; general Chinese definitions marked **Grade C**
+   - **English Wiktionary via `kaikki.org` (wiktextract)** (CC BY-SA 4.0) — Hakka-tagged definitions marked **Grade B**; general Chinese/dialect definitions marked **Grade C**
+   - **Cia, Vun (2026), *Meizhou–Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset* (`梅惠客家話詞表.csv`)** via Zenodo ([`10.5281/zenodo.24754884`](https://zenodo.org/records/24754884), **CC BY-SA 4.0**) — Meizhou–Huizhou Hakka senses, Mandarin equivalents, synsets, and bilingual examples marked **Grade B**
+   - **Hakka Wikipedia (`hak.wikipedia.org`)** (CC BY-SA 4.0) — Real KWIC contextual sentences (when present during build)
+4. **Isolated Read-Only Verbatim Reference — CC BY-ND 3.0 TW**
+   - **《臺灣客語辭典》（原《臺灣客家語常用詞辭典》）** via [`g0v/moedict-data-hakka`](https://github.com/g0v/moedict-data-hakka) (`dict-hakka.json`, **CC BY-ND 3.0 臺灣** — Attribution-NoDerivatives).
+   - Stored strictly isolated in `public/data/moe_nd/m{00..31}.json` as unmodified verbatim JSON entries; **never** modified, truncated, converted to Simplified Chinese, re-romanized, or merged into `word_buckets/`, `core_chars.json`, `search_*.json`, `annotator/`, `review_queue.json`, or any derivative MIT / CC BY 4.0 / CC BY-SA 4.0 dataset.
+   - Displayed only inside a dedicated, read-only, `lang="zh-Hant"` verbatim panel (`MoeVerbatimSection.tsx`) with full attribution and links back to the official website and Moedict.
+5. **Copyright Boundary**
+   - No copyrighted modern dictionary definitions are copied or redistributed.
+   - Academia Sinica `minhakka2.ling.sinica.edu.tw` databases are **not** scraped; only outbound links are provided where helpful.
+
+## Cartographic Data Sources
+- **Standard China Administrative Boundaries (`public/geo/china_provinces.geojson`, `china_outline.geojson`, `china_ten_dash.geojson`)**: Compiled from Aliyun **DataV.GeoAtlas (`areas_v3`)** standard China administrative boundaries (34 provincial-level units including Hong Kong & Macau SARs, Taiwan Province, Hainan, standard national boundary, and ten-dash line).
+- **Surrounding East/Southeast Asia Coastlines & Rivers (`public/geo/land.geojson`, `rivers.geojson`, `graticule.geojson`)**: Pure physical land coastlines and rivers derived from [Natural Earth 1:50m Physical Vectors](https://www.naturalearthdata.com/) — **Public Domain**.
+- **100% Offline Vector Architecture**: Both basemap themes (`Paper Atlas` and `Inkstone Atlas`) render purely from bundled local GeoJSON without third-party overseas map tiles.
+
+## Typefaces
+- **`HakkaAtlas IPA`** (`src/assets/fonts/HakkaAtlasIPA-*.woff2`): Subset of SIL Global's **Charis 7.000**, licensed under **SIL Open Font License 1.1** (`src/assets/fonts/OFL-Charis.txt`).
+- **`HakkaAtlasExtB`** (`U+2028E 𠊎` inline WOFF2): 1-glyph subset of **HanaMinB** (GlyphWiki Project), Hanazono Font License / SIL OFL 1.1.

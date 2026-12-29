@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.cache/
+public/data/
+.DS_Store
+*.log
+*.local
+tsconfig.tsbuildinfo

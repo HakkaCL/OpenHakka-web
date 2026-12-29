@@ -1,0 +1,244 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Rare-glyph fallback (CJK Extension B, U+2028E "𠊎") — HanaMinB 1-glyph subset (OFL 1.1) */
+@font-face {
+  font-family: "HakkaAtlasExtB";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("data:font/woff2;base64,d09GMgABAAAAAAKkAA4AAAAABOAAAAJQAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYGVgAwEQwKggSBfwE2AiQDBgsGAAQgBYJqByAXJBgGG9oDQK4GbGM60kUIIbCVrr0zVzAkhri6mr7+7WE8PD/27tz330Qliie1tKGe8JRgEQmJJo3oibpSMGmTiXH55sA3PDJuoSEtRLTdIlTSkkOF+p+52S4x474rIJ6ILi+/IgoU3P+6pT1qohawc/yjJrwW2B7chDsJFWCCiUTHCbbxRbrqjR8R3aj2zyVrApWAQBJCJPEPlPQ0hccxHl9NBklSXCbCcsTOrd1ie0uFxf9Fpe55gQAkZDQCK0djd6ITAGRKj5yrWFJWHQPWa7LhKh4CMuzOLZ1DQztUVio1RmFTKRAfdGjRNjuUBTlddTINl3qDCRHjDUkxvY/JBG9hozwqYo1KAaBPxqFUVLfvEBITFWU/bC4ELicEDe3iQ/7f16eaXrLw2qnnUzPyBfHKkOPgyvPTi9NU0qYod/jq50Ru7+VBpz4J/Xhz+uBE8zvQqUBcvB26Pv76+tzNnP4/1MW+wHB5v3x9bFIRtZPtNYtDv0M/OW86BwSC/Sfqs2tm/yOEGQD7nzdzWu3o+FE2VxX2UCqBYBrHWaXJe+89ApyJTD82IFJ6bRAAAVMlLgCLXIYLALc81CrkSbXbecG2zTzrdZMXGfFUFqufdVrWVreqrYWmYQuN16wti3qy+mb0SdDw9KxatchASqpb52/cv2BZlxSfT928urC+eQ4JbV1rZtUt81gwb5VHc72NRkFChsaApqFuRVtncb6W0xLvkA9XkJHRd+qiDa0gU0oZvUsV43tk10bOWT0NNRUtPjBwzBg0oxbIkV/F4lEAIT4pBQAAAA==") format("woff2");
+  unicode-range: U+2028E;
+}
+
+/* Self-hosted Sinological IPA typeface (Charis 7.000 subset, SIL OFL 1.1) */
+@font-face {
+  font-family: "HakkaAtlas IPA";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./assets/fonts/HakkaAtlasIPA-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "HakkaAtlas IPA";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./assets/fonts/HakkaAtlasIPA-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "HakkaAtlas IPA";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./assets/fonts/HakkaAtlasIPA-Bold.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light;
+  --font-serif-cjk: "HakkaAtlasExtB", "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "MingLiU-ExtB", "SimSun-ExtB", Georgia, serif;
+  --font-sans-cjk: "HakkaAtlasExtB", "Inter", "Noto Sans TC", "Noto Sans SC", "PingFang TC", "PingFang SC", "Source Han Sans TC", "Source Han Sans SC", "Microsoft JhengHei", "Microsoft YaHei", "Hiragino Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --bg-paper: #faf7f2;
+  --bg-paper-rgb: 250 247 242;
+  --bg-elevated: #ffffff;
+  --bg-elevated-rgb: 255 255 255;
+  --bg-warm: #efebe2;
+  --bg-warm-rgb: 239 235 226;
+  --border-line: #e6dfd3;
+  --border-line-rgb: 230 223 211;
+  --border-strong: #d2c8b8;
+  --border-strong-rgb: 210 200 184;
+
+  --text-ink: #1c1b19;
+  --text-ink-rgb: 28 27 25;
+  --text-secondary: #534f49;
+  --text-secondary-rgb: 83 79 73;
+  --text-muted: #827b71;
+  --text-muted-rgb: 130 123 113;
+
+  --accent-indigo: #1c365b;
+  --accent-indigo-rgb: 28 54 91;
+  --accent-indigo-deep: #142845;
+  --accent-indigo-deep-rgb: 20 40 69;
+  --accent-indigo-soft: #edf2f8;
+  --accent-indigo-soft-rgb: 237 242 248;
+  --accent-indigo-ink: #1c365b;
+  --accent-indigo-ink-rgb: 28 54 91;
+
+  --accent-seal: #b83b28;
+  --accent-seal-rgb: 184 59 40;
+  --accent-seal-hover: #992e1e;
+  --accent-seal-hover-rgb: 153 46 30;
+  --accent-seal-soft: #faf0ed;
+  --accent-seal-soft-rgb: 250 240 237;
+
+  --accent-malachite: #2a7562;
+  --accent-malachite-rgb: 42 117 98;
+  --accent-malachite-soft: #eaf4f0;
+  --accent-malachite-soft-rgb: 234 244 240;
+
+  --accent-ochre: #a96b16;
+  --accent-ochre-rgb: 169 107 22;
+  --accent-ochre-soft: #f9f0df;
+  --accent-ochre-soft-rgb: 249 240 223;
+
+  --shadow-sheet: 0 1px 2px rgba(28, 27, 25, 0.05);
+  --shadow-card: 0 10px 28px -10px rgba(28, 27, 25, 0.14);
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg-paper: #161513;
+  --bg-paper-rgb: 22 21 19;
+  --bg-elevated: #1e1c1a;
+  --bg-elevated-rgb: 30 28 26;
+  --bg-warm: #272420;
+  --bg-warm-rgb: 39 36 32;
+  --border-line: #332f2a;
+  --border-line-rgb: 51 47 42;
+  --border-strong: #464038;
+  --border-strong-rgb: 70 64 56;
+
+  --text-ink: #f2ece1;
+  --text-ink-rgb: 242 236 225;
+  --text-secondary: #b8b0a4;
+  --text-secondary-rgb: 184 176 164;
+  --text-muted: #867e72;
+  --text-muted-rgb: 134 126 114;
+
+  --accent-indigo: #2f4f7d;
+  --accent-indigo-rgb: 47 79 125;
+  --accent-indigo-deep: #243e63;
+  --accent-indigo-deep-rgb: 36 62 99;
+  --accent-indigo-soft: #1e2c3e;
+  --accent-indigo-soft-rgb: 30 44 62;
+  --accent-indigo-ink: #a3c0e4;
+  --accent-indigo-ink-rgb: 163 192 228;
+
+  --accent-seal: #e36b56;
+  --accent-seal-rgb: 227 107 86;
+  --accent-seal-hover: #f08472;
+  --accent-seal-hover-rgb: 240 132 114;
+  --accent-seal-soft: #311d1a;
+  --accent-seal-soft-rgb: 49 29 26;
+
+  --accent-malachite: #5cb19a;
+  --accent-malachite-rgb: 92 177 154;
+  --accent-malachite-soft: #192d28;
+  --accent-malachite-soft-rgb: 25 45 40;
+
+  --accent-ochre: #e0a44b;
+  --accent-ochre-rgb: 224 164 75;
+  --accent-ochre-soft: #2e2416;
+  --accent-ochre-soft-rgb: 46 36 22;
+
+  --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 14px 36px -10px rgba(0, 0, 0, 0.55);
+}
+
+html[lang="zh-Hans"],
+[lang="zh-Hans"] {
+  --font-serif-cjk: "HakkaAtlasExtB", "Noto Serif SC", "Noto Serif TC", "Source Han Serif SC", "Source Han Serif TC", "Songti SC", "Songti TC", "SimSun", "SimSun-ExtB", Georgia, serif;
+  --font-sans-cjk: "HakkaAtlasExtB", "Inter", "Noto Sans SC", "Noto Sans TC", "PingFang SC", "PingFang TC", "Source Han Sans SC", "Source Han Sans TC", "Microsoft YaHei", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+[lang="zh-Hant"] {
+  --font-serif-cjk: "HakkaAtlasExtB", "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "MingLiU-ExtB", "SimSun-ExtB", Georgia, serif;
+  --font-sans-cjk: "HakkaAtlasExtB", "Inter", "Noto Sans TC", "Noto Sans SC", "PingFang TC", "PingFang SC", "Source Han Sans TC", "Source Han Sans SC", "Microsoft JhengHei", "Microsoft YaHei", "Hiragino Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  background-color: var(--bg-paper);
+  color: var(--text-ink);
+  font-family: var(--font-sans-cjk);
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "palt" 1;
+  text-autospace: normal;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+#root {
+  position: relative;
+}
+
+ruby {
+  ruby-position: over;
+  ruby-align: center;
+}
+
+rt {
+  font-family: "HakkaAtlas IPA", "JetBrains Mono", monospace;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  user-select: none;
+}
+
+.dict-ruby {
+  letter-spacing: 0.06em;
+}
+
+.polyphone-mark {
+  border-bottom: 1.5px dotted var(--accent-seal);
+  cursor: pointer;
+}
+
+.oov-mark {
+  border-bottom: 1.5px dashed var(--text-muted);
+  cursor: pointer;
+}
+
+.predicted-mark {
+  border-bottom: 1.5px dotted var(--accent-ochre);
+  cursor: pointer;
+}
+
+.custom-mark {
+  border-bottom: 1.5px solid var(--accent-malachite);
+  cursor: pointer;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .polyphone-mark,
+  .oov-mark,
+  .predicted-mark,
+  .custom-mark {
+    border-bottom: none !important;
+  }
+  .print-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+}
+
+/* Crisp page entrance */
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: riseIn 220ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
