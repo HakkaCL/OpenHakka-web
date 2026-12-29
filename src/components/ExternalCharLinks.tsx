@@ -128,24 +128,19 @@ export function buildCharExternalLinks(
 }
 
 export function ExternalCharLinks({ char, cpHex }: { char: string; cpHex: string }) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const links = buildCharExternalLinks(char, cpHex, locale);
 
   return (
-    <section
-      aria-label={pick(locale, "外部辭書快速查詢", "外部辞书快速查询", "Quick External Lookup")}
-      className="space-y-3 rounded-xl border border-paper-border bg-paper/55 px-4 py-3.5 sm:px-5 sm:py-4"
+    <div
+      aria-label={t.externalRefsTitle}
+      className="space-y-2.5 border-t border-paper-border pt-4"
     >
-      <div className="flex items-center gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-          {pick(locale, "外部辭書快速查詢", "外部辞书快速查询", "Quick External Lookup")}
-        </h2>
-        <span className="rounded-md border border-paper-border bg-paper-elevated px-1.5 py-0.5 font-serif text-sm leading-none text-ink">
-          {char}
-        </span>
+      <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+        {t.externalRefsTitle}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {links.map((link) => (
           <a
             key={link.id}
@@ -153,13 +148,13 @@ export function ExternalCharLinks({ char, cpHex }: { char: string; cpHex: string
             target="_blank"
             rel="noreferrer"
             title={link.title}
-            className={`group inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium shadow-sheet transition-colors ${TONE_CLASSES[link.tone]}`}
+            className={`group inline-flex items-center gap-0.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${TONE_CLASSES[link.tone]}`}
           >
             <span>{link.label}</span>
-            <ArrowUpRight className="h-3 w-3 opacity-45 transition-opacity group-hover:opacity-85" />
+            <ArrowUpRight className="h-2.5 w-2.5 opacity-45 transition-opacity group-hover:opacity-85" />
           </a>
         ))}
       </div>
-    </section>
+    </div>
   );
 }

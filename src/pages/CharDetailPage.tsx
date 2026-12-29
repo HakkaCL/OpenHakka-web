@@ -447,6 +447,8 @@ export function CharDetailPage(props: Props) {
               {rec.en && <p className="text-ink-secondary">{rec.en}</p>}
             </div>
           )}
+
+          <ExternalCharLinks char={props.char} cpHex={cpHex} />
         </aside>
 
         {/* Right Main Phonology Column */}
@@ -592,8 +594,6 @@ export function CharDetailPage(props: Props) {
               />
             </Suspense>
           </section>
-
-          <ExternalCharLinks char={props.char} cpHex={cpHex} />
 
           {/* Related Compounds — grouped by reading on polyphonic chars */}
           {rec?.cw && rec.cw.length > 0 && (
