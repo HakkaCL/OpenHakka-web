@@ -181,6 +181,36 @@ function buildAtlasStyle(dark: boolean): StyleSpecification {
   };
 }
 
+function applyBasemapTheme(map: MapLibreMap, dark: boolean) {
+  const th = dark ? INKSTONE_THEME : PAPER_THEME;
+  if (map.getLayer("base-bg")) {
+    map.setPaintProperty("base-bg", "background-color", th.background);
+  }
+  if (map.getLayer("base-graticule")) {
+    map.setPaintProperty("base-graticule", "line-color", th.graticule);
+    map.setPaintProperty("base-graticule", "line-opacity", th.graticuleOpacity);
+  }
+  if (map.getLayer("base-world-land")) {
+    map.setPaintProperty("base-world-land", "fill-color", th.worldFill);
+    map.setPaintProperty("base-world-land", "fill-outline-color", th.worldOutline);
+  }
+  if (map.getLayer("base-china-fill")) {
+    map.setPaintProperty("base-china-fill", "fill-color", th.chinaFill);
+  }
+  if (map.getLayer("base-rivers")) {
+    map.setPaintProperty("base-rivers", "line-color", th.rivers);
+  }
+  if (map.getLayer("base-provinces")) {
+    map.setPaintProperty("base-provinces", "line-color", th.provinces);
+  }
+  if (map.getLayer("base-china-outline")) {
+    map.setPaintProperty("base-china-outline", "line-color", th.chinaOutline);
+  }
+  if (map.getLayer("base-ten-dash")) {
+    map.setPaintProperty("base-ten-dash", "line-color", th.tenDash);
+  }
+}
+
 function renderWatermarkImage(text: string, color: string) {
   const ratio = 2;
   const fontSize = 11 * ratio;
@@ -412,11 +442,12 @@ export function DialectMicroMap({
   const syncOverlays = useCallback(
     (map: MapLibreMap) => {
       if (!map.isStyleLoaded()) return;
+      applyBasemapTheme(map, dark);
       const theme = dark ? INKSTONE_THEME : PAPER_THEME;
 
       // 1. Register province watermark sprites & source
       const wmFeatures = PROVINCE_LABELS.map((p) => {
-        const imgId = `wm-${p.id}-${locale}`;
+        const imgId = `wm-${p.id}-${dark ? "d" : "l"}-${locale}`;
         if (!map.hasImage(imgId)) {
           const text = locale === "zh-Hans" ? p.zhHans : p.zhHant;
           const img = renderWatermarkImage(text, theme.labelInk);
@@ -649,16 +680,7 @@ export function DialectMicroMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-style map when dark mode changes
-  const prevDarkRef = useRef(dark);
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || prevDarkRef.current === dark) return;
-    prevDarkRef.current = dark;
-    map.setStyle(buildAtlasStyle(dark));
-  }, [dark]);
-
-  // Keep GeoJSON data & labels synced
+  // Keep GeoJSON data, basemap theme & labels synced
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -742,23 +764,21 @@ export function DialectMicroMap({
 
         {/* Lightweight Hover Tooltip tracking cursor with edge flipping */}
         {hoverInfo && hoverDatum && pinnedLidx !== hoverInfo.lidx && (() => {
-          const flipX = hoverInfo.x > hoverInfo.cw - 240;
-          const flipY = hoverInfo.y < 84;
-          const left = flipX
-            ? Math.min(hoverInfo.cw - 10, hoverInfo.x - 14)
-            : Math.max(10, hoverInfo.x + 14);
-          const top = flipY
-            ? Math.min(hoverInfo.ch - 10, hoverInfo.y + 16)
-            : Math.max(10, hoverInfo.y - 12);
+          const flipX = hoverInfo.x > hoverInfo.cw - 260;
+          const flipY = hoverInfo.y < 96;
           const showRawRef = !IPA_MODES.has(notation);
+          const posStyle = {
+            ...(flipX
+              ? { right: Math.max(10, hoverInfo.cw - hoverInfo.x + 14) }
+              : { left: Math.max(10, hoverInfo.x + 14) }),
+            ...(flipY
+              ? { top: Math.max(10, hoverInfo.y + 16) }
+              : { bottom: Math.max(10, hoverInfo.ch - hoverInfo.y + 12) }),
+          };
           return (
             <div
-              className="pointer-events-none absolute z-10 max-w-[260px] rounded-lg border border-paper-borderStrong bg-paper-elevated/95 px-2.5 py-1.5 text-xs shadow-card backdrop-blur-sm"
-              style={{
-                left,
-                top,
-                transform: `translate(${flipX ? "-100%" : "0%"}, ${flipY ? "0%" : "-100%"})`,
-              }}
+              className="pointer-events-none absolute z-10 w-max max-w-[260px] rounded-lg border border-paper-borderStrong bg-paper-elevated/95 px-2.5 py-1.5 text-xs shadow-card backdrop-blur-sm"
+              style={posStyle}
             >
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-ink">{hoverDatum.v.name}</span>
