@@ -1,4 +1,4 @@
-name: Deploy OpenHakka-web to GitHub Pages
+name: Build and Deploy OpenHakka-web to Cloudflare Pages
 
 on:
   push:
@@ -9,15 +9,14 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  deployments: write
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: cf-pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +31,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache
-          key: dict-data-v2-${{ hashFiles('scripts/build_dict_data.py', 'data/glossary/core_hakka_glossary.tsv') }}
+          key: dict-data-v3-${{ hashFiles('scripts/build_dict_data.py', 'data/glossary/core_hakka_glossary.tsv') }}
       - name: Install dependencies
         run: npm ci
       - name: Build static dictionary data shards
@@ -43,23 +42,10 @@ jobs:
         run: npm test
       - name: Build and prerender SEO pages
         run: npm run build
-      - name: Configure GitHub Pages
+      - name: Deploy to Cloudflare Pages
         if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-      - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+        uses: cloudflare/wrangler-action@v3
         with:
-          path: dist
-
-  deploy:
-    if: github.event_name != 'pull_request'
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=openhakka-web --branch=main --commit-message="Deploy ${{ github.sha }}"

@@ -18,6 +18,7 @@ interface SearchStripProps {
   searchCore: SearchRow[];
   searchExtended: SearchRow[] | null;
   coreChars: Record<string, CharRecord>;
+  indexReady: boolean;
   simpTrad: Record<string, string>;
   activeDialect: string;
   notation: NotationMode;
@@ -183,11 +184,14 @@ export function SearchStrip(props: SearchStripProps) {
           </form>
 
           {/* Instant-lookup dropdown */}
-          {!composing && open && searchDraft.trim().length > 0 && suggestions.length > 0 && (
+          {!composing && open && searchDraft.trim().length > 0 && (suggestions.length > 0 || !props.indexReady) && (
             <div
               role="listbox"
               className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-xl border border-t-0 border-paper-borderStrong bg-paper-elevated shadow-card sm:left-6 sm:right-auto sm:w-full"
             >
+              {suggestions.length === 0 && !props.indexReady ? (
+                <div className="px-4 py-3 text-xs text-ink-muted">{t.loadingIndex}</div>
+              ) : (
               <div className="divide-y divide-paper-border/70">
                 {suggestions.map((item, idx) => {
                   const pron = formatHppSequence(item.primaryHpp, props.notation, props.activeDialect, {
@@ -243,6 +247,7 @@ export function SearchStrip(props: SearchStripProps) {
                   );
                 })}
               </div>
+              )}
             </div>
           )}
         </div>

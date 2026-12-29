@@ -1,0 +1,36 @@
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/data/manifest.json
+  Cache-Control: public, max-age=300, must-revalidate
+
+/data/core_chars.json
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/data/search_core.json
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/data/search_extended.json
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/data/review_queue.json
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/data/word_buckets/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/data/cldf_buckets/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/data/moe_nd/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/data/annotator/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/geo/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

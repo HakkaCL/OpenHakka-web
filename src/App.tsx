@@ -52,6 +52,8 @@ export function App() {
   const [coreChars, setCoreChars] = useState<Record<string, CharRecord>>({});
   const [searchCore, setSearchCore] = useState<SearchRow[]>([]);
   const [searchExtended, setSearchExtended] = useState<SearchRow[] | null>(null);
+  const [coreCharsLoaded, setCoreCharsLoaded] = useState(false);
+  const [searchCoreLoaded, setSearchCoreLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const initialPrefs = useMemo(() => loadPrefs(), []);
@@ -94,21 +96,38 @@ export function App() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([loadManifest(), loadCoreChars(), loadSearchCore()])
-      .then(([m, cc, sc]) => {
+    loadManifest()
+      .then((m) => {
         if (!alive) return;
         setManifest(m);
         setActiveDialect((prev) =>
           m.dialects.some((d) => d.slug === prev) ? prev : "huiyang",
         );
-        setCoreChars(cc);
-        setSearchCore(sc);
-        // Background-load remaining 68k single-point words without blocking first paint
-        loadSearchExtended()
-          .then((ext) => {
-            if (alive) setSearchExtended(ext);
+        // Load core char/search indexes in parallel without blocking first paint
+        loadCoreChars()
+          .then((cc) => {
+            if (!alive) return;
+            setCoreChars(cc);
+            setCoreCharsLoaded(true);
           })
-          .catch(() => {});
+          .catch(() => {
+            if (alive) setCoreCharsLoaded(true);
+          });
+        loadSearchCore()
+          .then((sc) => {
+            if (!alive) return;
+            setSearchCore(sc);
+            setSearchCoreLoaded(true);
+            // Background-load remaining 68k single-point words without blocking first paint
+            loadSearchExtended()
+              .then((ext) => {
+                if (alive) setSearchExtended(ext);
+              })
+              .catch(() => {});
+          })
+          .catch(() => {
+            if (alive) setSearchCoreLoaded(true);
+          });
       })
       .catch((err) => {
         if (alive) setLoadError(err instanceof Error ? err.message : String(err));
@@ -117,6 +136,8 @@ export function App() {
       alive = false;
     };
   }, []);
+
+  const indexReady = coreCharsLoaded && searchCoreLoaded;
 
   const navigate = useCallback((nextPath: string) => {
     const currentFull = window.location.pathname + window.location.search;
@@ -247,6 +268,7 @@ export function App() {
             searchCore={searchCore}
             searchExtended={searchExtended}
             coreChars={coreChars}
+            indexReady={indexReady}
             simpTrad={simpTrad}
             activeDialect={activeDialect}
             notation={notation}
@@ -287,6 +309,7 @@ export function App() {
               char={param}
               manifest={manifest}
               coreChars={coreChars}
+              coreCharsLoaded={coreCharsLoaded}
               activeDialect={activeDialect}
               setActiveDialect={setActiveDialect}
               notation={notation}
@@ -329,6 +352,7 @@ export function App() {
               searchCore={searchCore}
               searchExtended={searchExtended}
               coreChars={coreChars}
+              indexReady={indexReady}
               simpTrad={simpTrad}
               activeDialect={activeDialect}
               notation={notation}

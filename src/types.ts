@@ -40,6 +40,19 @@ export interface CldfVarietyMeta {
   isShe: boolean;
 }
 
+export interface FeaturedWordPreview {
+  w: string;
+  p: string;
+  zh: string;
+  en: string;
+}
+
+export interface FeaturedCharPreview {
+  c: string;
+  r?: Record<string, string[]>;
+  mc?: string;
+}
+
 export interface Manifest {
   version: string;
   builtAt: string;
@@ -63,6 +76,8 @@ export interface Manifest {
   cldfVarieties: CldfVarietyMeta[];
   featuredWords: string[];
   featuredChars: string[];
+  featuredWordItems?: FeaturedWordPreview[];
+  featuredCharItems?: FeaturedCharPreview[];
   simpTradCount: number;
 }
 

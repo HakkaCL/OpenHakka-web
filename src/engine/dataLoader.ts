@@ -14,9 +14,16 @@ import { generateHakkaVariants } from "./variants";
 const BASE = "/data";
 
 const jsonCache = new Map<string, Promise<unknown>>();
+let dataVersion = "";
 
-function fetchJson<T>(relPath: string): Promise<T> {
-  const url = `${BASE}/${relPath}`;
+export function resetDataLoaderCache(): void {
+  jsonCache.clear();
+  dataVersion = "";
+}
+
+function fetchJson<T>(relPath: string, versioned = true): Promise<T> {
+  const qs = versioned && dataVersion ? `?v=${encodeURIComponent(dataVersion)}` : "";
+  const url = `${BASE}/${relPath}${qs}`;
   const existing = jsonCache.get(url);
   if (existing) return existing as Promise<T>;
   const promise = fetch(url).then((res) => {
@@ -31,7 +38,10 @@ function fetchJson<T>(relPath: string): Promise<T> {
 }
 
 export function loadManifest(): Promise<Manifest> {
-  return fetchJson<Manifest>("manifest.json");
+  return fetchJson<Manifest>("manifest.json", false).then((m) => {
+    if (m.builtAt) dataVersion = m.builtAt;
+    return m;
+  });
 }
 
 export function loadCoreChars(): Promise<Record<string, CharRecord>> {

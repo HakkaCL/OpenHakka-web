@@ -16,6 +16,7 @@ interface Props {
   char: string;
   manifest: Manifest;
   coreChars: Record<string, CharRecord>;
+  coreCharsLoaded: boolean;
   activeDialect: string;
   setActiveDialect: (slug: string) => void;
   notation: NotationMode;
@@ -255,7 +256,13 @@ export function CharDetailPage(props: Props) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-paper-border/70">
-                    {props.manifest.dialects.map((dm) => {
+                    {!props.coreCharsLoaded && !rec ? (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-6 text-center text-xs text-ink-muted">
+                          {t.loadingIndex}
+                        </td>
+                      </tr>
+                    ) : props.manifest.dialects.map((dm) => {
                       const list = rec?.r?.[dm.slug] ?? [];
                       const active = dm.slug === props.activeDialect;
                       return (

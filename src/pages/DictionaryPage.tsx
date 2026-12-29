@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Bookmark, ChevronRight, Search, X } from "lucide-react";
-import type { CharRecord, DialectMeta, Manifest, NotationMode, QualityGrade, SearchRow } from "../types";
+import type {
+  CharRecord,
+  DialectMeta,
+  FeaturedCharPreview,
+  FeaturedWordPreview,
+  Manifest,
+  NotationMode,
+  QualityGrade,
+  SearchRow,
+} from "../types";
 import { formatHppSequence } from "../engine/phonology";
 import { type MatchKind, runUnifiedSearch } from "../engine/search";
 import type { SavedEntry } from "../engine/userStorage";
@@ -12,6 +21,7 @@ interface Props {
   searchCore: SearchRow[];
   searchExtended: SearchRow[] | null;
   coreChars: Record<string, CharRecord>;
+  indexReady: boolean;
   simpTrad: Record<string, string>;
   activeDialect: string;
   notation: NotationMode;
@@ -188,6 +198,28 @@ export function DictionaryPage(props: Props) {
       nlFuzzy: props.nlFuzzy,
       toneValues: activeDialectMeta?.toneValues,
     });
+
+  const featuredWordItems = useMemo<FeaturedWordPreview[]>(() => {
+    if (props.manifest.featuredWordItems && props.manifest.featuredWordItems.length > 0) {
+      return props.manifest.featuredWordItems;
+    }
+    const items: FeaturedWordPreview[] = [];
+    for (const hw of props.manifest.featuredWords) {
+      const row = props.searchCore.find((r) => r[0] === hw);
+      if (row) {
+        items.push({ w: hw, p: row[2], zh: row[6], en: row[7] });
+      }
+    }
+    return items;
+  }, [props.manifest.featuredWordItems, props.manifest.featuredWords, props.searchCore]);
+
+  const featuredCharMap = useMemo(() => {
+    const map = new Map<string, FeaturedCharPreview>();
+    for (const item of props.manifest.featuredCharItems ?? []) {
+      map.set(item.c, item);
+    }
+    return map;
+  }, [props.manifest.featuredCharItems]);
 
   const isSearching = props.initialQuery.trim().length > 0;
   const primaryList = typeFilter === "char" ? [] : wordResults;
@@ -391,30 +423,26 @@ export function DictionaryPage(props: Props) {
                 {t.featuredTitle}
               </h2>
               <div className="grid gap-x-8 sm:grid-cols-2">
-                {props.manifest.featuredWords.map((hw) => {
-                  const row = props.searchCore.find((r) => r[0] === hw);
-                  if (!row) return null;
-                  return (
-                    <button
-                      key={hw}
-                      type="button"
-                      onClick={() => props.navigate(`/word/${encodeURIComponent(hw)}`)}
-                      className="group border-b border-paper-border/80 py-3.5 text-left transition-colors hover:border-seal/40"
-                    >
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="font-serif text-[21px] font-medium text-ink transition-colors group-hover:text-seal">
-                          {hw}
-                        </span>
-                        <span className="truncate font-ipa text-[13px] text-seal">
-                          {formatPron(row[2])}
-                        </span>
-                      </div>
-                      <p className="mt-1 line-clamp-1 text-xs text-ink-secondary">
-                        {locale === "en" ? row[7] : row[6] || row[7]}
-                      </p>
-                    </button>
-                  );
-                })}
+                {featuredWordItems.map((item) => (
+                  <button
+                    key={item.w}
+                    type="button"
+                    onClick={() => props.navigate(`/word/${encodeURIComponent(item.w)}`)}
+                    className="group border-b border-paper-border/80 py-3.5 text-left transition-colors hover:border-seal/40"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-serif text-[21px] font-medium text-ink transition-colors group-hover:text-seal">
+                        {item.w}
+                      </span>
+                      <span className="truncate font-ipa text-[13px] text-seal">
+                        {formatPron(item.p)}
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-1 text-xs text-ink-secondary">
+                      {locale === "en" ? item.en : item.zh || item.en}
+                    </p>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -425,7 +453,7 @@ export function DictionaryPage(props: Props) {
               </h2>
               <div className="mt-4 grid grid-cols-4 gap-2">
                 {props.manifest.featuredChars.map((ch) => {
-                  const rec = props.coreChars[ch];
+                  const rec = props.coreChars[ch] ?? featuredCharMap.get(ch);
                   const hy = rec?.r?.[props.activeDialect]?.[0] ?? rec?.r?.huiyang?.[0] ?? "";
                   return (
                     <button
@@ -509,7 +537,9 @@ export function DictionaryPage(props: Props) {
           </div>
 
           <div className="text-ink-muted">
-            <span className="font-medium text-ink-secondary">{t.resultsCount(results.length)}</span>
+            <span className="font-medium text-ink-secondary">
+              {!props.indexReady && results.length === 0 ? t.loadingIndex : t.resultsCount(results.length)}
+            </span>
           </div>
         </div>
       </div>
@@ -528,24 +558,28 @@ export function DictionaryPage(props: Props) {
           </div>
 
           {results.length === 0 ? (
-            <div className="py-16 text-center space-y-3">
-              <p className="text-sm text-ink-secondary">{t.noResults}</p>
-              <div className="flex flex-wrap justify-center gap-2 text-xs text-ink-muted">
-                {QUICK_QUERIES.slice(0, 5).map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => {
-                      setDraft(q);
-                      commitQueryNow(q);
-                    }}
-                    className="underline decoration-paper-borderStrong underline-offset-4 hover:text-seal"
-                  >
-                    {q}
-                  </button>
-                ))}
+            !props.indexReady ? (
+              <div className="py-16 text-center text-sm text-ink-muted">{t.loadingIndex}</div>
+            ) : (
+              <div className="py-16 text-center space-y-3">
+                <p className="text-sm text-ink-secondary">{t.noResults}</p>
+                <div className="flex flex-wrap justify-center gap-2 text-xs text-ink-muted">
+                  {QUICK_QUERIES.slice(0, 5).map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => {
+                        setDraft(q);
+                        commitQueryNow(q);
+                      }}
+                      className="underline decoration-paper-borderStrong underline-offset-4 hover:text-seal"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )
           ) : typeFilter === "char" ? (
             <div className="divide-y divide-paper-border">
               {results.map((item) => (

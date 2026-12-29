@@ -24,6 +24,7 @@ export interface Messages {
   featuredCharsTitle: string;
   resultsCount: (n: number) => string;
   noResults: string;
+  loadingIndex: string;
   loadingExtended: string;
   extendedReady: string;
   dialectLabel: string;
@@ -127,6 +128,7 @@ const ZH_HANT: Messages = {
   featuredCharsTitle: "精選單字",
   resultsCount: (n) => `找到 ${n} 筆`,
   noResults: "未找到符合條件的詞條，可試試簡繁漢字、無調客拼或英文關鍵詞。",
+  loadingIndex: "正在載入詞典索引…",
   loadingExtended: "",
   extendedReady: "",
   dialectLabel: "預設腔調",
@@ -230,6 +232,7 @@ const ZH_HANS: Messages = {
   featuredCharsTitle: "精选单字",
   resultsCount: (n) => `找到 ${n} 笔`,
   noResults: "未找到符合条件的词条，可试试简繁汉字、无调客拼或英文关键词。",
+  loadingIndex: "正在加载词典索引…",
   loadingExtended: "",
   extendedReady: "",
   dialectLabel: "默认腔调",
@@ -332,6 +335,7 @@ const EN: Messages = {
   featuredCharsTitle: "Featured Characters",
   resultsCount: (n) => `${n} results`,
   noResults: "No entries matched. Try Traditional/Simplified Hanzi, toneless pinyin, or an English keyword.",
+  loadingIndex: "Loading dictionary index…",
   loadingExtended: "",
   extendedReady: "",
   dialectLabel: "Dialect",

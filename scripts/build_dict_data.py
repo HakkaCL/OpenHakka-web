@@ -1702,6 +1702,30 @@ def main() -> None:
         encoding="utf-8",
     )
 
+    featured_words = [
+        "𠊎兜", "轉屋下", "發夢", "上堂", "手指公", "唔使", "下晝", "㓾豬",
+    ]
+    featured_chars = ["𠊎", "佢", "係", "唔", "食", "轉", "細", "月"]
+    search_core_by_hw = {str(r[0]): r for r in search_core}
+    featured_word_items = [
+        {
+            "w": hw,
+            "p": str(row[2]),
+            "zh": str(row[6]),
+            "en": str(row[7]),
+        }
+        for hw in featured_words
+        if (row := search_core_by_hw.get(hw)) is not None
+    ]
+    featured_char_items = []
+    for ch in featured_chars:
+        if (cr := core_chars_out.get(ch)) is None:
+            continue
+        item: dict[str, object] = {"c": ch, "r": cr.get("r", {})}
+        if cr.get("mc"):
+            item["mc"] = cr["mc"]
+        featured_char_items.append(item)
+
     manifest = {
         "version": "0.1.0",
         "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -1738,10 +1762,10 @@ def main() -> None:
             for d in CORE_DIALECTS
         ],
         "cldfVarieties": cldf_langs,
-        "featuredWords": [
-            "𠊎兜", "轉屋下", "發夢", "上堂", "手指公", "唔使", "下晝", "㓾豬",
-        ],
-        "featuredChars": ["𠊎", "佢", "係", "唔", "食", "轉", "細", "月"],
+        "featuredWords": featured_words,
+        "featuredChars": featured_chars,
+        "featuredWordItems": featured_word_items,
+        "featuredCharItems": featured_char_items,
         "simpTradCount": len(simp_trad),
     }
     (OUT_DIR / "manifest.json").write_text(
@@ -1761,14 +1785,18 @@ def main() -> None:
     print("\n=== Gloss language breakdown ===", flush=True)
     for k in sorted(lang_stats):
         print(f"  {k}: {lang_stats[k]:,}", flush=True)
-    init_gz = 0
-    print("\n=== Initial load gzip sizes ===", flush=True)
-    for fn in ("manifest.json", "core_chars.json", "search_core.json"):
+    print("\n=== Blocking initial payload gzip size ===", flush=True)
+    manifest_raw = (OUT_DIR / "manifest.json").read_bytes()
+    manifest_gz = len(gzip.compress(manifest_raw, compresslevel=6))
+    print(f"  manifest.json: {len(manifest_raw)/1024:.1f} KiB raw, {manifest_gz/1024:.1f} KiB gz", flush=True)
+    print("\n=== Background lazy index gzip sizes ===", flush=True)
+    lazy_gz = 0
+    for fn in ("core_chars.json", "search_core.json", "search_extended.json"):
         raw = (OUT_DIR / fn).read_bytes()
         gz = len(gzip.compress(raw, compresslevel=6))
-        init_gz += gz
+        lazy_gz += gz
         print(f"  {fn}: {len(raw)/1024:.1f} KiB raw, {gz/1024:.1f} KiB gz", flush=True)
-    print(f"  TOTAL initial load gz: {init_gz/1024:.1f} KiB ({init_gz/1024/1024:.2f} MiB)", flush=True)
+    print(f"  TOTAL background lazy gz: {lazy_gz/1024:.1f} KiB ({lazy_gz/1024/1024:.2f} MiB)", flush=True)
     print(f"Review queue TSV written to: {REVIEW_OUT_TSV} ({len(review_top)} rows)", flush=True)
 
 

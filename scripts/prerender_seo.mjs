@@ -80,7 +80,14 @@ function main() {
       bodyFallback: "<h1>泛客語核心空白詞審校佇列</h1>",
     }),
   );
-  fs.writeFileSync(path.join(DIST, "404.html"), baseHtml, "utf-8");
+  // Scoped 404 handlers so missing JSON shards or JS chunks return HTTP 404,
+  // while omitting root 404.html preserves Cloudflare Pages automatic SPA 200 fallback.
+  const notFoundHtml = `<!doctype html><meta charset="utf-8"><title>404 Not Found</title>Not Found`;
+  for (const sub of ["data", "assets"]) {
+    const dir = path.join(DIST, sub);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "404.html"), notFoundHtml, "utf-8");
+  }
 
   let wordCount = 0;
   let charCount = 0;
@@ -95,7 +102,7 @@ function main() {
         : `查詢客家話「${item.w}」（${item.p}）跨 10+1 個核心方言點讀音與語料用例。`;
       const canonical = `${BASE_URL}/word/${enc}`;
       writeRoute(
-        path.join("word", enc),
+        path.join("word", item.w.normalize("NFC")),
         replaceMeta(baseHtml, {
           title,
           description: desc,
@@ -112,7 +119,7 @@ function main() {
       const desc = `漢字「${item.c}」標準惠陽讀音 ${item.p}${item.mc ? `，《廣韻》${item.mc}` : ""}${item.en ? `；${item.en}` : ""}。`;
       const canonical = `${BASE_URL}/char/${enc}`;
       writeRoute(
-        path.join("char", enc),
+        path.join("char", item.c.normalize("NFC")),
         replaceMeta(baseHtml, {
           title,
           description: desc,
