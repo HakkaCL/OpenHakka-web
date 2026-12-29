@@ -3,7 +3,7 @@ import { BookDown, Check, Copy, FileCode, Printer, Subtitles, Upload } from "luc
 import type { AnnotatorLexicon, Manifest, NotationMode } from "../types";
 import { loadAnnotatorLexicon } from "../engine/dataLoader";
 import { type AnnotatedChar, annotateText } from "../engine/annotator";
-import { formatHppSyllable } from "../engine/phonology";
+import { formatHppSyllable, hasActiveSandhi } from "../engine/phonology";
 import { loadAnnotatorOverrides, saveAnnotatorOverrides } from "../engine/userStorage";
 import { formatDialectName } from "../i18n/dialectName";
 import {
@@ -121,9 +121,16 @@ export function AnnotatorPage(props: Props) {
   const srtCues = useMemo(() => parseSrt(text), [text]);
   const looksLikeSrt = isSrtMode || srtCues.length > 0;
 
-  const formatPron = (hpp: string | null) => {
+  const formatPron = (hpp: string | null, explicitToneValue?: string) => {
     if (!hpp) return "";
-    return formatHppSyllable(hpp, props.notation, props.activeDialect, props.nlFuzzy, activeMeta?.toneValues);
+    return formatHppSyllable(
+      hpp,
+      props.notation,
+      props.activeDialect,
+      props.nlFuzzy,
+      activeMeta?.toneValues,
+      explicitToneValue,
+    );
   };
 
   const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
@@ -325,7 +332,7 @@ export function AnnotatorPage(props: Props) {
             {t.annMarks}
           </label>
 
-          {activeMeta?.hasSandhi && (
+          {activeMeta?.hasSandhi && hasActiveSandhi(props.activeDialect) && (
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-ink-secondary">
               <input
                 type="checkbox"
@@ -413,7 +420,7 @@ export function AnnotatorPage(props: Props) {
               ) : (
                 tokens.map((tok) => {
                   if (tok.char === "\n") return <br key={tok.idx} />;
-                  const p = formatPron(tok.pron);
+                  const p = formatPron(tok.pron, tok.sandhiToneValue);
                   const markClass = !showMarks
                     ? ""
                     : tok.source === "custom"
@@ -450,7 +457,13 @@ export function AnnotatorPage(props: Props) {
                         setSelectedToken(tok);
                         setCustomPronInput(tok.pron ?? "");
                       }}
-                      title={tok.word ? `${tok.word} (${tok.source})` : tok.source}
+                      title={
+                        tok.sandhiRule
+                          ? `${tok.word ? `${tok.word} · ` : ""}${tok.source} · ${tok.sandhiRule}`
+                          : tok.word
+                            ? `${tok.word} (${tok.source})`
+                            : tok.source
+                      }
                     >
                       {tok.char}
                       <rt

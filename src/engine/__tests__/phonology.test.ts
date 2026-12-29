@@ -43,20 +43,42 @@ describe("phonology engine", () => {
 
   it("converts Taiwan 6-dialect verbatim readings across notations", () => {
     expect(formatMoeReading("四", "bod²mung⁵⁵", "hpp")).toBe("bod7 mung5");
+    expect(formatMoeReading("四", "bod²mung⁵⁵", "hpp_diacritic")).toBe("bodˋ mung");
     expect(formatMoeReading("海", "bod⁵mung³³", "hpp")).toBe("bod7 mung6");
+    expect(formatMoeReading("海", "bod⁵mung³³", "hpp_diacritic")).toBe("bod mung+");
     expect(formatMoeReading("大", "bud²¹mung⁵³", "ipa_value")).toBe("put²¹ muŋ⁵³");
     expect(formatMoeReading("大", "rhang¹¹³", "ipa_chao")).toBe("ʒaŋ˩˩˧");
+    expect(formatMoeReading("大", "liu³⁵", "hpp")).toBe("liu01");
+    expect(formatMoeReading("大", "liu³⁵", "hpp_diacritic")).toBe("liuˊ");
     expect(formatMoeReading("四", "bod²mung⁵⁵", "toneless")).toBe("bod mung");
   });
 
-  it("handles extended H++ vowels, syllabic v, postalveolar ii, and -nnh", () => {
+  it("handles extended H++ vowels, syllabic v, postalveolar ii, -nnh, and official diacritics", () => {
     expect(formatHppSyllable("baen1", "ipa", "huiyang")).toBe("pæn1");
     expect(formatHppSyllable("baen1", "ipa_value", "huiyang")).toBe("pæn⁴⁴");
     expect(formatHppSyllable("loe2", "ipa", "huiyang")).toBe("lœ2");
     expect(formatHppSyllable("jy1", "ipa", "huiyang")).toBe("tɕy1");
-    expect(formatHppSyllable("jy1", "hpp_diacritic", "huiyang")).toBe("jȳ");
+    expect(formatHppSyllable("ngai2", "hpp_diacritic", "huiyang")).toBe("ngaiˇ");
+    expect(formatHppSyllable("he5", "hpp_diacritic", "huiyang")).toBe("he^");
+    expect(formatHppSyllable("ga1", "hpp_diacritic", "tw-sixian")).toBe("gaˊ");
+    expect(formatHppSyllable("hag7", "hpp_diacritic", "tw-sixian")).toBe("hagˋ");
     expect(formatHppSyllable("v3", "ipa", "huiyang")).toBe("v̩3");
     expect(formatHppSyllable("zhii1", "ipa", "huiyang")).toBe("tʃʅ1");
     expect(formatHppSyllable("hiunnh7", "ipa", "huiyang")).toBe("hiu\u0303ʔ7");
+  });
+
+  it("applies dialect-aware @hakkacl/hakka conversions and graceful fallback", () => {
+    expect(formatHppSyllable("ziim1", "ipa", "meixian")).toBe("tsəm1");
+    expect(formatHppSyllable("ziim1", "gd", "meixian")).toBe("zem1");
+    expect(formatHppSyllable("leu2", "ipa", "changting")).toBe("ləɯ2");
+    expect(formatHppSyllable("zhii1", "ipa", "xingning")).toBe("tʂʅ1");
+    expect(formatHppSyllable("id7", "hkilang", "hongkong-newterritories")).toBe("yit5");
+    expect(formatHppSyllable("???", "ipa", "huiyang")).toBe("???");
+    expect(formatHppSequence("tian1 tan2", "ipa_value", "meixian", { sandhi: true })).toBe(
+      "tʰian⁴⁵ tʰan¹¹",
+    );
+    expect(formatHppSequence("tian1 tan2", "hpp", "meixian", { sandhi: true })).toBe(
+      "tian1* tan2",
+    );
   });
 });

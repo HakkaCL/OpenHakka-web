@@ -1,5 +1,6 @@
+import { applySandhi as hakkaApplySandhi } from "@hakkacl/hakka";
 import type { AnnotatorLexicon } from "../types";
-import { applyNlFuzzy, splitTone } from "./phonology";
+import { applyNlFuzzy, hasActiveSandhi, resolveDialectSlug } from "./phonology";
 
 export type TokenSource = "word" | "char" | "variant" | "predicted" | "custom" | "oov";
 
@@ -14,6 +15,10 @@ export interface AnnotatedChar {
   isPolyphone: boolean;
   /** Matched multi-char word (if any) */
   word?: string;
+  /** Explicit surface tone value produced by tone sandhi (e.g. Meixian `45`) */
+  sandhiToneValue?: string;
+  /** Rule identifier from `@hakkacl/hakka` when tone sandhi modified this syllable */
+  sandhiRule?: string;
 }
 
 const LEN_UNIT = 1000;
@@ -245,16 +250,38 @@ export function annotateText(
     i = span.end;
   }
 
-  if (options.sandhi && lex.dialect === "meixian") {
-    for (let k = 0; k < out.length - 1; k += 1) {
-      const cur = out[k];
-      const nxt = out[k + 1];
-      if (!cur.pron || cur.source === "custom" || !nxt.pron) continue;
-      const { base, tone } = splitTone(cur.pron);
-      const nextTone = splitTone(nxt.pron).tone.replace(/\*.*$/, "");
-      if ((tone === "1" || tone === "5") && (nextTone === "2" || nextTone === "3" || nextTone === "7")) {
-        cur.pron = `${base}${tone}*`;
+  if (options.sandhi && hasActiveSandhi(lex.dialect)) {
+    const resolved = resolveDialectSlug(lex.dialect);
+    let runStart = 0;
+    while (runStart < out.length) {
+      while (runStart < out.length && !out[runStart].pron) runStart += 1;
+      let runEnd = runStart;
+      while (runEnd < out.length && out[runEnd].pron) runEnd += 1;
+      const run = out.slice(runStart, runEnd);
+      if (run.length >= 2) {
+        const hppLine = run.map((t) => t.pron as string).join(" ");
+        const chars = run.map((t) => t.char);
+        try {
+          const res = hakkaApplySandhi(hppLine, { dialect: resolved, chars });
+          for (const ch of res.changes) {
+            const tok = run[ch.index];
+            if (!tok || tok.source === "custom") continue;
+            const updated = res.syllables[ch.index];
+            if (!updated) continue;
+            tok.sandhiRule = ch.rule;
+            if (updated.hpp !== tok.pron) {
+              tok.pron = updated.hpp;
+              tok.sandhiToneValue = updated.tone_value || undefined;
+            } else if (updated.tone_value) {
+              tok.pron = `${updated.base}${updated.tone}*`;
+              tok.sandhiToneValue = updated.tone_value;
+            }
+          }
+        } catch {
+          // Skip sandhi on runs containing tokens that cannot be strictly parsed.
+        }
       }
+      runStart = runEnd;
     }
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnnotatorLexicon } from "../../types";
 import { annotateText } from "../annotator";
+import { formatHppSyllable } from "../phonology";
 
 const MOCK_LEX: AnnotatorLexicon = {
   dialect: "huiyang",
@@ -58,6 +59,55 @@ describe("Viterbi DP annotator", () => {
       simpTrad: {},
     };
     expect(annotateText("斷掌", mxLex, { sandhi: false }).map((t) => t.pron)).toEqual(["ton1", "zong3"]);
-    expect(annotateText("斷掌", mxLex, { sandhi: true }).map((t) => t.pron)).toEqual(["ton1*", "zong3"]);
+    const sandhiToks = annotateText("斷掌", mxLex, { sandhi: true });
+    expect(sandhiToks.map((t) => t.pron)).toEqual(["ton1*", "zong3"]);
+    expect(sandhiToks[0].sandhiToneValue).toBe("45");
+    expect(
+      formatHppSyllable(
+        sandhiToks[0].pron!,
+        "ipa_value",
+        "meixian",
+        false,
+        mxLex.toneValues,
+        sandhiToks[0].sandhiToneValue,
+      ),
+    ).toBe("tʰɔn⁴⁵");
+
+    const broken = annotateText("斷，掌", mxLex, { sandhi: true });
+    expect(broken.map((t) => t.pron)).toEqual(["ton1", null, "zong3"]);
+  });
+
+  it("applies Wuhua progressive assimilation and Changting Shang-tone sandhi", () => {
+    const whLex: AnnotatorLexicon = {
+      dialect: "wuhua",
+      name: "五華",
+      toneValues: { "1": "55", "2": "35", "3": "31", "5": "51", "7": "1", "8": "5" },
+      chars: { 白: ["pag8"], 雪: ["sied7"], 哩: ["li3"] },
+      charTags: {},
+      words: {},
+      weights: {},
+      simpTrad: {},
+    };
+    expect(annotateText("白雪雪哩", whLex, { sandhi: true }).map((t) => t.pron)).toEqual([
+      "pag8",
+      "sied7",
+      "sied7",
+      "di1",
+    ]);
+
+    const ctLex: AnnotatorLexicon = {
+      dialect: "changting",
+      name: "長汀",
+      toneValues: { "1": "33", "2": "24", "3": "42", "5": "54", "6": "21" },
+      chars: { 好: ["hau3"], 使: ["shii3"] },
+      charTags: {},
+      words: { 好使: ["hau3 shii3"] },
+      weights: { 好使: 200 },
+      simpTrad: {},
+    };
+    expect(annotateText("好使", ctLex, { sandhi: true }).map((t) => t.pron)).toEqual([
+      "hau2",
+      "shii3",
+    ]);
   });
 });

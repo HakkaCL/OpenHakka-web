@@ -20,7 +20,14 @@ export function formatTokenPron(
   toneValues?: Record<string, string>,
 ): string | null {
   if (!token.pron) return null;
-  return formatHppSyllable(token.pron, mode, dialectSlug, nlFuzzy, toneValues);
+  return formatHppSyllable(
+    token.pron,
+    mode,
+    dialectSlug,
+    nlFuzzy,
+    toneValues,
+    token.sandhiToneValue,
+  );
 }
 
 export function exportInlinePlain(
