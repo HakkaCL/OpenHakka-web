@@ -19,6 +19,7 @@ the tiny slice(s) covering missing characters.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -200,7 +201,13 @@ def format_font_face(family: str, url_path: str, unicode_range: str) -> str:
     )
 
 
+def versioned_font_url(out_dir: Path, filename: str) -> str:
+    digest = hashlib.sha256((out_dir / filename).read_bytes()).hexdigest()[:8]
+    return f"/fonts/{filename}?v={digest}"
+
+
 def write_rare_fonts_css(
+    out_dir: Path,
     css_out: Path,
     serif_slices: list[tuple[str, set[int]]],
     sans_slices: list[tuple[str, set[int]]],
@@ -211,22 +218,30 @@ def write_rare_fonts_css(
         "/* SIL OFL 1.1 Noto Serif/Sans CJK TC & Plangothic P1/P2 unicode-range slices. */\n\n",
     ]
     for filename, cov in serif_slices:
-        blocks.append(format_font_face("OpenHakka Serif Rare", f"/fonts/{filename}", collapse_ranges(cov)))
+        blocks.append(
+            format_font_face("OpenHakka Serif Rare", versioned_font_url(out_dir, filename), collapse_ranges(cov))
+        )
     blocks.append("\n")
     for filename, cov in sans_slices:
-        blocks.append(format_font_face("OpenHakka Sans Rare", f"/fonts/{filename}", collapse_ranges(cov)))
+        blocks.append(
+            format_font_face("OpenHakka Sans Rare", versioned_font_url(out_dir, filename), collapse_ranges(cov))
+        )
     blocks.append("\n")
     blocks.append(
         format_font_face(
             "OpenHakka Rare ExtA",
-            "/fonts/openhakka-rare-exta.woff2",
+            versioned_font_url(out_dir, "openhakka-rare-exta.woff2"),
             "U+3400-4DBF, U+9FA6-9FFF, U+F900-FAFF",
         )
     )
     p1_ranges = sorted({0xFAD4} | p1_extra_bmp)
     p1_range_str = f"{collapse_ranges(p1_ranges)}, U+20000-2FA1F"
-    blocks.append(format_font_face("OpenHakka Rare P1", "/fonts/openhakka-rare-p1.woff2", p1_range_str))
-    blocks.append(format_font_face("OpenHakka Rare P2", "/fonts/openhakka-rare-p2.woff2", "U+30000-323AF"))
+    blocks.append(
+        format_font_face("OpenHakka Rare P1", versioned_font_url(out_dir, "openhakka-rare-p1.woff2"), p1_range_str)
+    )
+    blocks.append(
+        format_font_face("OpenHakka Rare P2", versioned_font_url(out_dir, "openhakka-rare-p2.woff2"), "U+30000-323AF")
+    )
 
     css_out.parent.mkdir(parents=True, exist_ok=True)
     css_out.write_text("".join(blocks), encoding="utf-8")
@@ -354,7 +369,7 @@ def main() -> int:
         )
 
     p1_extra_bmp = {cp for cp in cov_p1 if cp < 0x10000}
-    write_rare_fonts_css(css_out, serif_slices, sans_slices, p1_extra_bmp)
+    write_rare_fonts_css(out_dir, css_out, serif_slices, sans_slices, p1_extra_bmp)
 
     rare_combined = cov_exta | cov_p1 | cov_p2
     missed_rare = all_rare - rare_combined
