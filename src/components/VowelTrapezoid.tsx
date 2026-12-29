@@ -363,7 +363,7 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
           aria-label={t(
             "國際音標元音舌位圖（擴展客拼 H++）",
             "国际音标元音舌位图（扩展客拼 H++）",
-            "IPA Vowel Trapezoid for Extended Hakka Pinyin (H++)",
+            "IPA Vowel Trapezoid for Hakka Pinyin Plus (H++)",
           )}
         >
           {/* Backness axis labels */}

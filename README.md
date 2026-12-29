@@ -2,7 +2,7 @@
 
 [![Deploy](https://github.com/HakkaCL/OpenHakka-web/actions/workflows/deploy.yml/badge.svg)](https://github.com/HakkaCL/OpenHakka-web/actions/workflows/deploy.yml)
 
-An open, edge-hosted multi-dialect Hakka dictionary, Extended Hakka Pinyin
+An open, edge-hosted multi-dialect Hakka dictionary, Hakka Pinyin Plus
 (H++) reference guide, and zero-backend browser ruby typesetter covering
 **105,076 words**, **16,550 characters**, **10+1 curated core dialects**, and
 **231 comparative Hakka & She varieties (714,323 forms)**.

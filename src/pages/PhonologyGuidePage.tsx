@@ -211,7 +211,7 @@ export function PhonologyGuidePage(props: Props) {
         <header className="space-y-3 border-b border-paper-border pb-6">
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-[38px]">
             {locale === "en"
-              ? "Extended Hakka Pinyin (H++)"
+              ? "Hakka Pinyin Plus (H++)"
               : locale === "zh-Hans"
                 ? "扩展客拼（H++）"
                 : "擴展客拼（H++）"}
@@ -268,7 +268,7 @@ export function PhonologyGuidePage(props: Props) {
             value={sampleInput}
             onChange={(e) => setSampleInput(e.target.value)}
             placeholder="bod7 mung5"
-            aria-label="Extended Hakka Pinyin input"
+            aria-label="Hakka Pinyin Plus input"
             className="w-full rounded-xl border border-paper-borderStrong bg-paper px-4 py-3 font-mono text-base text-ink focus:border-seal/70 focus:outline-none focus:ring-4 focus:ring-seal/10"
           />
 
