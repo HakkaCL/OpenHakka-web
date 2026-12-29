@@ -194,6 +194,12 @@ export function PhonologyGuidePage(props: Props) {
     }));
   }, [sampleInput, props.activeDialect, props.nlFuzzy, activeMeta?.toneValues, locale]);
 
+  const maxOutputLen = useMemo(
+    () => converted.reduce((max, item) => Math.max(max, item.output.length), 0),
+    [converted],
+  );
+  const isLongOutput = maxOutputLen > 20;
+
   const charLink = (ch: string) => (
     <button
       type="button"
@@ -226,7 +232,7 @@ export function PhonologyGuidePage(props: Props) {
         </header>
 
         {/* Live Converter */}
-        <section className="space-y-4">
+        <section className="space-y-3 sm:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
               {locale === "en" ? "Live Converter" : locale === "zh-Hans" ? "实时换算" : "即時換算"}
@@ -269,21 +275,33 @@ export function PhonologyGuidePage(props: Props) {
             onChange={(e) => setSampleInput(e.target.value)}
             placeholder="bod7 mung5"
             aria-label="Hakka Pinyin Plus input"
-            className="w-full rounded-xl border border-paper-borderStrong bg-paper px-4 py-3 font-mono text-base text-ink focus:border-seal/70 focus:outline-none focus:ring-4 focus:ring-seal/10"
+            className="w-full rounded-xl border border-paper-borderStrong bg-paper px-3.5 py-2.5 font-mono text-base text-ink focus:border-seal/70 focus:outline-none focus:ring-4 focus:ring-seal/10 sm:px-4 sm:py-3"
           />
 
-          <div className="grid grid-cols-1 border-t border-paper-border sm:grid-cols-3">
-            {converted.map((item) => (
-              <div
-                key={item.mode}
-                className="border-b border-paper-border py-3 pr-4 space-y-0.5"
-              >
-                <div className="text-[11px] text-ink-muted">{item.label}</div>
-                <div className="font-ipa text-[16px] text-seal break-all">
-                  {item.output || "—"}
+          <div
+            className={
+              isLongOutput
+                ? "grid grid-cols-1 border-t border-paper-border sm:grid-cols-2 lg:grid-cols-3"
+                : "grid grid-cols-2 gap-x-4 border-t border-paper-border sm:grid-cols-3 sm:gap-x-0"
+            }
+          >
+            {converted.map((item, idx) => {
+              const spanFullOnMobile =
+                !isLongOutput && converted.length % 2 === 1 && idx === converted.length - 1;
+              return (
+                <div
+                  key={item.mode}
+                  className={`min-w-0 border-b border-paper-border py-2 sm:py-3 sm:pr-4 space-y-0.5 ${
+                    spanFullOnMobile ? "col-span-2 sm:col-span-1" : ""
+                  }`}
+                >
+                  <div className="text-[11px] text-ink-muted">{item.label}</div>
+                  <div className="font-ipa text-[15px] leading-snug text-seal [overflow-wrap:anywhere] sm:text-[16px]">
+                    {item.output || "—"}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
