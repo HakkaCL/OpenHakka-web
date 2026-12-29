@@ -411,3 +411,74 @@ export function describeReadingTones(
 
   return out.join(" · ");
 }
+
+const cldfSlugCache = new Map<string, string>();
+
+/** Resolve a CLDF variety entry to its closest `@hakkacl/hakka` dialect slug. */
+export function resolveCldfDialectSlug(variety: { id: string; name: string }): string {
+  const key = `${variety.id}\0${variety.name}`;
+  const cached = cldfSlugCache.get(key);
+  if (cached) return cached;
+
+  const candidates = [
+    variety.id,
+    variety.name,
+    variety.name ? `mcp:${variety.name}` : "",
+    variety.name.replace(/（.*）$/, ""),
+    variety.id.replace(/-\d{4}$/, ""),
+  ];
+  let resolved = "huiyang";
+  for (const cand of candidates) {
+    if (!cand) continue;
+    try {
+      resolved = hakkaGetDialect(cand).slug;
+      break;
+    } catch {
+      // Try next candidate.
+    }
+  }
+  cldfSlugCache.set(key, resolved);
+  return resolved;
+}
+
+const CLDF_FORMAT_CACHE_MAX = 4000;
+const cldfFormatCache = new Map<string, string>();
+
+/** Convert a CLDF IPA reading into any target notation, preserving exact broad IPA when `mode === "ipa"` and `!nlFuzzy`. */
+export function formatCldfReading(
+  rawVal: string,
+  rawIpa: string,
+  variety: { id: string; name: string },
+  mode: NotationMode,
+  nlFuzzy = false,
+): string {
+  const src = (rawVal || rawIpa).trim();
+  if (!src) return "";
+  if (mode === "ipa" && !nlFuzzy) return src;
+
+  const cacheKey = `${mode}|${nlFuzzy ? 1 : 0}|${variety.id}|${variety.name}|${src}`;
+  const cached = cldfFormatCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const slug = resolveCldfDialectSlug(variety);
+  let result = src;
+  try {
+    const parsed = hakkaParseSyllable(src, "ipa", slug);
+    result = formatHppSyllable(
+      parsed.hpp,
+      mode,
+      slug,
+      nlFuzzy,
+      undefined,
+      parsed.tone_value || undefined,
+    );
+  } catch {
+    result = src;
+  }
+
+  if (cldfFormatCache.size >= CLDF_FORMAT_CACHE_MAX) {
+    cldfFormatCache.clear();
+  }
+  cldfFormatCache.set(cacheKey, result);
+  return result;
+}

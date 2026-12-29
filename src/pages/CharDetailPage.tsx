@@ -4,7 +4,7 @@ import type { CharRecord, CldfFormTuple, CldfVarietyMeta, Manifest, MoeEntry, No
 import type { ContributionTrigger } from "../engine/contribution";
 import { loadCldfCharForms, loadMoeEntry } from "../engine/dataLoader";
 import { searchClient } from "../engine/searchClient";
-import { describeReadingTones, formatHppSequence, stripTone } from "../engine/phonology";
+import { describeReadingTones, formatCldfReading, formatHppSequence, stripTone } from "../engine/phonology";
 import { generateHakkaVariants } from "../engine/variants";
 import { formatDialectName, formatDialectNote } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
@@ -36,7 +36,7 @@ type SubgroupFilter = "all" | "core" | "yuetai" | "tingzhou" | "taiwan" | "islan
 interface GroupedVariety {
   lidx: number;
   v: CldfVarietyMeta;
-  readings: Array<{ val: string; ipa: string }>;
+  readings: Array<{ val: string; ipa: string; display: string }>;
   hasCoords: boolean;
 }
 
@@ -213,10 +213,14 @@ export function CharDetailPage(props: Props) {
         entry = { lidx, v, readings: [], hasCoords: v.lat != null && v.lng != null };
         map.set(lidx, entry);
       }
-      entry.readings.push({ val, ipa });
+      entry.readings.push({
+        val,
+        ipa,
+        display: formatCldfReading(val, ipa, v, props.notation, props.nlFuzzy),
+      });
     }
     return [...map.values()];
-  }, [cldfForms, props.manifest.cldfVarieties]);
+  }, [cldfForms, props.manifest.cldfVarieties, props.notation, props.nlFuzzy]);
 
   const subgroupCounts = useMemo(() => {
     const keys: SubgroupFilter[] = ["all", "core", "yuetai", "tingzhou", "taiwan", "island", "hist", "she"];
@@ -249,7 +253,12 @@ export function CharDetailPage(props: Props) {
         g.v.name.toLowerCase().includes(q) ||
         g.v.loc.toLowerCase().includes(q) ||
         g.v.subgroup.toLowerCase().includes(q) ||
-        g.readings.some((r) => r.val.toLowerCase().includes(q) || r.ipa.toLowerCase().includes(q))
+        g.readings.some(
+          (r) =>
+            r.display.toLowerCase().includes(q) ||
+            r.val.toLowerCase().includes(q) ||
+            r.ipa.toLowerCase().includes(q),
+        )
       );
     });
   }, [groupedVarieties, subgroupFilter, filterText]);
@@ -604,11 +613,14 @@ export function CharDetailPage(props: Props) {
 
           {/* 229-Variety Interactive Micro-Map */}
           <section ref={mapSectionRef} className="space-y-3 scroll-mt-20">
-            <div>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                {t.microMapTitle}
-              </h2>
-              {t.microMapSub && <p className="mt-1 text-xs text-ink-muted">{t.microMapSub}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                  {t.microMapTitle}
+                </h2>
+                {t.microMapSub && <p className="mt-1 text-xs text-ink-muted">{t.microMapSub}</p>}
+              </div>
+              <NotationPills notation={props.notation} setNotation={props.setNotation} />
             </div>
             <Suspense
               fallback={
@@ -621,6 +633,9 @@ export function CharDetailPage(props: Props) {
                 varieties={props.manifest.cldfVarieties}
                 forms={cldfForms}
                 dark={props.dark}
+                notation={props.notation}
+                setNotation={props.setNotation}
+                nlFuzzy={props.nlFuzzy}
                 focusRequest={focusRequest}
                 onSelectVariety={(name) => {
                   setSubgroupFilter("all");
@@ -781,15 +796,18 @@ export function CharDetailPage(props: Props) {
                           <td className="px-4 py-2">
                             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                               {g.readings.map((r, idx) => {
-                                const stripped = stripTone(r.val).replace(/\s+/g, "");
-                                const showRawIpa = Boolean(r.ipa) && r.ipa.replace(/\s+/g, "") !== stripped;
+                                const rawRef = !IPA_MODES.has(props.notation) ? r.val || r.ipa : r.ipa;
+                                const strippedVal = stripTone(r.val).replace(/\s+/g, "");
+                                const showRef = !IPA_MODES.has(props.notation)
+                                  ? Boolean(rawRef) && rawRef !== r.display
+                                  : Boolean(r.ipa) && r.ipa.replace(/\s+/g, "") !== strippedVal;
                                 return (
                                   <span key={`${r.val}-${r.ipa}-${idx}`} className="inline-flex items-baseline gap-1">
                                     <span className="font-ipa text-[13px] font-medium text-seal">
-                                      {r.val || r.ipa}
+                                      {r.display}
                                     </span>
-                                    {showRawIpa && (
-                                      <span className="font-ipa text-[11px] text-ink-muted">/{r.ipa}/</span>
+                                    {showRef && (
+                                      <span className="font-ipa text-[11px] text-ink-muted">/{rawRef}/</span>
                                     )}
                                   </span>
                                 );

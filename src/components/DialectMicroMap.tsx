@@ -3,14 +3,17 @@ import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type {
   GeoJSONSource,
-  MapLayerMouseEvent,
+  MapMouseEvent,
   StyleSpecification,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Compass, Minus, Plus, Type, X } from "lucide-react";
-import type { CldfFormTuple, CldfVarietyMeta } from "../types";
+import type { CldfFormTuple, CldfVarietyMeta, NotationMode } from "../types";
 import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
+import { formatCldfReading } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
+
+const IPA_MODES = new Set<NotationMode>(["ipa", "ipa_narrow", "ipa_value", "ipa_chao"]);
 
 if (typeof window !== "undefined") {
   setWorkerUrl(new URL(maplibreWorkerUrl, window.location.origin).href);
@@ -199,44 +202,31 @@ function renderWatermarkImage(text: string, color: string) {
   return { width: w, height: h, data: new Uint8Array(img.data.buffer) };
 }
 
-function renderReadingSprite(text: string, accent: string, dark: boolean) {
+function renderReadingSprite(text: string, dark: boolean) {
   const ratio = 2;
-  const fontSize = 10.5 * ratio;
-  const padX = 5 * ratio;
-  const padY = 2.5 * ratio;
+  const fontSize = 11.5 * ratio;
+  const padX = 4 * ratio;
+  const padY = 3 * ratio;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const font = `600 ${fontSize}px "HakkaAtlas IPA", "JetBrains Mono", monospace`;
+  const font = `600 ${fontSize}px "HakkaAtlas IPA", "Charis SIL", "JetBrains Mono", "Noto Sans TC", sans-serif`;
   ctx.font = font;
   const tw = Math.ceil(ctx.measureText(text).width);
-  const w = Math.max(16 * ratio, tw + padX * 2);
+  const w = Math.max(14 * ratio, tw + padX * 2);
   const h = Math.ceil(fontSize + padY * 2);
   canvas.width = w;
   canvas.height = h;
 
-  const r = 3.5 * ratio;
-  ctx.fillStyle = dark ? "rgba(30, 28, 26, 0.90)" : "rgba(255, 255, 255, 0.92)";
-  ctx.strokeStyle = dark ? "rgba(242, 236, 225, 0.24)" : "rgba(28, 27, 25, 0.16)";
-  ctx.lineWidth = ratio * 0.6;
-  ctx.beginPath();
-  ctx.moveTo(r, 0.5);
-  ctx.lineTo(w - r, 0.5);
-  ctx.quadraticCurveTo(w - 0.5, 0.5, w - 0.5, r);
-  ctx.lineTo(w - 0.5, h - r);
-  ctx.quadraticCurveTo(w - 0.5, h - 0.5, w - r, h - 0.5);
-  ctx.lineTo(r, h - 0.5);
-  ctx.quadraticCurveTo(0.5, h - 0.5, 0.5, h - r);
-  ctx.lineTo(0.5, r);
-  ctx.quadraticCurveTo(0.5, 0.5, r, 0.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
   ctx.font = font;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = dark ? "#f2ece1" : accent;
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  ctx.lineWidth = 3.8 * ratio;
+  ctx.strokeStyle = dark ? "rgba(24, 22, 20, 0.92)" : "rgba(248, 245, 238, 0.96)";
+  ctx.strokeText(text, w / 2, h / 2 + 0.5);
+  ctx.fillStyle = dark ? "#f2ece1" : "#242a30";
   ctx.fillText(text, w / 2, h / 2 + 0.5);
   const img = ctx.getImageData(0, 0, w, h);
   return { width: w, height: h, data: new Uint8Array(img.data.buffer) };
@@ -245,7 +235,7 @@ function renderReadingSprite(text: string, accent: string, dark: boolean) {
 interface PointDatum {
   lidx: number;
   v: CldfVarietyMeta;
-  allForms: Array<{ val: string; ipa: string }>;
+  allForms: Array<{ val: string; ipa: string; display: string }>;
   buckets: string[];
   primaryBucket: string;
   color: string;
@@ -257,22 +247,39 @@ interface Props {
   varieties: CldfVarietyMeta[];
   forms: CldfFormTuple[];
   dark: boolean;
+  notation: NotationMode;
+  setNotation?: (mode: NotationMode) => void;
+  nlFuzzy: boolean;
   onSelectVariety?: (name: string) => void;
   focusRequest?: { lidx: number; seq: number } | null;
 }
 
-export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focusRequest }: Props) {
+export function DialectMicroMap({
+  varieties,
+  forms,
+  dark,
+  notation,
+  nlFuzzy,
+  onSelectVariety,
+  focusRequest,
+}: Props) {
   const { locale } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
-  const [showLabels, setShowLabels] = useState(false);
+  const [showLabels, setShowLabels] = useState(true);
   const [colorMode, setColorMode] = useState<MapColorMode>("initial");
   const [activeBucket, setActiveBucket] = useState<string | null>(null);
   const [activePreset, setActivePreset] = useState<string>("homeland");
-  const [hoverInfo, setHoverInfo] = useState<{ datum: PointDatum; x: number; y: number } | null>(null);
-  const [pinned, setPinned] = useState<PointDatum | null>(null);
+  const [hoverInfo, setHoverInfo] = useState<{
+    lidx: number;
+    x: number;
+    y: number;
+    cw: number;
+    ch: number;
+  } | null>(null);
+  const [pinnedLidx, setPinnedLidx] = useState<number | null>(null);
 
   const t = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -327,13 +334,25 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
       if (!v || v.lat == null || v.lng == null) continue;
       const buckets = bucketsByLang.get(lidx) ?? ["∅"];
       const primaryBucket = buckets[0];
-      const first = list[0];
-      const rawShort = (first.val || first.ipa || "").split(/[,;/\s]+/)[0].slice(0, 10);
-      const labelShort = list.length > 1 ? `${rawShort}*` : rawShort;
+      const formattedList = list.map((item) => ({
+        ...item,
+        display: formatCldfReading(item.val, item.ipa, v, notation, nlFuzzy),
+      }));
+      const short1 = (formattedList[0]?.display || "").split(/[,;\s]+/)[0].slice(0, 11);
+      let labelShort = short1;
+      if (formattedList.length > 1) {
+        if (formattedList.length === 2) {
+          const short2 = (formattedList[1]?.display || "").split(/[,;\s]+/)[0].slice(0, 11);
+          const combined = short2 && short2 !== short1 ? `${short1}/${short2}` : short1;
+          labelShort = combined.length <= 10 ? combined : `${short1}…`;
+        } else {
+          labelShort = `${short1}…`;
+        }
+      }
       const datum: PointDatum = {
         lidx,
         v,
-        allForms: list,
+        allForms: formattedList,
         buckets,
         primaryBucket,
         color: colorOf.get(primaryBucket) ?? "#6c7582",
@@ -355,11 +374,14 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
         color: colorOf.get(b) ?? "#6c7582",
       })),
     };
-  }, [varieties, forms, colorMode, locale]);
+  }, [varieties, forms, colorMode, locale, notation, nlFuzzy]);
+
+  const pinned = pinnedLidx != null ? (pointsByLidx.get(pinnedLidx) ?? null) : null;
+  const hoverDatum = hoverInfo != null ? (pointsByLidx.get(hoverInfo.lidx) ?? null) : null;
 
   // Clear pinned/filter when char forms change
   useEffect(() => {
-    setPinned(null);
+    setPinnedLidx(null);
     setHoverInfo(null);
     setActiveBucket(null);
   }, [forms]);
@@ -373,7 +395,7 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
     if (!focusRequest) return;
     const datum = pointsByLidx.get(focusRequest.lidx);
     if (!datum) return;
-    setPinned(datum);
+    setPinnedLidx(datum.lidx);
     const map = mapRef.current;
     if (map) {
       map.flyTo({
@@ -429,9 +451,9 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
       if (showLabels) {
         for (const pt of points) {
           if (!pt.labelShort) continue;
-          const sid = `lbl-${dark ? "d" : "l"}-${pt.color}-${pt.labelShort}`;
+          const sid = `lbl-${dark ? "d" : "l"}-${pt.labelShort}`;
           if (!map.hasImage(sid)) {
-            const img = renderReadingSprite(pt.labelShort, pt.color, dark);
+            const img = renderReadingSprite(pt.labelShort, dark);
             if (img) map.addImage(sid, img, { pixelRatio: 2 });
           }
         }
@@ -441,7 +463,7 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
       const legendColorMap = new Map(legend.map((item) => [item.label, item.color]));
       const features = points.map((pt) => {
         const matchesFilter = activeBucket === null || pt.buckets.includes(activeBucket);
-        const isPinned = pinned?.lidx === pt.lidx;
+        const isPinned = pinnedLidx === pt.lidx;
         const displayColor =
           activeBucket !== null && matchesFilter
             ? legendColorMap.get(activeBucket) ?? pt.color
@@ -468,9 +490,7 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
                     ? "#1e1c19"
                     : "#f6f2ea",
             strokeWidth: isPinned ? 2.4 : pt.isCore || pt.allForms.length > 1 ? 1.45 : 0.7,
-            labelIcon: pt.labelShort
-              ? `lbl-${dark ? "d" : "l"}-${pt.color}-${pt.labelShort}`
-              : "",
+            labelIcon: pt.labelShort ? `lbl-${dark ? "d" : "l"}-${pt.labelShort}` : "",
             labelVisible: showLabels && matchesFilter ? 1 : 0,
             sortKey: isPinned ? 3 : pt.isCore ? 2 : matchesFilter ? 1 : 0,
           },
@@ -504,9 +524,25 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
           filter: ["==", ["get", "labelVisible"], 1],
           layout: {
             "icon-image": ["get", "labelIcon"],
-            "icon-offset": [0, -14],
+            "icon-anchor": "top",
+            "icon-offset": [0, 4],
+            "icon-size": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              3.5,
+              0.78,
+              5.4,
+              0.92,
+              7.5,
+              1.0,
+              10.5,
+              1.1,
+            ],
             "icon-allow-overlap": false,
+            "icon-ignore-placement": false,
             "icon-padding": 2,
+            "symbol-sort-key": ["-", 1000, ["get", "sortKey"]],
           },
         });
       }
@@ -519,7 +555,7 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
         );
       }
     },
-    [points, legend, dark, locale, showLabels, activeBucket, pinned],
+    [points, legend, dark, locale, showLabels, activeBucket, pinnedLidx],
   );
 
   const syncRef = useRef(syncOverlays);
@@ -549,50 +585,63 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
 
     mapRef.current = map;
 
-    const handleMove = (e: MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      const lidx = f?.properties?.lidx as number | undefined;
-      if (lidx == null) return;
-      const datum = pointsByLidxRef.current.get(Number(lidx));
-      if (!datum) return;
-      map.getCanvas().style.cursor = "pointer";
-      setHoverInfo({ datum, x: e.point.x, y: e.point.y });
+    const queryInteractive = (point: { x: number; y: number }) => {
+      const layers = ["dialect-points-circle", "dialect-points-labels"].filter((id) =>
+        Boolean(map.getLayer(id)),
+      );
+      if (layers.length === 0) return null;
+      const hits = map.queryRenderedFeatures([point.x, point.y], { layers });
+      const lidx = hits[0]?.properties?.lidx as number | undefined;
+      if (lidx == null) return null;
+      const num = Number(lidx);
+      return pointsByLidxRef.current.has(num) ? num : null;
     };
 
-    const handleLeave = () => {
+    const handleMove = (e: MapMouseEvent) => {
+      const num = queryInteractive(e.point);
+      const canvas = map.getCanvas();
+      if (num == null) {
+        canvas.style.cursor = "";
+        setHoverInfo(null);
+        return;
+      }
+      canvas.style.cursor = "pointer";
+      setHoverInfo({
+        lidx: num,
+        x: e.point.x,
+        y: e.point.y,
+        cw: canvas.clientWidth,
+        ch: canvas.clientHeight,
+      });
+    };
+
+    const handleCanvasLeave = () => {
       map.getCanvas().style.cursor = "";
       setHoverInfo(null);
     };
 
-    const handleClick = (e: MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      const lidx = f?.properties?.lidx as number | undefined;
-      if (lidx == null) return;
-      const datum = pointsByLidxRef.current.get(Number(lidx));
-      if (datum) setPinned(datum);
+    const handleClick = (e: MapMouseEvent) => {
+      const num = queryInteractive(e.point);
+      if (num != null) setPinnedLidx(num);
     };
 
-    const bindInteractions = () => {
-      map.off("mousemove", "dialect-points-circle", handleMove);
-      map.off("mouseleave", "dialect-points-circle", handleLeave);
-      map.off("click", "dialect-points-circle", handleClick);
-      map.on("mousemove", "dialect-points-circle", handleMove);
-      map.on("mouseleave", "dialect-points-circle", handleLeave);
-      map.on("click", "dialect-points-circle", handleClick);
-    };
+    map.on("mousemove", handleMove);
+    map.on("click", handleClick);
+    map.getCanvas().addEventListener("mouseleave", handleCanvasLeave);
 
     map.on("load", () => {
       syncRef.current(map);
-      bindInteractions();
       setMapReady(true);
     });
 
     map.on("style.load", () => {
       syncRef.current(map);
-      bindInteractions();
     });
 
     return () => {
+      map.off("mousemove", handleMove);
+      map.off("click", handleClick);
+      map.getCanvas().removeEventListener("mouseleave", handleCanvasLeave);
       map.remove();
       mapRef.current = null;
       setMapReady(false);
@@ -691,28 +740,45 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
           </div>
         )}
 
-        {/* Lightweight Hover Tooltip */}
-        {hoverInfo && (!pinned || pinned.lidx !== hoverInfo.datum.lidx) && (
-          <div
-            className="pointer-events-none absolute z-10 max-w-[260px] rounded-lg border border-paper-borderStrong bg-paper-elevated/95 px-2.5 py-1.5 text-xs shadow-card backdrop-blur-sm"
-            style={{
-              left: Math.min(hoverInfo.x + 12, 260),
-              top: Math.max(hoverInfo.y - 54, 12),
-            }}
-          >
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-ink">{hoverInfo.datum.v.name}</span>
-              {hoverInfo.datum.allForms.length > 1 && (
-                <span className="rounded bg-paper-warm px-1 text-[9px] text-ink-muted">
-                  {t(`${hoverInfo.datum.allForms.length} 讀`, `${hoverInfo.datum.allForms.length} 读`, `${hoverInfo.datum.allForms.length}x`)}
-                </span>
+        {/* Lightweight Hover Tooltip tracking cursor with edge flipping */}
+        {hoverInfo && hoverDatum && pinnedLidx !== hoverInfo.lidx && (() => {
+          const flipX = hoverInfo.x > hoverInfo.cw - 240;
+          const flipY = hoverInfo.y < 84;
+          const left = flipX
+            ? Math.min(hoverInfo.cw - 10, hoverInfo.x - 14)
+            : Math.max(10, hoverInfo.x + 14);
+          const top = flipY
+            ? Math.min(hoverInfo.ch - 10, hoverInfo.y + 16)
+            : Math.max(10, hoverInfo.y - 12);
+          const showRawRef = !IPA_MODES.has(notation);
+          return (
+            <div
+              className="pointer-events-none absolute z-10 max-w-[260px] rounded-lg border border-paper-borderStrong bg-paper-elevated/95 px-2.5 py-1.5 text-xs shadow-card backdrop-blur-sm"
+              style={{
+                left,
+                top,
+                transform: `translate(${flipX ? "-100%" : "0%"}, ${flipY ? "0%" : "-100%"})`,
+              }}
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-ink">{hoverDatum.v.name}</span>
+                {hoverDatum.allForms.length > 1 && (
+                  <span className="rounded bg-paper-warm px-1 text-[9px] text-ink-muted">
+                    {t(`${hoverDatum.allForms.length} 讀`, `${hoverDatum.allForms.length} 读`, `${hoverDatum.allForms.length}x`)}
+                  </span>
+                )}
+              </div>
+              <div className="font-ipa text-[13px] font-medium text-seal">
+                {hoverDatum.allForms.map((f) => f.display).join(" · ")}
+              </div>
+              {showRawRef && (
+                <div className="font-ipa text-[10px] text-ink-muted">
+                  /{hoverDatum.allForms.map((f) => f.val || f.ipa).join(" · ")}/
+                </div>
               )}
             </div>
-            <div className="font-ipa text-[13px] font-medium text-seal">
-              {hoverInfo.datum.allForms.map((f) => f.val || f.ipa).join(" · ")}
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Click-to-pin Inspector Card */}
         {pinned && (
@@ -745,7 +811,7 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
               </div>
               <button
                 type="button"
-                onClick={() => setPinned(null)}
+                onClick={() => setPinnedLidx(null)}
                 aria-label="Close inspector"
                 className="rounded-full p-0.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
               >
@@ -754,16 +820,20 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focus
             </div>
 
             <div className="space-y-1.5 border-t border-paper-border/70 pt-2">
-              {pinned.allForms.map((f, idx) => (
-                <div key={`${f.val}-${f.ipa}-${idx}`} className="flex items-baseline justify-between gap-2">
-                  <span className="font-ipa text-[15px] font-semibold text-seal">
-                    {f.val || f.ipa}
-                  </span>
-                  {f.ipa && f.ipa !== f.val && (
-                    <span className="font-ipa text-[11px] text-ink-muted">/{f.ipa}/</span>
-                  )}
-                </div>
-              ))}
+              {pinned.allForms.map((f, idx) => {
+                const rawRef = !IPA_MODES.has(notation) ? f.val || f.ipa : f.ipa;
+                const showRef = Boolean(rawRef) && rawRef !== f.display;
+                return (
+                  <div key={`${f.val}-${f.ipa}-${idx}`} className="flex items-baseline justify-between gap-2">
+                    <span className="font-ipa text-[15px] font-semibold text-seal">
+                      {f.display}
+                    </span>
+                    {showRef && (
+                      <span className="font-ipa text-[11px] text-ink-muted">/{rawRef}/</span>
+                    )}
+                  </div>
+                );
+              })}
               {pinned.v.year && (
                 <div className="font-mono text-[10px] text-ink-muted">{pinned.v.year}</div>
               )}

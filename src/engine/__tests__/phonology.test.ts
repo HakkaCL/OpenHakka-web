@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyNlFuzzy,
   describeReadingTones,
+  formatCldfReading,
   formatHppSequence,
   formatHppSyllable,
   formatMoeReading,
@@ -101,5 +102,44 @@ describe("phonology engine", () => {
     );
     expect(describeReadingTones(["ie5", "ie6"], ctTones, "zh-Hant")).toBe("陰去 [54] · 陽去 [21]");
     expect(describeReadingTones(["ie5", "ie6"], ctTones, "en")).toBe("Yin Qu [54] · Yang Qu [21]");
+  });
+
+  it("formats CLDF IPA readings across notations, variants, nlFuzzy, and fallback", () => {
+    const huiyang = { id: "huiyang", name: "惠陽（標準）" };
+    expect(formatCldfReading("fat7", "fat", huiyang, "hpp")).toBe("fad7");
+    expect(formatCldfReading("fat7", "fat", huiyang, "hpp_diacritic")).toBe("fadˋ");
+    expect(formatCldfReading("fat7", "fat", huiyang, "ipa_value")).toBe("fat¹");
+    expect(formatCldfReading("fat7", "fat", huiyang, "ipa_chao")).toBe("fat˩");
+    expect(formatCldfReading("fat7", "fat", huiyang, "toneless")).toBe("fad");
+
+    const meixian1995 = { id: "meixian-1995", name: "梅縣1995" };
+    expect(formatCldfReading("pɔt7", "pɔt", meixian1995, "hpp")).toBe("bod7");
+    expect(formatCldfReading("pɔt7", "pɔt", meixian1995, "ipa_value")).toBe("pɔt¹");
+
+    const meixian = { id: "meixian", name: "梅縣" };
+    expect(formatCldfReading("sət8", "sət", meixian, "hpp")).toBe("siid8");
+    expect(formatCldfReading("sət8", "sət", meixian, "ipa_value")).toBe("sət⁵");
+    expect(formatCldfReading("sət8", "sət", meixian, "gd")).toBe("sed6");
+
+    const changting = { id: "changting", name: "長汀" };
+    expect(formatCldfReading("pue2", "pue", changting, "hpp")).toBe("bue2");
+    expect(formatCldfReading("pue2", "pue", changting, "ipa_value")).toBe("pue²⁴");
+
+    const lianjiang = { id: "mcp_182", name: "連江小滄" };
+    expect(formatCldfReading("pɔʔ7", "pɔʔ", lianjiang, "hpp")).toBe("boh7");
+    expect(formatCldfReading("pɔʔ7", "pɔʔ", lianjiang, "ipa_value")).toBe("pɔʔ⁵");
+
+    const longchuan = { id: "mcp_210", name: "龍川佗城" };
+    expect(formatCldfReading("fat7", "fat", longchuan, "hpp")).toBe("fad7");
+    expect(formatCldfReading("fat7", "fat", longchuan, "ipa_value")).toBe("fat¹³");
+
+    const xingning = { id: "xingning", name: "興寧" };
+    expect(formatCldfReading("niet8", "niet", xingning, "hpp", true)).toBe("lied8");
+    expect(formatCldfReading("niet8", "niet", xingning, "ipa", true)).toBe("liet8");
+
+    expect(formatCldfReading("fɑ7", "fɑ", { id: "mcp_185", name: "金華珊瑚" }, "ipa", false)).toBe(
+      "fɑ7",
+    );
+    expect(formatCldfReading("???", "", huiyang, "hpp")).toBe("???");
   });
 });
