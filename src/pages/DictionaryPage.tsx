@@ -32,7 +32,40 @@ export function DictionaryPage(props: Props) {
   const { t, locale } = useI18n();
   const [typeFilter, setTypeFilter] = useState<"all" | "word" | "char">("all");
   const [dialectFilter, setDialectFilter] = useState<string>("ALL");
+  const [draft, setDraft] = useState(props.initialQuery);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const isComposingRef = useRef(false);
+  const debounceRef = useRef<number | null>(null);
+
+  const clearPendingTimer = () => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+  };
+
+  const commitQueryNow = (nextQuery: string) => {
+    clearPendingTimer();
+    props.onQueryChange(nextQuery);
+  };
+
+  const scheduleQueryCommit = (nextQuery: string, delayMs = 260) => {
+    clearPendingTimer();
+    debounceRef.current = window.setTimeout(() => {
+      debounceRef.current = null;
+      if (!isComposingRef.current) {
+        props.onQueryChange(nextQuery);
+      }
+    }, delayMs);
+  };
+
+  useEffect(() => {
+    if (!isComposingRef.current) {
+      setDraft(props.initialQuery);
+    }
+  }, [props.initialQuery]);
+
+  useEffect(() => () => clearPendingTimer(), []);
 
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
@@ -157,127 +190,199 @@ export function DictionaryPage(props: Props) {
     });
 
   const isSearching = props.initialQuery.trim().length > 0;
+  const primaryList = typeFilter === "char" ? [] : wordResults;
 
-  if (!isSearching) {
-    return (
-      <div className="animate-rise">
-        {/* Serene centered hero */}
-        <section className="mx-auto max-w-[740px] px-4 pb-12 pt-14 text-center sm:px-6 sm:pb-16 sm:pt-20">
-          <img
-            src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
-            alt="HakkaCL"
-            width={48}
-            height={48}
-            className="mx-auto h-12 w-12"
-          />
-          <h1 className="mt-4 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-[42px]">
-            {t.siteTitle}
-          </h1>
-          <p className="mt-2.5 font-mono text-[13px] text-ink-muted">
-            {locale === "en"
-              ? `${props.manifest.counts.words.toLocaleString()} words · ${props.manifest.counts.chars.toLocaleString()} chars · ${props.manifest.counts.cldfVarieties} varieties`
-              : locale === "zh-Hans"
-                ? `${props.manifest.counts.words.toLocaleString()} 词条 · ${props.manifest.counts.chars.toLocaleString()} 单字 · ${props.manifest.counts.cldfVarieties} 方言点`
-                : `${props.manifest.counts.words.toLocaleString()} 詞條 · ${props.manifest.counts.chars.toLocaleString()} 單字 · ${props.manifest.counts.cldfVarieties} 方言點`}
-          </p>
+  return (
+    <div className={isSearching ? "min-h-[calc(100vh-120px)] bg-paper-elevated" : "animate-rise"}>
+      {/* Shared search header container so <input> stays mounted across hero/results transitions */}
+      <div className={isSearching ? "border-b border-paper-border bg-paper-elevated" : ""}>
+        <div
+          className={
+            isSearching
+              ? "mx-auto max-w-[1140px] px-4 sm:px-6"
+              : "mx-auto max-w-[740px] px-4 pb-12 pt-14 text-center sm:px-6 sm:pb-16 sm:pt-20"
+          }
+        >
+          {!isSearching && (
+            <>
+              <img
+                src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
+                alt="HakkaCL"
+                width={48}
+                height={48}
+                className="mx-auto h-12 w-12"
+              />
+              <h1 className="mt-4 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-[42px]">
+                {t.siteTitle}
+              </h1>
+              <p className="mt-2.5 font-mono text-[13px] text-ink-muted">
+                {locale === "en"
+                  ? `${props.manifest.counts.words.toLocaleString()} words · ${props.manifest.counts.chars.toLocaleString()} chars · ${props.manifest.counts.cldfVarieties} varieties`
+                  : locale === "zh-Hans"
+                    ? `${props.manifest.counts.words.toLocaleString()} 词条 · ${props.manifest.counts.chars.toLocaleString()} 单字 · ${props.manifest.counts.cldfVarieties} 方言点`
+                    : `${props.manifest.counts.words.toLocaleString()} 詞條 · ${props.manifest.counts.chars.toLocaleString()} 單字 · ${props.manifest.counts.cldfVarieties} 方言點`}
+              </p>
+            </>
+          )}
 
-          {/* Primary Omnibox */}
-          <div className="mt-7 rounded-2xl border border-paper-borderStrong bg-paper-elevated shadow-sheet transition-all focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10">
-            <div className="flex h-[56px] items-center gap-3 px-4 sm:px-5">
-              <Search className="h-5 w-5 shrink-0 text-ink-muted" />
+          {/* Persistent omnibox / results-bar form (exact same tree slot in both states) */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!isComposingRef.current) {
+                commitQueryNow(draft);
+              }
+            }}
+            className={
+              isSearching
+                ? "flex h-[54px] items-center gap-3"
+                : "mt-7 rounded-2xl border border-paper-borderStrong bg-paper-elevated shadow-sheet transition-all focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10"
+            }
+          >
+            <div className={isSearching ? "flex w-full items-center gap-3" : "flex h-[56px] items-center gap-3 px-4 sm:px-5"}>
+              <Search className={isSearching ? "h-4 w-4 shrink-0 text-ink-muted" : "h-5 w-5 shrink-0 text-ink-muted"} />
               <input
                 ref={searchInputRef}
                 type="search"
-                value={props.initialQuery}
-                onChange={(e) => props.onQueryChange(e.target.value)}
+                value={draft}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                  clearPendingTimer();
+                }}
+                onCompositionEnd={(e) => {
+                  isComposingRef.current = false;
+                  const val = e.currentTarget.value;
+                  setDraft(val);
+                  if (val.trim() === "") commitQueryNow("");
+                  else scheduleQueryCommit(val, 260);
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setDraft(val);
+                  if (isComposingRef.current || (e.nativeEvent as InputEvent).isComposing) {
+                    clearPendingTimer();
+                    return;
+                  }
+                  if (val.trim() === "") commitQueryNow("");
+                  else scheduleQueryCommit(val, 260);
+                }}
                 placeholder={t.searchPlaceholder}
-                autoFocus
-                className="w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted/75 focus:outline-none sm:text-[17px]"
+                autoFocus={!isSearching}
+                className={
+                  isSearching
+                    ? "w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted/75 focus:outline-none"
+                    : "w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted/75 focus:outline-none sm:text-[17px]"
+                }
                 aria-label="Dictionary search"
               />
-              <span className="hidden sm:inline-block shrink-0 rounded-full bg-paper-warm px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
-                {activeDialectLabel}
-              </span>
-            </div>
-          </div>
-
-          {/* Quiet text quick-try links */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-[13px] text-ink-muted">
-            <span>{t.quickTryLabel}</span>
-            {QUICK_QUERIES.map((q, idx) => (
-              <span key={q} className="inline-flex items-center gap-2.5">
-                {idx > 0 && <span className="text-paper-borderStrong">·</span>}
+              {(draft || isSearching) && (
                 <button
                   type="button"
-                  onClick={() => props.onQueryChange(q)}
-                  className="text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                  onClick={() => {
+                    setDraft("");
+                    commitQueryNow("");
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="rounded-full p-1 text-ink-muted hover:bg-paper-warm hover:text-ink"
                 >
-                  {q}
+                  <X className="h-4 w-4" />
                 </button>
-              </span>
-            ))}
-          </div>
-
-          {/* Quiet saved bookmarks & recent history strip (hidden on first visit) */}
-          {(props.bookmarks.length > 0 || props.recent.length > 0) && (
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] text-ink-muted">
-              {props.bookmarks.length > 0 && (
-                <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-                  <span className="inline-flex items-center gap-1">
-                    <Bookmark className="h-3 w-3 text-seal" />
-                    {t.bookmarksLabel}
-                  </span>
-                  {props.bookmarks.slice(0, 6).map((b) => (
-                    <button
-                      key={`bm-${b.kind}-${b.text}`}
-                      type="button"
-                      onClick={() =>
-                        props.navigate(
-                          b.kind === "char"
-                            ? `/char/${encodeURIComponent(b.text)}`
-                            : `/word/${encodeURIComponent(b.text)}`,
-                        )
-                      }
-                      className="font-serif text-[13px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                    >
-                      {b.text}
-                    </button>
-                  ))}
-                </div>
               )}
-              {props.recent.length > 0 && (
-                <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-                  <span>{t.recentLabel}</span>
-                  {props.recent.slice(0, 6).map((r) => (
-                    <button
-                      key={`rc-${r.kind}-${r.text}`}
-                      type="button"
-                      onClick={() =>
-                        props.navigate(
-                          r.kind === "char"
-                            ? `/char/${encodeURIComponent(r.text)}`
-                            : `/word/${encodeURIComponent(r.text)}`,
-                        )
-                      }
-                      className="font-serif text-[13px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                    >
-                      {r.text}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={props.onClearRecent}
-                    className="ml-1 text-[11px] text-ink-muted hover:text-seal transition-colors"
-                  >
-                    {t.clearLabel}
-                  </button>
-                </div>
+              {!isSearching && (
+                <span className="hidden sm:inline-block shrink-0 rounded-full bg-paper-warm px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
+                  {activeDialectLabel}
+                </span>
               )}
             </div>
-          )}
-        </section>
+          </form>
 
-        {/* Editorial Specimen Section */}
+          {!isSearching && (
+            <>
+              {/* Quiet text quick-try links */}
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-[13px] text-ink-muted">
+                <span>{t.quickTryLabel}</span>
+                {QUICK_QUERIES.map((q, idx) => (
+                  <span key={q} className="inline-flex items-center gap-2.5">
+                    {idx > 0 && <span className="text-paper-borderStrong">·</span>}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraft(q);
+                        commitQueryNow(q);
+                      }}
+                      className="text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                    >
+                      {q}
+                    </button>
+                  </span>
+                ))}
+              </div>
+
+              {/* Quiet saved bookmarks & recent history strip (hidden on first visit) */}
+              {(props.bookmarks.length > 0 || props.recent.length > 0) && (
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] text-ink-muted">
+                  {props.bookmarks.length > 0 && (
+                    <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                      <span className="inline-flex items-center gap-1">
+                        <Bookmark className="h-3 w-3 text-seal" />
+                        {t.bookmarksLabel}
+                      </span>
+                      {props.bookmarks.slice(0, 6).map((b) => (
+                        <button
+                          key={`bm-${b.kind}-${b.text}`}
+                          type="button"
+                          onClick={() =>
+                            props.navigate(
+                              b.kind === "char"
+                                ? `/char/${encodeURIComponent(b.text)}`
+                                : `/word/${encodeURIComponent(b.text)}`,
+                            )
+                          }
+                          className="font-serif text-[13px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                        >
+                          {b.text}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {props.recent.length > 0 && (
+                    <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                      <span>{t.recentLabel}</span>
+                      {props.recent.slice(0, 6).map((r) => (
+                        <button
+                          key={`rc-${r.kind}-${r.text}`}
+                          type="button"
+                          onClick={() =>
+                            props.navigate(
+                              r.kind === "char"
+                                ? `/char/${encodeURIComponent(r.text)}`
+                                : `/word/${encodeURIComponent(r.text)}`,
+                            )
+                          }
+                          className="font-serif text-[13px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                        >
+                          {r.text}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={props.onClearRecent}
+                        className="ml-1 text-[11px] text-ink-muted hover:text-seal transition-colors"
+                      >
+                        {t.clearLabel}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {!isSearching ? (
+        /* Editorial Specimen Section */
         <section className="border-t border-paper-border bg-paper-elevated/60">
           <div className="mx-auto grid max-w-[1040px] gap-12 px-4 py-10 sm:px-6 lg:grid-cols-[1.55fr_1fr]">
             {/* Left: borderless 2-column hairline list of featured A-grade words */}
@@ -356,43 +461,11 @@ export function DictionaryPage(props: Props) {
             </div>
           </div>
         </section>
-      </div>
-    );
-  }
-
-  /* Search Results View — Jisho.org 2:1 Borderless Split */
-  const primaryList = typeFilter === "char" ? [] : wordResults;
-
-  return (
-    <div className="min-h-[calc(100vh-120px)] bg-paper-elevated animate-rise">
-      {/* Compact Sticky-friendly Search Strip + Facets */}
-      <div className="border-b border-paper-border bg-paper-elevated">
-        <div className="mx-auto max-w-[1140px] px-4 sm:px-6">
-          <div className="flex h-[54px] items-center gap-3">
-            <Search className="h-4 w-4 shrink-0 text-ink-muted" />
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={props.initialQuery}
-              onChange={(e) => props.onQueryChange(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted/75 focus:outline-none"
-              aria-label="Dictionary search"
-            />
-            <button
-              type="button"
-              onClick={() => props.onQueryChange("")}
-              aria-label="Clear search"
-              className="rounded-full p-1 text-ink-muted hover:bg-paper-warm hover:text-ink"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Single clean facet bar */}
-      <div className="border-b border-paper-border bg-paper/65">
+      ) : (
+        /* Search Results View — Jisho.org 2:1 Borderless Split */
+        <>
+          {/* Single clean facet bar */}
+          <div className="border-b border-paper-border bg-paper/65">
         <div className="mx-auto flex max-w-[1140px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs sm:px-6">
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Recessed segmented capsule for type */}
@@ -462,7 +535,10 @@ export function DictionaryPage(props: Props) {
                   <button
                     key={q}
                     type="button"
-                    onClick={() => props.onQueryChange(q)}
+                    onClick={() => {
+                      setDraft(q);
+                      commitQueryNow(q);
+                    }}
                     className="underline decoration-paper-borderStrong underline-offset-4 hover:text-seal"
                   >
                     {q}
@@ -627,6 +703,8 @@ export function DictionaryPage(props: Props) {
           </aside>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

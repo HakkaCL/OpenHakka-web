@@ -29,13 +29,17 @@ interface SearchStripProps {
 export function SearchStrip(props: SearchStripProps) {
   const { t, locale } = useI18n();
   const [draft, setDraft] = useState(props.initialValue ?? "");
+  const [searchDraft, setSearchDraft] = useState(props.initialValue ?? "");
+  const [composing, setComposing] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isComposingRef = useRef(false);
 
   useEffect(() => {
     setDraft(props.initialValue ?? "");
+    setSearchDraft(props.initialValue ?? "");
     setActiveIdx(-1);
   }, [props.initialValue]);
 
@@ -74,15 +78,16 @@ export function SearchStrip(props: SearchStripProps) {
   const activeMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
 
   const suggestions = useMemo(() => {
-    const q = draft.trim();
-    if (!q || !open) return [];
+    const q = searchDraft.trim();
+    if (!q || !open || composing) return [];
     return runUnifiedSearch(q, props.searchCore, props.searchExtended, props.coreChars, props.simpTrad, {
       limit: 8,
     });
-  }, [draft, open, props.searchCore, props.searchExtended, props.coreChars, props.simpTrad]);
+  }, [searchDraft, open, composing, props.searchCore, props.searchExtended, props.coreChars, props.simpTrad]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (isComposingRef.current) return;
     if (open && activeIdx >= 0 && activeIdx < suggestions.length) {
       const picked = suggestions[activeIdx];
       setOpen(false);
@@ -111,12 +116,32 @@ export function SearchStrip(props: SearchStripProps) {
               type="search"
               value={draft}
               onFocus={() => setOpen(true)}
-              onChange={(e) => {
-                setDraft(e.target.value);
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+                setComposing(true);
+              }}
+              onCompositionEnd={(e) => {
+                isComposingRef.current = false;
+                setComposing(false);
+                const val = e.currentTarget.value;
+                setDraft(val);
+                setSearchDraft(val);
                 setOpen(true);
                 setActiveIdx(-1);
               }}
+              onChange={(e) => {
+                const val = e.target.value;
+                setDraft(val);
+                if (!isComposingRef.current && !(e.nativeEvent as InputEvent).isComposing) {
+                  setSearchDraft(val);
+                  setOpen(true);
+                  setActiveIdx(-1);
+                }
+              }}
               onKeyDown={(e) => {
+                if (isComposingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) {
+                  return;
+                }
                 if (!open || suggestions.length === 0) return;
                 if (e.key === "ArrowDown") {
                   e.preventDefault();
@@ -139,6 +164,7 @@ export function SearchStrip(props: SearchStripProps) {
                 type="button"
                 onClick={() => {
                   setDraft("");
+                  setSearchDraft("");
                   setOpen(false);
                 }}
                 aria-label="Clear search"
@@ -157,7 +183,7 @@ export function SearchStrip(props: SearchStripProps) {
           </form>
 
           {/* Instant-lookup dropdown */}
-          {open && draft.trim().length > 0 && suggestions.length > 0 && (
+          {!composing && open && searchDraft.trim().length > 0 && suggestions.length > 0 && (
             <div
               role="listbox"
               className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-xl border border-t-0 border-paper-borderStrong bg-paper-elevated shadow-card sm:left-6 sm:right-auto sm:w-full"
