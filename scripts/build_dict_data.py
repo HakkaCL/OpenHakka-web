@@ -50,7 +50,7 @@ WIKI_LOCAL_FALLBACK = (
 )
 
 UA = "OpenHakka-DictBuilder/0.1 (https://github.com/HakkaCL/OpenHakka-web)"
-NUM_BUCKETS = 32
+NUM_BUCKETS = 256
 
 # Universal CJK orthodox orthographic variants (bidirectional; safe across ALL sources incl. CC-CEDICT)
 ORTHO_VARIANT_PAIRS: tuple[tuple[str, str], ...] = (
@@ -294,7 +294,7 @@ WORD_BUCKET_MASK = NUM_BUCKETS - 1
 
 
 def bucket_index(text: str) -> int:
-    """Deterministic FNV-1a-like hash modulo 32 (mirrored in TypeScript!)."""
+    """Deterministic FNV-1a-like hash modulo NUM_BUCKETS (mirrored in TypeScript!)."""
     h = 2166136261
     for b in text.encode("utf-8"):
         h ^= b
@@ -818,6 +818,9 @@ def main() -> None:
     (OUT_DIR / "cldf_buckets").mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "annotator").mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "moe_nd").mkdir(parents=True, exist_ok=True)
+    for sub in ("word_buckets", "cldf_buckets", "moe_nd"):
+        for old in (OUT_DIR / sub).glob("*.json"):
+            old.unlink()
     REVIEW_OUT_TSV.parent.mkdir(parents=True, exist_ok=True)
 
     # 1. Fetch to-hakka simp/trad + full runtime chars/words (v0.2.0)
@@ -1555,12 +1558,12 @@ def main() -> None:
     moe_total_bytes = 0
     for bidx in range(NUM_BUCKETS):
         payload = json.dumps(moe_buckets[bidx], ensure_ascii=False, separators=(",", ":"))
-        (OUT_DIR / "moe_nd" / f"m{bidx:02d}.json").write_text(payload, encoding="utf-8")
+        (OUT_DIR / "moe_nd" / f"m{bidx:03d}.json").write_text(payload, encoding="utf-8")
         moe_total_bytes += len(payload.encode("utf-8"))
     moe_word_matches = len(moe_titles & set(words_readings.keys()))
     moe_char_matches = len(moe_titles & set(core_chars_out.keys()))
     print(
-        f"  [moe_nd] {len(moe_titles):,} verbatim entries -> 32 isolated shards "
+        f"  [moe_nd] {len(moe_titles):,} verbatim entries -> {NUM_BUCKETS} isolated shards "
         f"(avg {moe_total_bytes / NUM_BUCKETS / 1024:.1f} KiB raw, "
         f"word_overlap={moe_word_matches:,}, char_overlap={moe_char_matches:,})",
         flush=True,
@@ -1588,11 +1591,11 @@ def main() -> None:
             dstr = " | ".join(f"{k}:{v}" for k, v in rc["d"].items())  # type: ignore[union-attr]
             f.write(f"{rc['w']}\t{rc['pts']}\t{rc['p']}\t{dstr}\n")
     for bidx in range(NUM_BUCKETS):
-        (OUT_DIR / "word_buckets" / f"w{bidx:02d}.json").write_text(
+        (OUT_DIR / "word_buckets" / f"w{bidx:03d}.json").write_text(
             json.dumps(word_buckets[bidx], ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",
         )
-        (OUT_DIR / "cldf_buckets" / f"c{bidx:02d}.json").write_text(
+        (OUT_DIR / "cldf_buckets" / f"c{bidx:03d}.json").write_text(
             json.dumps(cldf_buckets[bidx], ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",
         )

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CharRecord, Locale, Manifest, NotationMode, SearchRow } from "./types";
-import { loadCoreChars, loadManifest, loadSearchCore, loadSearchExtended } from "./engine/dataLoader";
+import type { Locale, Manifest, NotationMode } from "./types";
+import { loadManifest } from "./engine/dataLoader";
+import { searchClient, type SearchIndexStatus } from "./engine/searchClient";
 import {
   clearRecent as clearStoredRecent,
   loadBookmarks,
@@ -49,11 +50,7 @@ export function App() {
   const [annotatorDraft, setAnnotatorDraft] = useState("");
 
   const [manifest, setManifest] = useState<Manifest | null>(null);
-  const [coreChars, setCoreChars] = useState<Record<string, CharRecord>>({});
-  const [searchCore, setSearchCore] = useState<SearchRow[]>([]);
-  const [searchExtended, setSearchExtended] = useState<SearchRow[] | null>(null);
-  const [coreCharsLoaded, setCoreCharsLoaded] = useState(false);
-  const [searchCoreLoaded, setSearchCoreLoaded] = useState(false);
+  const [searchStatus, setSearchStatus] = useState<SearchIndexStatus>(() => searchClient.getStatus());
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const initialPrefs = useMemo(() => loadPrefs(), []);
@@ -94,6 +91,8 @@ export function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  useEffect(() => searchClient.subscribeStatus(setSearchStatus), []);
+
   useEffect(() => {
     let alive = true;
     loadManifest()
@@ -103,31 +102,8 @@ export function App() {
         setActiveDialect((prev) =>
           m.dialects.some((d) => d.slug === prev) ? prev : "huiyang",
         );
-        // Load core char/search indexes in parallel without blocking first paint
-        loadCoreChars()
-          .then((cc) => {
-            if (!alive) return;
-            setCoreChars(cc);
-            setCoreCharsLoaded(true);
-          })
-          .catch(() => {
-            if (alive) setCoreCharsLoaded(true);
-          });
-        loadSearchCore()
-          .then((sc) => {
-            if (!alive) return;
-            setSearchCore(sc);
-            setSearchCoreLoaded(true);
-            // Background-load remaining 68k single-point words without blocking first paint
-            loadSearchExtended()
-              .then((ext) => {
-                if (alive) setSearchExtended(ext);
-              })
-              .catch(() => {});
-          })
-          .catch(() => {
-            if (alive) setSearchCoreLoaded(true);
-          });
+        // Download, parse, and index all 105k words & 16k chars off the main thread
+        searchClient.init(m.builtAt);
       })
       .catch((err) => {
         if (alive) setLoadError(err instanceof Error ? err.message : String(err));
@@ -137,32 +113,29 @@ export function App() {
     };
   }, []);
 
-  const indexReady = coreCharsLoaded && searchCoreLoaded;
-
   const navigate = useCallback((nextPath: string) => {
     const currentFull = window.location.pathname + window.location.search;
     if (currentFull !== nextPath) {
       window.history.pushState({}, "", nextPath);
     }
     const qIdx = nextPath.indexOf("?");
-    setLoc(
-      qIdx >= 0
-        ? { pathname: nextPath.slice(0, qIdx), search: nextPath.slice(qIdx) }
-        : { pathname: nextPath, search: "" },
-    );
+    if (qIdx >= 0) {
+      const p = nextPath.slice(0, qIdx);
+      const s = nextPath.slice(qIdx);
+      setLoc({ pathname: p, search: s });
+      if (p === "/") {
+        setQuery(new URLSearchParams(s).get("q") || "");
+      }
+    } else {
+      setLoc({ pathname: nextPath, search: "" });
+      if (nextPath === "/") {
+        setQuery("");
+      }
+    }
     if (window.scrollY > 110) {
       window.scrollTo({ top: 0, behavior: "instant" });
     }
   }, []);
-
-  const simpTrad = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const [ch, rec] of Object.entries(coreChars)) {
-      if (rec.t && rec.t !== ch) map[ch] = rec.t;
-      if (rec.s && rec.s !== ch && !map[rec.s]) map[rec.s] = ch;
-    }
-    return map;
-  }, [coreChars]);
 
   const { route, param, fromWord } = parseLocation(loc.pathname, loc.search);
   const t = MESSAGES[locale];
@@ -181,17 +154,6 @@ export function App() {
 
   const handleClearRecent = useCallback(() => {
     setRecent(clearStoredRecent());
-  }, []);
-
-  const handleDictQueryChange = useCallback((nextQuery: string) => {
-    setQuery(nextQuery);
-    const url = nextQuery.trim() ? `/?q=${encodeURIComponent(nextQuery)}` : "/";
-    window.history.replaceState({}, "", url);
-    setLoc(
-      nextQuery.trim()
-        ? { pathname: "/", search: `?q=${encodeURIComponent(nextQuery)}` }
-        : { pathname: "/", search: "" },
-    );
   }, []);
 
   const groupWord =
@@ -265,11 +227,7 @@ export function App() {
             initialValue={groupWord || param}
             onQuerySubmit={handleQuerySubmit}
             manifest={manifest}
-            searchCore={searchCore}
-            searchExtended={searchExtended}
-            coreChars={coreChars}
-            indexReady={indexReady}
-            simpTrad={simpTrad}
+            searchStatus={searchStatus}
             activeDialect={activeDialect}
             notation={notation}
             nlFuzzy={nlFuzzy}
@@ -308,8 +266,7 @@ export function App() {
             <CharDetailPage
               char={param}
               manifest={manifest}
-              coreChars={coreChars}
-              coreCharsLoaded={coreCharsLoaded}
+              coreCharsReady={searchStatus.coreCharsReady}
               activeDialect={activeDialect}
               setActiveDialect={setActiveDialect}
               notation={notation}
@@ -349,17 +306,12 @@ export function App() {
           ) : (
             <DictionaryPage
               manifest={manifest}
-              searchCore={searchCore}
-              searchExtended={searchExtended}
-              coreChars={coreChars}
-              indexReady={indexReady}
-              simpTrad={simpTrad}
+              searchStatus={searchStatus}
               activeDialect={activeDialect}
               notation={notation}
               nlFuzzy={nlFuzzy}
               dark={dark}
               initialQuery={query}
-              onQueryChange={handleDictQueryChange}
               recent={recent}
               onClearRecent={handleClearRecent}
               bookmarks={bookmarks}

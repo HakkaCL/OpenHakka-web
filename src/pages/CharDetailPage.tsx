@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Bookmark, ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 import type { CharRecord, CldfFormTuple, Manifest, MoeEntry, NotationMode } from "../types";
 import { loadCldfCharForms, loadMoeEntry } from "../engine/dataLoader";
+import { searchClient } from "../engine/searchClient";
 import { formatHppSequence } from "../engine/phonology";
 import { formatDialectName, formatDialectNote } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
@@ -15,8 +16,7 @@ const DialectMicroMap = lazy(() =>
 interface Props {
   char: string;
   manifest: Manifest;
-  coreChars: Record<string, CharRecord>;
-  coreCharsLoaded: boolean;
+  coreCharsReady: boolean;
   activeDialect: string;
   setActiveDialect: (slug: string) => void;
   notation: NotationMode;
@@ -34,9 +34,19 @@ export function CharDetailPage(props: Props) {
   const { t, locale } = useI18n();
   const [cldfForms, setCldfForms] = useState<CldfFormTuple[]>([]);
   const [moeEntry, setMoeEntry] = useState<MoeEntry | null>(null);
+  const [rec, setRec] = useState<CharRecord | null>(null);
   const [filterText, setFilterText] = useState("");
   const [showAllCldf, setShowAllCldf] = useState(false);
-  const rec = props.coreChars[props.char];
+
+  useEffect(() => {
+    let alive = true;
+    searchClient.getChar(props.char).then((record) => {
+      if (alive) setRec(record);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [props.char, props.coreCharsReady]);
 
   useEffect(() => {
     let alive = true;
@@ -256,7 +266,7 @@ export function CharDetailPage(props: Props) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-paper-border/70">
-                    {!props.coreCharsLoaded && !rec ? (
+                    {!props.coreCharsReady && !rec ? (
                       <tr>
                         <td colSpan={4} className="px-4 py-6 text-center text-xs text-ink-muted">
                           {t.loadingIndex}

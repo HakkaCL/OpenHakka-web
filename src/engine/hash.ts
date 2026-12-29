@@ -1,7 +1,7 @@
-export const NUM_BUCKETS = 32;
+export const NUM_BUCKETS = 256;
 
 /**
- * Deterministic FNV-1a UTF-8 hash modulo 32.
+ * Deterministic FNV-1a UTF-8 hash modulo NUM_BUCKETS.
  * Mirrors `bucket_index()` in `scripts/build_dict_data.py`.
  */
 const encoder = new TextEncoder();
@@ -22,5 +22,5 @@ export function charBucketIndex(ch: string): number {
 }
 
 export function padBucket(idx: number): string {
-  return String(idx).padStart(2, "0");
+  return String(idx).padStart(3, "0");
 }

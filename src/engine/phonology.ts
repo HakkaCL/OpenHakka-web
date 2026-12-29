@@ -188,6 +188,21 @@ export function formatHppSyllable(
   return syl;
 }
 
+const FORMAT_SEQ_CACHE_MAX = 2000;
+const formatSeqCache = new Map<string, string>();
+const toneValueIds = new WeakMap<object, number>();
+let nextToneValueId = 1;
+
+function getToneValuesId(tv?: Record<string, string>): number {
+  if (!tv) return 0;
+  let id = toneValueIds.get(tv);
+  if (id === undefined) {
+    id = nextToneValueId++;
+    toneValueIds.set(tv, id);
+  }
+  return id;
+}
+
 export function formatHppSequence(
   text: string,
   mode: NotationMode,
@@ -196,10 +211,20 @@ export function formatHppSequence(
 ): string {
   const trimmed = text.trim();
   if (!trimmed) return "";
+  const nlFuzzy = options?.nlFuzzy ?? false;
+  const sandhi = options?.sandhi ?? false;
+  if (mode === "hpp" && !nlFuzzy && !sandhi) {
+    return trimmed;
+  }
+  const tvId = getToneValuesId(options?.toneValues);
+  const cacheKey = `${mode}|${dialectSlug}|${nlFuzzy ? 1 : 0}|${sandhi ? 1 : 0}|${options?.chars ?? ""}|${tvId}|${trimmed}`;
+  const cached = formatSeqCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
   const origTokens = trimmed.split(/\s+/);
   const overrides = new Map<number, { hpp: string; toneValue?: string }>();
 
-  if (options?.sandhi && hasActiveSandhi(dialectSlug)) {
+  if (sandhi && hasActiveSandhi(dialectSlug)) {
     try {
       const resolved = resolveDialectSlug(dialectSlug);
       const res = hakkaApplySandhi(trimmed, { dialect: resolved, chars: options?.chars });
@@ -224,19 +249,25 @@ export function formatHppSequence(
     }
   }
 
-  return origTokens
+  const formatted = origTokens
     .map((s, idx) => {
       const ov = overrides.get(idx);
       return formatHppSyllable(
         ov?.hpp ?? s,
         mode,
         dialectSlug,
-        options?.nlFuzzy ?? false,
+        nlFuzzy,
         options?.toneValues,
         ov?.toneValue,
       );
     })
     .join(" ");
+
+  if (formatSeqCache.size >= FORMAT_SEQ_CACHE_MAX) {
+    formatSeqCache.clear();
+  }
+  formatSeqCache.set(cacheKey, formatted);
+  return formatted;
 }
 
 export function fuzzyPinyinKey(raw: string): string {

@@ -1,8 +1,10 @@
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ArrowRight, Search, X } from "lucide-react";
-import type { CharRecord, Manifest, NotationMode, SearchRow } from "../types";
+import type { Manifest, NotationMode } from "../types";
+import { prefetchChar, prefetchWord } from "../engine/dataLoader";
 import { formatHppSequence } from "../engine/phonology";
-import { runUnifiedSearch } from "../engine/search";
+import type { SearchResultItem } from "../engine/search";
+import { searchClient, type SearchIndexStatus } from "../engine/searchClient";
 import { useI18n } from "../i18n/messages";
 
 export interface SearchStripTab {
@@ -15,11 +17,7 @@ interface SearchStripProps {
   initialValue?: string;
   onQuerySubmit: (q: string) => void;
   manifest: Manifest;
-  searchCore: SearchRow[];
-  searchExtended: SearchRow[] | null;
-  coreChars: Record<string, CharRecord>;
-  indexReady: boolean;
-  simpTrad: Record<string, string>;
+  searchStatus: SearchIndexStatus;
   activeDialect: string;
   notation: NotationMode;
   nlFuzzy: boolean;
@@ -34,9 +32,11 @@ export function SearchStrip(props: SearchStripProps) {
   const [composing, setComposing] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [suggestions, setSuggestions] = useState<SearchResultItem[]>([]);
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isComposingRef = useRef(false);
+  const reqIdRef = useRef(0);
 
   useEffect(() => {
     setDraft(props.initialValue ?? "");
@@ -78,13 +78,34 @@ export function SearchStrip(props: SearchStripProps) {
 
   const activeMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
 
-  const suggestions = useMemo(() => {
+  useEffect(() => {
     const q = searchDraft.trim();
-    if (!q || !open || composing) return [];
-    return runUnifiedSearch(q, props.searchCore, props.searchExtended, props.coreChars, props.simpTrad, {
-      limit: 8,
+    if (!q || !open || composing) {
+      reqIdRef.current += 1;
+      setSuggestions([]);
+      return;
+    }
+    const reqId = ++reqIdRef.current;
+    searchClient.search(q, { limit: 8 }).then((resp) => {
+      if (reqId === reqIdRef.current) {
+        setSuggestions(resp.results);
+      }
     });
-  }, [searchDraft, open, composing, props.searchCore, props.searchExtended, props.coreChars, props.simpTrad]);
+  }, [
+    searchDraft,
+    open,
+    composing,
+    props.searchStatus.searchCoreReady,
+    props.searchStatus.coreCharsReady,
+    props.searchStatus.extendedReady,
+  ]);
+
+  useEffect(() => {
+    if (!open || activeIdx < 0 || activeIdx >= suggestions.length) return;
+    const item = suggestions[activeIdx];
+    if (item.kind === "char") prefetchChar(item.headword);
+    else prefetchWord(item.headword);
+  }, [open, activeIdx, suggestions]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -184,12 +205,12 @@ export function SearchStrip(props: SearchStripProps) {
           </form>
 
           {/* Instant-lookup dropdown */}
-          {!composing && open && searchDraft.trim().length > 0 && (suggestions.length > 0 || !props.indexReady) && (
+          {!composing && open && searchDraft.trim().length > 0 && (suggestions.length > 0 || !props.searchStatus.searchCoreReady) && (
             <div
               role="listbox"
               className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-xl border border-t-0 border-paper-borderStrong bg-paper-elevated shadow-card sm:left-6 sm:right-auto sm:w-full"
             >
-              {suggestions.length === 0 && !props.indexReady ? (
+              {suggestions.length === 0 && !props.searchStatus.searchCoreReady ? (
                 <div className="px-4 py-3 text-xs text-ink-muted">{t.loadingIndex}</div>
               ) : (
               <div className="divide-y divide-paper-border/70">
@@ -210,7 +231,11 @@ export function SearchStrip(props: SearchStripProps) {
                       aria-selected={isActive}
                       key={`${item.kind}:${item.headword}`}
                       type="button"
-                      onMouseEnter={() => setActiveIdx(idx)}
+                      onMouseEnter={() => {
+                        setActiveIdx(idx);
+                        if (item.kind === "char") prefetchChar(item.headword);
+                        else prefetchWord(item.headword);
+                      }}
                       onClick={() => {
                         setOpen(false);
                         setActiveIdx(-1);

@@ -87,3 +87,15 @@ export async function loadMoeEntry(title: string): Promise<MoeEntry | null> {
   }
   return null;
 }
+
+export function prefetchWord(headword: string): void {
+  if (!headword) return;
+  void loadWordRecord(headword).catch(() => {});
+  void loadMoeEntry(headword).catch(() => {});
+}
+
+export function prefetchChar(ch: string): void {
+  if (!ch) return;
+  void loadCldfCharForms(ch).catch(() => {});
+  void loadMoeEntry(ch).catch(() => {});
+}

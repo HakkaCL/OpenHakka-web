@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharRecord, SearchRow } from "../../types";
 import { runUnifiedSearch } from "../search";
+import { SearchIndex } from "../searchIndex";
 
 const SAMPLE_WORDS: SearchRow[] = [
   ["轉屋下", "转屋下", "zon3 vug7 ha1", "zon vug ha", 1 | 8, "A", "回到家中", "to return home; go home", "回家"],
@@ -54,5 +55,48 @@ describe("unified omnibox search", () => {
     const res = runUnifiedSearch("發夢", SAMPLE_WORDS, null, SAMPLE_CHARS, ST);
     expect(res.some((r) => r.headword === "發夢")).toBe(true);
     expect(res.some((r) => r.headword === "發燒")).toBe(false);
+  });
+});
+
+describe("SearchIndex incremental indexing and helpers", () => {
+  it("appends rows incrementally, deduplicates headwords, and honors filters", () => {
+    const idx = new SearchIndex();
+    idx.setCoreChars(SAMPLE_CHARS);
+    idx.appendRows(SAMPLE_WORDS.slice(0, 3));
+    expect(idx.search("thumb")).toEqual([]);
+
+    // Append duplicate + new entries
+    idx.appendRows([SAMPLE_WORDS[0], ...SAMPLE_WORDS.slice(3)]);
+    const thumbHits = idx.search("thumb");
+    expect(thumbHits.map((r) => r.headword)).toEqual(["手指公"]);
+
+    const dedup = idx.search("轉屋下").filter((r) => r.headword === "轉屋下");
+    expect(dedup.length).toBe(1);
+
+    // Filter by dialect bit (bit 64 -> 𠊎兜, 手指公)
+    const filtered = idx.search("ngai2", { dialectBit: 64 });
+    expect(filtered[0].headword).toBe("𠊎兜");
+    expect(idx.search("發夢", { dialectBit: 64, type: "word" })).toEqual([]);
+  });
+
+  it("supports space-stripped pinyin, sidebar char previews, getChar, and Top-K limits", () => {
+    const idx = new SearchIndex();
+    idx.setCoreChars(SAMPLE_CHARS);
+    idx.appendRows(SAMPLE_WORDS);
+
+    const noSpace = idx.search("ngai2deu1");
+    expect(noSpace[0].headword).toBe("𠊎兜");
+    expect(noSpace[0].match).toBe("pinyin");
+
+    const results = idx.search("发梦");
+    const sidebar = idx.computeSidebarChars("发梦", results, "huiyang");
+    expect(sidebar.some((c) => c.ch === "發")).toBe(true);
+    expect(sidebar.some((c) => c.ch === "发")).toBe(true);
+    expect(idx.getChar("𠊎")?.r?.huiyang).toEqual(["ngai2"]);
+    expect(idx.getChar("不存在")).toBeNull();
+
+    const limited = idx.search("發", { limit: 2 });
+    expect(limited.length).toBe(2);
+    expect(limited[0].score).toBeGreaterThanOrEqual(limited[1].score);
   });
 });

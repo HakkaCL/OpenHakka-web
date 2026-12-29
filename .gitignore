@@ -6,3 +6,4 @@ public/data/
 *.log
 *.local
 tsconfig.tsbuildinfo
+.wrangler/

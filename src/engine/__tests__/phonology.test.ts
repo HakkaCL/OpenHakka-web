@@ -81,4 +81,12 @@ describe("phonology engine", () => {
       "tian1* tan2",
     );
   });
+
+  it("memoizes formatHppSequence and fast-paths plain H++", () => {
+    const toneValues = { "1": "44", "2": "11" };
+    expect(formatHppSequence("  ngai2   he5  ", "hpp", "huiyang")).toBe("ngai2   he5");
+    const first = formatHppSequence("ngid7 ngag7", "ipa_narrow", "huiyang", { toneValues });
+    const second = formatHppSequence("ngid7 ngag7", "ipa_narrow", "huiyang", { toneValues });
+    expect(second).toBe(first);
+  });
 });
