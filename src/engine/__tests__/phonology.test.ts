@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyNlFuzzy,
+  describeReadingTones,
   formatHppSequence,
   formatHppSyllable,
   formatMoeReading,
@@ -88,5 +89,17 @@ describe("phonology engine", () => {
     const first = formatHppSequence("ngid7 ngag7", "ipa_narrow", "huiyang", { toneValues });
     const second = formatHppSequence("ngid7 ngag7", "ipa_narrow", "huiyang", { toneValues });
     expect(second).toBe(first);
+  });
+
+  it("describes actual reading tone classes and pitch values per dialect", () => {
+    const mxTones = { "1": "44", "2": "11", "3": "31", "5": "52", "7": "1", "8": "5" };
+    const ctTones = { "1": "33", "2": "24", "3": "42", "5": "54", "6": "21" };
+    expect(describeReadingTones(["bod7", "fad7"], mxTones, "zh-Hant")).toBe("陰入 [1]");
+    expect(describeReadingTones(["bue2", "fa2", "fai2"], ctTones, "zh-Hant")).toBe("陽平 [24]");
+    expect(describeReadingTones(["hang2", "hen5", "hong2"], mxTones, "zh-Hant")).toBe(
+      "陽平 [11] · 去聲 [52]",
+    );
+    expect(describeReadingTones(["ie5", "ie6"], ctTones, "zh-Hant")).toBe("陰去 [54] · 陽去 [21]");
+    expect(describeReadingTones(["ie5", "ie6"], ctTones, "en")).toBe("Yin Qu [54] · Yang Qu [21]");
   });
 });

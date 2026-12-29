@@ -357,3 +357,57 @@ export function formatMoeReading(
   });
   return matchedAny ? convertedParts.join(" / ") : rawReading;
 }
+
+const TONE_CLASS_DESC: Record<string, { zhHant: string; zhHans: string; en: string }> = {
+  "0": { zhHant: "輕聲", zhHans: "轻声", en: "Neutral" },
+  "01": { zhHant: "超陰平", zhHans: "超阴平", en: "Extra" },
+  "1": { zhHant: "陰平", zhHans: "阴平", en: "Yin Ping" },
+  "2": { zhHant: "陽平", zhHans: "阳平", en: "Yang Ping" },
+  "3": { zhHant: "上聲", zhHans: "上声", en: "Shang" },
+  "4": { zhHant: "上聲", zhHans: "上声", en: "Shang" },
+  "5": { zhHant: "去聲", zhHans: "去声", en: "Qu" },
+  "6": { zhHant: "陽去", zhHans: "阳去", en: "Yang Qu" },
+  "7": { zhHant: "陰入", zhHans: "阴入", en: "Yin Ru" },
+  "8": { zhHant: "陽入", zhHans: "阳入", en: "Yang Ru" },
+};
+
+/**
+ * Format only the tone class(es) and Chao pitch value(s) actually realized by a
+ * character's reading(s) in a given dialect (e.g. `陰入 [1]`, `陽平 [11] · 去聲 [52]`).
+ */
+export function describeReadingTones(
+  readings: string[],
+  toneValues: Record<string, string>,
+  locale: Locale = "zh-Hant",
+): string {
+  const hasTone6 = Boolean(toneValues["6"]);
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const reading of readings) {
+    const cleanTone = splitTone(reading).tone.replace(/\*.*$/, "");
+    if (!cleanTone) continue;
+    const entry = TONE_CLASS_DESC[cleanTone];
+    if (!entry) continue;
+    let label =
+      cleanTone === "5" && hasTone6
+        ? locale === "en"
+          ? "Yin Qu"
+          : locale === "zh-Hans"
+            ? "阴去"
+            : "陰去"
+        : locale === "en"
+          ? entry.en
+          : locale === "zh-Hans"
+            ? entry.zhHans
+            : entry.zhHant;
+    const tv = toneValues[cleanTone];
+    if (tv) label = `${label} [${tv}]`;
+    if (!seen.has(label)) {
+      seen.add(label);
+      out.push(label);
+    }
+  }
+
+  return out.join(" · ");
+}

@@ -1130,6 +1130,9 @@ def main() -> None:
             meta: dict[str, object] = {}
             if mc_pos:
                 meta["mc"] = mc_pos
+                mc_count_raw = row.get("MC_Pos_Count", "").strip()
+                if mc_count_raw.isdigit() and int(mc_count_raw) > 1:
+                    meta["mcc"] = int(mc_count_raw)
                 meta["mcParts"] = [
                     row.get("MC_Initial", "").strip(),
                     row.get("MC_Voicing", "").strip(),
@@ -1577,6 +1580,8 @@ def main() -> None:
         if meta.get("mc"):
             rec["mc"] = meta["mc"]
             rec["mp"] = meta["mcParts"]
+            if meta.get("mcc"):
+                rec["mcc"] = meta["mcc"]
         if readings:
             rec["r"] = readings
         if ch in trad_to_simp:
@@ -1607,7 +1612,28 @@ def main() -> None:
         comps = char_compounds.get(ch)
         if comps:
             comps.sort(key=lambda x: (-x[0], len(x[1]), x[1]))
-            rec["cw"] = [cw for _, cw in comps[:18]]
+            top_cws = [cw for _, cw in comps[:18]]
+            rec["cw"] = top_cws
+            poly_dialects = [slug for slug, rlist in readings.items() if len(rlist) >= 2]
+            if poly_dialects and top_cws:
+                cws_map: dict[str, str] = {}
+                for slug in poly_dialects:
+                    syls_for_slug: list[str] = []
+                    any_found = False
+                    for cw in top_cws:
+                        pos = cw.find(ch)
+                        w_recs = words_readings.get(cw, {}).get(slug)
+                        syl = ""
+                        if pos >= 0 and w_recs:
+                            parts = w_recs[0]["p"].split()
+                            if len(parts) == len(cw):
+                                syl = parts[pos]
+                                any_found = True
+                        syls_for_slug.append(syl)
+                    if any_found:
+                        cws_map[slug] = "|".join(syls_for_slug)
+                if cws_map:
+                    rec["cws"] = cws_map
         core_chars_out[ch] = rec
 
     # 9. Write all static JSON outputs

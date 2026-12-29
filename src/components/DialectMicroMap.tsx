@@ -9,6 +9,7 @@ import type {
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Compass, Minus, Plus, Type, X } from "lucide-react";
 import type { CldfFormTuple, CldfVarietyMeta } from "../types";
+import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
 import { useI18n } from "../i18n/messages";
 
 if (typeof window !== "undefined") {
@@ -241,30 +242,12 @@ function renderReadingSprite(text: string, accent: string, dark: boolean) {
   return { width: w, height: h, data: new Uint8Array(img.data.buffer) };
 }
 
-function initialBucket(ipa: string): string {
-  const clean = ipa.replace(/^[\d'*=\-+\s]+/, "").trim();
-  if (!clean) return "∅";
-  if (clean.startsWith("ŋ") || clean.startsWith("ɲ") || clean.startsWith("ȵ")) return "ŋ/ȵ";
-  if (clean.startsWith("tʃ") || clean.startsWith("tʂ")) return "tʃ/tʂ";
-  if (clean.startsWith("tɕ")) return "tɕ";
-  if (clean.startsWith("ts")) return "ts";
-  if (clean.startsWith("k")) return "k";
-  if (clean.startsWith("p")) return "p";
-  if (clean.startsWith("t")) return "t";
-  if (clean.startsWith("n")) return "n";
-  if (clean.startsWith("l")) return "l";
-  if (clean.startsWith("h") || clean.startsWith("x") || clean.startsWith("ç")) return "h/x";
-  if (clean.startsWith("f") || clean.startsWith("v")) return "f/v";
-  if (clean.startsWith("s") || clean.startsWith("ʃ") || clean.startsWith("ɕ")) return "s/ʃ";
-  return clean[0] || "∅";
-}
-
 interface PointDatum {
   lidx: number;
   v: CldfVarietyMeta;
-  val: string;
-  ipa: string;
-  bucket: string;
+  allForms: Array<{ val: string; ipa: string }>;
+  buckets: string[];
+  primaryBucket: string;
   color: string;
   labelShort: string;
   isCore: boolean;
@@ -275,15 +258,17 @@ interface Props {
   forms: CldfFormTuple[];
   dark: boolean;
   onSelectVariety?: (name: string) => void;
+  focusRequest?: { lidx: number; seq: number } | null;
 }
 
-export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Props) {
+export function DialectMicroMap({ varieties, forms, dark, onSelectVariety, focusRequest }: Props) {
   const { locale } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [showLabels, setShowLabels] = useState(false);
+  const [colorMode, setColorMode] = useState<MapColorMode>("initial");
   const [activeBucket, setActiveBucket] = useState<string | null>(null);
   const [activePreset, setActivePreset] = useState<string>("homeland");
   const [hoverInfo, setHoverInfo] = useState<{ datum: PointDatum; x: number; y: number } | null>(null);
@@ -292,17 +277,42 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Pro
   const t = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
 
-  const { points, legend, pointsByLidx } = useMemo(() => {
-    const byLang = new Map<number, { val: string; ipa: string }>();
+  const { points, legend, pointsByLidx, totalUniqueVarieties, totalDedupedReadings } = useMemo(() => {
+    const byLang = new Map<number, Array<{ val: string; ipa: string }>>();
+    const seenPair = new Map<number, Set<string>>();
+    let dedupedTotal = 0;
     for (const [lidx, val, ipa] of forms) {
-      if (!byLang.has(lidx)) byLang.set(lidx, { val, ipa });
+      let set = seenPair.get(lidx);
+      if (!set) {
+        set = new Set();
+        seenPair.set(lidx, set);
+      }
+      const key = `${val}\0${ipa}`;
+      if (set.has(key)) continue;
+      set.add(key);
+      dedupedTotal += 1;
+      let arr = byLang.get(lidx);
+      if (!arr) {
+        arr = [];
+        byLang.set(lidx, arr);
+      }
+      arr.push({ val, ipa });
     }
 
     const bucketCounts = new Map<string, number>();
-    for (const item of byLang.values()) {
-      const b = initialBucket(item.ipa || item.val);
-      bucketCounts.set(b, (bucketCounts.get(b) ?? 0) + 1);
+    const bucketsByLang = new Map<number, string[]>();
+    for (const [lidx, list] of byLang.entries()) {
+      const uniqueBuckets: string[] = [];
+      for (const item of list) {
+        const b = classifyFormBucket(item.val, item.ipa, colorMode, locale);
+        if (!uniqueBuckets.includes(b)) uniqueBuckets.push(b);
+      }
+      bucketsByLang.set(lidx, uniqueBuckets);
+      for (const b of uniqueBuckets) {
+        bucketCounts.set(b, (bucketCounts.get(b) ?? 0) + 1);
+      }
     }
+
     const topBuckets = [...bucketCounts.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, PALETTE.length)
@@ -312,19 +322,22 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Pro
 
     const pts: PointDatum[] = [];
     const lookup = new Map<number, PointDatum>();
-    for (const [lidx, rec] of byLang.entries()) {
+    for (const [lidx, list] of byLang.entries()) {
       const v = varieties[lidx];
       if (!v || v.lat == null || v.lng == null) continue;
-      const b = initialBucket(rec.ipa || rec.val);
-      const rawShort = (rec.val || rec.ipa || "").split(/[,;/\s]+/)[0].slice(0, 10);
+      const buckets = bucketsByLang.get(lidx) ?? ["∅"];
+      const primaryBucket = buckets[0];
+      const first = list[0];
+      const rawShort = (first.val || first.ipa || "").split(/[,;/\s]+/)[0].slice(0, 10);
+      const labelShort = list.length > 1 ? `${rawShort}*` : rawShort;
       const datum: PointDatum = {
         lidx,
         v,
-        val: rec.val,
-        ipa: rec.ipa,
-        bucket: b,
-        color: colorOf.get(b) ?? "#6c7582",
-        labelShort: rawShort,
+        allForms: list,
+        buckets,
+        primaryBucket,
+        color: colorOf.get(primaryBucket) ?? "#6c7582",
+        labelShort,
         isCore: v.tier === "standard" || v.tier === "core",
       };
       pts.push(datum);
@@ -334,13 +347,15 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Pro
     return {
       points: pts,
       pointsByLidx: lookup,
+      totalUniqueVarieties: byLang.size,
+      totalDedupedReadings: dedupedTotal,
       legend: topBuckets.map((b) => ({
         label: b,
         count: bucketCounts.get(b) ?? 0,
         color: colorOf.get(b) ?? "#6c7582",
       })),
     };
-  }, [varieties, forms]);
+  }, [varieties, forms, colorMode, locale]);
 
   // Clear pinned/filter when char forms change
   useEffect(() => {
@@ -348,6 +363,26 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Pro
     setHoverInfo(null);
     setActiveBucket(null);
   }, [forms]);
+
+  useEffect(() => {
+    setActiveBucket(null);
+  }, [colorMode]);
+
+  // Respond to table-row focus requests from CharDetailPage
+  useEffect(() => {
+    if (!focusRequest) return;
+    const datum = pointsByLidx.get(focusRequest.lidx);
+    if (!datum) return;
+    setPinned(datum);
+    const map = mapRef.current;
+    if (map) {
+      map.flyTo({
+        center: [datum.v.lng!, datum.v.lat!],
+        zoom: Math.max(map.getZoom(), 7.2),
+        duration: 600,
+      });
+    }
+  }, [focusRequest, pointsByLidx]);
 
   const pointsByLidxRef = useRef(pointsByLidx);
   pointsByLidxRef.current = pointsByLidx;
@@ -403,27 +438,36 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Pro
       }
 
       // 3. Dialect points GeoJSON source
+      const legendColorMap = new Map(legend.map((item) => [item.label, item.color]));
       const features = points.map((pt) => {
-        const matchesFilter = activeBucket === null || pt.bucket === activeBucket;
+        const matchesFilter = activeBucket === null || pt.buckets.includes(activeBucket);
         const isPinned = pinned?.lidx === pt.lidx;
+        const displayColor =
+          activeBucket !== null && matchesFilter
+            ? legendColorMap.get(activeBucket) ?? pt.color
+            : pt.color;
         return {
           type: "Feature" as const,
           geometry: { type: "Point" as const, coordinates: [pt.v.lng!, pt.v.lat!] },
           properties: {
             lidx: pt.lidx,
-            color: pt.color,
+            color: displayColor,
             radius: isPinned ? 8 : pt.isCore ? 5.8 : 4.1,
             opacity: isPinned ? 1 : matchesFilter ? (pt.isCore ? 0.95 : 0.78) : 0.14,
             strokeColor: isPinned
               ? dark
                 ? "#f2ece1"
                 : "#1c1b19"
-              : pt.isCore
-                ? "#ffffff"
-                : dark
-                  ? "#1e1c19"
-                  : "#f6f2ea",
-            strokeWidth: isPinned ? 2.4 : pt.isCore ? 1.4 : 0.7,
+              : pt.allForms.length > 1
+                ? dark
+                  ? "#f2ece1"
+                  : "#1c1b19"
+                : pt.isCore
+                  ? "#ffffff"
+                  : dark
+                    ? "#1e1c19"
+                    : "#f6f2ea",
+            strokeWidth: isPinned ? 2.4 : pt.isCore || pt.allForms.length > 1 ? 1.45 : 0.7,
             labelIcon: pt.labelShort
               ? `lbl-${dark ? "d" : "l"}-${pt.color}-${pt.labelShort}`
               : "",
@@ -475,7 +519,7 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Pro
         );
       }
     },
-    [points, dark, locale, showLabels, activeBucket, pinned],
+    [points, legend, dark, locale, showLabels, activeBucket, pinned],
   );
 
   const syncRef = useRef(syncOverlays);
@@ -595,41 +639,95 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Pro
 
   return (
     <div className="space-y-3">
+      {/* Feature-grouping switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="inline-flex items-center rounded-full border border-paper-border/90 bg-paper-warm p-0.5">
+          {(
+            [
+              ["initial", t("按聲母", "按声母", "Initial")],
+              ["coda", t("按韻尾", "按韵尾", "Coda")],
+              ["tone", t("按聲調", "按声调", "Tone")],
+            ] as const
+          ).map(([modeKey, label]) => {
+            const active = colorMode === modeKey;
+            return (
+              <button
+                key={modeKey}
+                type="button"
+                onClick={() => setColorMode(modeKey)}
+                className={`rounded-full px-3 py-0.5 transition-all ${
+                  active
+                    ? "bg-paper-elevated font-medium text-seal shadow-sheet"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <span className="font-mono text-[11px] text-ink-muted">
+          {points.length === totalUniqueVarieties
+            ? t(
+                `${points.length} 點 · ${totalDedupedReadings} 讀`,
+                `${points.length} 点 · ${totalDedupedReadings} 读`,
+                `${points.length} pts · ${totalDedupedReadings} readings`,
+              )
+            : t(
+                `${points.length} 定位點 / 共 ${totalUniqueVarieties} 點 · ${totalDedupedReadings} 讀`,
+                `${points.length} 定位点 / 共 ${totalUniqueVarieties} 点 · ${totalDedupedReadings} 读`,
+                `${points.length} mapped / ${totalUniqueVarieties} pts · ${totalDedupedReadings} readings`,
+              )}
+        </span>
+      </div>
+
       <div className="relative h-[380px] overflow-hidden rounded-xl border border-paper-border bg-paper sm:h-[440px]">
         <div ref={containerRef} className="h-full w-full" />
 
         {/* Subtle Top-left Hint when nothing pinned */}
         {!pinned && (
           <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-paper-border/80 bg-paper-elevated/85 px-2.5 py-1 text-[11px] text-ink-muted backdrop-blur-sm">
-            {t("可拖曳縮放 · 點擊圓點查看詳情", "可拖拽缩放 · 点击圆点查看详情", "Drag & zoom · Click a dot for details")}
+            {t("可拖曳縮放 · 點擊圓點查看詳情（深邊圈含多讀）", "可拖拽缩放 · 点击圆点查看详情（深边圈含多读）", "Drag & zoom · Click dot (dark ring = multi-reading)")}
           </div>
         )}
 
         {/* Lightweight Hover Tooltip */}
         {hoverInfo && (!pinned || pinned.lidx !== hoverInfo.datum.lidx) && (
           <div
-            className="pointer-events-none absolute z-10 rounded-lg border border-paper-borderStrong bg-paper-elevated/95 px-2.5 py-1.5 text-xs shadow-card backdrop-blur-sm"
+            className="pointer-events-none absolute z-10 max-w-[260px] rounded-lg border border-paper-borderStrong bg-paper-elevated/95 px-2.5 py-1.5 text-xs shadow-card backdrop-blur-sm"
             style={{
               left: Math.min(hoverInfo.x + 12, 260),
               top: Math.max(hoverInfo.y - 54, 12),
             }}
           >
-            <div className="font-semibold text-ink">{hoverInfo.datum.v.name}</div>
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-ink">{hoverInfo.datum.v.name}</span>
+              {hoverInfo.datum.allForms.length > 1 && (
+                <span className="rounded bg-paper-warm px-1 text-[9px] text-ink-muted">
+                  {t(`${hoverInfo.datum.allForms.length} 讀`, `${hoverInfo.datum.allForms.length} 读`, `${hoverInfo.datum.allForms.length}x`)}
+                </span>
+              )}
+            </div>
             <div className="font-ipa text-[13px] font-medium text-seal">
-              {hoverInfo.datum.ipa || hoverInfo.datum.val}
+              {hoverInfo.datum.allForms.map((f) => f.val || f.ipa).join(" · ")}
             </div>
           </div>
         )}
 
         {/* Click-to-pin Inspector Card */}
         {pinned && (
-          <div className="absolute right-3 top-3 z-20 w-[230px] rounded-xl border border-paper-borderStrong bg-paper-elevated/95 p-3.5 text-xs shadow-card backdrop-blur-sm space-y-2">
+          <div className="absolute right-3 top-3 z-20 w-[240px] rounded-xl border border-paper-borderStrong bg-paper-elevated/95 p-3.5 text-xs shadow-card backdrop-blur-sm space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-serif text-[15px] font-semibold text-ink">
                     {pinned.v.name}
                   </span>
+                  {pinned.allForms.length > 1 && (
+                    <span className="rounded bg-paper-warm px-1 text-[9px] text-ink-secondary">
+                      {t(`${pinned.allForms.length} 讀`, `${pinned.allForms.length} 读`, `${pinned.allForms.length} readings`)}
+                    </span>
+                  )}
                   {pinned.v.isHist && (
                     <span className="rounded bg-ochre-soft px-1 text-[9px] text-ochre">
                       {t("歷史", "历史", "Hist.")}
@@ -655,13 +753,17 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Pro
               </button>
             </div>
 
-            <div className="space-y-1 border-t border-paper-border/70 pt-2">
-              <div className="font-ipa text-[16px] font-semibold text-seal">
-                {pinned.ipa || pinned.val}
-              </div>
-              {pinned.val && pinned.val !== pinned.ipa && (
-                <div className="font-mono text-[11px] text-ink-secondary">{pinned.val}</div>
-              )}
+            <div className="space-y-1.5 border-t border-paper-border/70 pt-2">
+              {pinned.allForms.map((f, idx) => (
+                <div key={`${f.val}-${f.ipa}-${idx}`} className="flex items-baseline justify-between gap-2">
+                  <span className="font-ipa text-[15px] font-semibold text-seal">
+                    {f.val || f.ipa}
+                  </span>
+                  {f.ipa && f.ipa !== f.val && (
+                    <span className="font-ipa text-[11px] text-ink-muted">/{f.ipa}/</span>
+                  )}
+                </div>
+              ))}
               {pinned.v.year && (
                 <div className="font-mono text-[10px] text-ink-muted">{pinned.v.year}</div>
               )}
@@ -772,7 +874,6 @@ export function DialectMicroMap({ varieties, forms, dark, onSelectVariety }: Pro
           );
         })}
         <span className="ml-auto font-mono text-[10px] text-ink-muted">
-          {points.length} / {forms.length} ·{" "}
           {t("邊界參考：DataV.GeoAtlas · Natural Earth", "边界参考：DataV.GeoAtlas · Natural Earth", "Basemap: DataV.GeoAtlas · Natural Earth")}
         </span>
       </div>

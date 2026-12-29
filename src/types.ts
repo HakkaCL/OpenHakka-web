@@ -85,6 +85,8 @@ export interface Manifest {
 export interface CharRecord {
   mc?: string;
   mp?: [string, string, string, string, string, string];
+  /** Total Middle Chinese Guangyun positions when polyphonic (> 1) */
+  mcc?: number;
   r?: Record<string, string[]>;
   s?: string;
   t?: string;
@@ -92,6 +94,8 @@ export interface CharRecord {
   zh?: string;
   en?: string;
   cw?: string[];
+  /** Per-dialect pipe-separated syllable of this char inside each `cw` compound (polyphonic chars only) */
+  cws?: Record<string, string>;
 }
 
 export interface WordDialectReading {
