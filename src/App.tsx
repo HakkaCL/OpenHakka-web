@@ -218,32 +218,9 @@ export function App() {
     [navigate],
   );
 
-  const isSplitDesktop = Boolean(manifest) && (route === "char" || route === "word");
-  const footerContent = (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-      <p>{t.footerNote}</p>
-      <div className="flex items-center gap-4 shrink-0">
-        <a href="https://ime.hakkacl.org" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
-          {t.fleetIme} ↗
-        </a>
-        <a href="https://atlas.hakkacl.org" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
-          {t.fleetAtlas} ↗
-        </a>
-        <a href="https://github.com/HakkaCL/OpenHakka-web" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
-          GitHub ↗
-        </a>
-      </div>
-    </div>
-  );
-  const desktopFooter = (
-    <footer className="no-print hidden lg:block border-t border-paper-border pt-6 text-[11px] text-ink-muted">
-      {footerContent}
-    </footer>
-  );
-
   return (
     <I18nContext.Provider value={{ locale, t }}>
-      <div className={`flex min-h-screen flex-col ${isSplitDesktop ? "lg:h-screen lg:overflow-hidden split-shell" : ""}`}>
+      <div className="flex min-h-screen flex-col">
         {manifest && (
           <Header
             route={route}
@@ -276,7 +253,7 @@ export function App() {
           />
         )}
 
-        <main className={isSplitDesktop ? "flex-1 lg:min-h-0 lg:overflow-hidden split-pane" : "flex-1"}>
+        <main className="flex-1">
           {loadError ? (
             <div className="mx-auto max-w-xl px-4 py-20 text-center">
               <div className="rounded-xl border border-seal/30 bg-seal-soft p-6 text-sm text-seal">
@@ -302,7 +279,6 @@ export function App() {
               navigate={navigate}
               sendToAnnotator={handleSendToAnnotator}
               openContribute={setContributionTrigger}
-              desktopFooter={desktopFooter}
             />
           ) : route === "char" ? (
             <CharDetailPage
@@ -319,7 +295,6 @@ export function App() {
               onToggleBookmark={() => handleToggleBookmark({ kind: "char", text: param })}
               navigate={navigate}
               openContribute={setContributionTrigger}
-              desktopFooter={desktopFooter}
             />
           ) : route === "guide" ? (
             <PhonologyGuidePage
@@ -367,12 +342,21 @@ export function App() {
           )}
         </main>
 
-        <footer
-          className={`no-print border-t border-paper-border bg-paper py-5 text-[11px] text-ink-muted ${
-            isSplitDesktop ? "lg:hidden" : ""
-          }`}
-        >
-          {footerContent}
+        <footer className="no-print border-t border-paper-border bg-paper py-5 text-[11px] text-ink-muted">
+          <div className="mx-auto flex max-w-[1160px] flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p>{t.footerNote}</p>
+            <div className="flex items-center gap-4 shrink-0">
+              <a href="https://ime.hakkacl.org" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
+                {t.fleetIme} ↗
+              </a>
+              <a href="https://atlas.hakkacl.org" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
+                {t.fleetAtlas} ↗
+              </a>
+              <a href="https://github.com/HakkaCL/OpenHakka-web" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
+                GitHub ↗
+              </a>
+            </div>
+          </div>
         </footer>
 
         {manifest && (
