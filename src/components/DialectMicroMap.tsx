@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Map as MapLibreMap } from "maplibre-gl";
+import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type {
   GeoJSONSource,
   MapLayerMouseEvent,
@@ -9,6 +10,10 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Compass, Minus, Plus, Type, X } from "lucide-react";
 import type { CldfFormTuple, CldfVarietyMeta } from "../types";
 import { useI18n } from "../i18n/messages";
+
+if (typeof window !== "undefined") {
+  setWorkerUrl(new URL(maplibreWorkerUrl, window.location.origin).href);
+}
 
 const PALETTE = [
   "#b83b28", // terracotta
