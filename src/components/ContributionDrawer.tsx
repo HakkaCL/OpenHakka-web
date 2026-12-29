@@ -40,16 +40,27 @@ interface TurnstileApi {
   remove: (widgetId: string) => void;
 }
 
-let cachedConfigPromise: Promise<ContributionApiConfig> | null = null;
+let cachedConfig: ContributionApiConfig | null = null;
+let inflightConfigPromise: Promise<ContributionApiConfig> | null = null;
 let turnstileScriptPromise: Promise<void> | null = null;
 
 function fetchApiConfig(): Promise<ContributionApiConfig> {
-  if (!cachedConfigPromise) {
-    cachedConfigPromise = fetch("/api/contribute")
-      .then((res) => (res.ok ? (res.json() as Promise<ContributionApiConfig>) : { enabled: false, turnstileSiteKey: null }))
-      .catch(() => ({ enabled: false, turnstileSiteKey: null }));
+  if (cachedConfig?.enabled) return Promise.resolve(cachedConfig);
+  if (!inflightConfigPromise) {
+    inflightConfigPromise = fetch("/api/contribute", { cache: "no-store" })
+      .then((res) =>
+        res.ok
+          ? (res.json() as Promise<ContributionApiConfig>)
+          : { enabled: false, turnstileSiteKey: null },
+      )
+      .catch(() => ({ enabled: false, turnstileSiteKey: null }))
+      .then((cfg) => {
+        inflightConfigPromise = null;
+        if (cfg.enabled) cachedConfig = cfg;
+        return cfg;
+      });
   }
-  return cachedConfigPromise;
+  return inflightConfigPromise;
 }
 
 function loadTurnstileScript(): Promise<void> {
@@ -111,7 +122,6 @@ export function ContributionDrawer(props: Props) {
           "new-word": "Contribute New Word",
           "char-correction": "Suggest Character Reading",
         } satisfies Record<ContributionMode, string>,
-        subtitle: "No GitHub account required — takes about 15 seconds.",
         headword: "Headword",
         headwordPlaceholder: "e.g. 食晏",
         dialect: "Your Hakka variety",
@@ -144,7 +154,7 @@ export function ContributionDrawer(props: Props) {
         contributor: "Public attribution nickname (do NOT enter private email or phone)",
         contributorPlaceholder: "Optional — shown publicly in contributor credits",
         consent:
-          "I confirm this comes from my own native knowledge or original notes (not copied from copyrighted dictionaries) and agree to license it under CC BY 4.0.",
+          "I confirm this comes from my own native knowledge or original notes and agree to license it under CC BY 4.0.",
         submit: "Submit contribution",
         submitting: "Submitting…",
         successTitle: (n: number) => `Thank you! Recorded as #${n}.`,
@@ -156,8 +166,6 @@ export function ContributionDrawer(props: Props) {
         fallbackGithub: "Open prefilled GitHub issue",
         copyDraft: "Copy draft",
         copied: "Copied",
-        notConfiguredNotice:
-          "Direct server submission is not enabled yet — submitting will give you a one-click copy/GitHub fallback.",
         turnstileWait: "Please complete the quick security check below.",
         close: "Close",
       };
@@ -170,7 +178,6 @@ export function ContributionDrawer(props: Props) {
           "new-word": "贡献新词",
           "char-correction": "纠正／补充字音",
         } satisfies Record<ContributionMode, string>,
-        subtitle: "无需注册 GitHub 账号，约 15 秒即可提交。",
         headword: "词头",
         headwordPlaceholder: "如：食晏",
         dialect: "你熟悉的方言腔",
@@ -203,7 +210,7 @@ export function ContributionDrawer(props: Props) {
         contributor: "公开致谢署名（昵称，请勿填写邮箱或手机号）",
         contributorPlaceholder: "可选，将公开显示在贡献记录中",
         consent:
-          "我确认以上内容基于个人母语知识或原创整理（非复制受版权保护辞书），并同意以 CC BY 4.0 开放授权收录。",
+          "我确认以上内容基于个人母语知识或原创整理，并同意以 CC BY 4.0 开放授权收录。",
         submit: "提交贡献",
         submitting: "提交中…",
         successTitle: (n: number) => `感谢贡献！已记录为 #${n}`,
@@ -215,7 +222,6 @@ export function ContributionDrawer(props: Props) {
         fallbackGithub: "改用 GitHub 预填提交",
         copyDraft: "复制投稿内容",
         copied: "已复制",
-        notConfiguredNotice: "站内直传接口尚未配置密钥，提交失败时可一键复制或改用 GitHub 预填提交。",
         turnstileWait: "请先完成下方的安全验证。",
         close: "关闭",
       };
@@ -227,7 +233,6 @@ export function ContributionDrawer(props: Props) {
         "new-word": "貢獻新詞",
         "char-correction": "糾正／補充字音",
       } satisfies Record<ContributionMode, string>,
-      subtitle: "無需註冊 GitHub 帳號，約 15 秒即可提交。",
       headword: "詞頭",
       headwordPlaceholder: "如：食晏",
       dialect: "你熟悉的方言腔",
@@ -260,7 +265,7 @@ export function ContributionDrawer(props: Props) {
       contributor: "公開致謝署名（暱稱，請勿填寫信箱或手機號）",
       contributorPlaceholder: "可選，將公開顯示於貢獻記錄中",
       consent:
-        "我確認以上內容基於個人母語知識或原創整理（非複製受版權保護辭書），並同意以 CC BY 4.0 開放授權收錄。",
+        "我確認以上內容基於個人母語知識或原創整理，並同意以 CC BY 4.0 開放授權收錄。",
       submit: "提交貢獻",
       submitting: "提交中…",
       successTitle: (n: number) => `感謝貢獻！已記錄為 #${n}`,
@@ -272,7 +277,6 @@ export function ContributionDrawer(props: Props) {
       fallbackGithub: "改用 GitHub 預填提交",
       copyDraft: "複製投稿內容",
       copied: "已複製",
-      notConfiguredNotice: "站內直傳介面尚未啟用金鑰，提交失敗時可一鍵複製或改用 GitHub 預填提交。",
       turnstileWait: "請先完成下方的安全驗證。",
       close: "關閉",
     };
@@ -482,16 +486,13 @@ export function ContributionDrawer(props: Props) {
       />
       <div className="relative z-10 flex h-full w-full max-w-[500px] flex-col border-l border-paper-border bg-paper-elevated shadow-card">
         {/* Drawer header */}
-        <div className="flex items-start justify-between gap-4 border-b border-paper-border px-5 py-4">
-          <div>
-            <h2 className="font-serif text-lg font-semibold text-ink">
-              {copy.titles[trigger.mode]}
-              {headwordLocked && (
-                <span className="ml-2 font-serif text-seal">{trigger.headword}</span>
-              )}
-            </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">{copy.subtitle}</p>
-          </div>
+        <div className="flex items-center justify-between gap-4 border-b border-paper-border px-5 py-4">
+          <h2 className="font-serif text-lg font-semibold text-ink">
+            {copy.titles[trigger.mode]}
+            {headwordLocked && (
+              <span className="ml-2 font-serif text-seal">{trigger.headword}</span>
+            )}
+          </h2>
           <button
             type="button"
             onClick={props.onClose}
@@ -546,12 +547,6 @@ export function ContributionDrawer(props: Props) {
             </div>
           ) : (
             <form id="contribution-form" onSubmit={handleSubmit} className="space-y-4">
-              {config && !config.enabled && (
-                <div className="rounded-lg border border-ochre/30 bg-ochre-soft/60 px-3 py-2 text-xs text-ink-secondary">
-                  {copy.notConfiguredNotice}
-                </div>
-              )}
-
               {/* Context reference readings */}
               {(trigger.currentReading ||
                 (trigger.contextDialects && Object.keys(trigger.contextDialects).length > 0)) && (
