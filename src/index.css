@@ -2,14 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Rare-glyph fallback (CJK Extension B, U+2028E "𠊎") — HanaMinB 1-glyph subset (OFL 1.1) */
+/* Rare-CJK fallback subsets (SIL OFL 1.1; unicode-range gated so BMP pages download 0 KB) */
 @font-face {
-  font-family: "HakkaAtlasExtB";
+  font-family: "OpenHakka Rare ExtA";
   font-style: normal;
-  font-weight: 400 800;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("data:font/woff2;base64,d09GMgABAAAAAAKkAA4AAAAABOAAAAJQAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYGVgAwEQwKggSBfwE2AiQDBgsGAAQgBYJqByAXJBgGG9oDQK4GbGM60kUIIbCVrr0zVzAkhri6mr7+7WE8PD/27tz330Qliie1tKGe8JRgEQmJJo3oibpSMGmTiXH55sA3PDJuoSEtRLTdIlTSkkOF+p+52S4x474rIJ6ILi+/IgoU3P+6pT1qohawc/yjJrwW2B7chDsJFWCCiUTHCbbxRbrqjR8R3aj2zyVrApWAQBJCJPEPlPQ0hccxHl9NBklSXCbCcsTOrd1ie0uFxf9Fpe55gQAkZDQCK0djd6ITAGRKj5yrWFJWHQPWa7LhKh4CMuzOLZ1DQztUVio1RmFTKRAfdGjRNjuUBTlddTINl3qDCRHjDUkxvY/JBG9hozwqYo1KAaBPxqFUVLfvEBITFWU/bC4ELicEDe3iQ/7f16eaXrLw2qnnUzPyBfHKkOPgyvPTi9NU0qYod/jq50Ru7+VBpz4J/Xhz+uBE8zvQqUBcvB26Pv76+tzNnP4/1MW+wHB5v3x9bFIRtZPtNYtDv0M/OW86BwSC/Sfqs2tm/yOEGQD7nzdzWu3o+FE2VxX2UCqBYBrHWaXJe+89ApyJTD82IFJ6bRAAAVMlLgCLXIYLALc81CrkSbXbecG2zTzrdZMXGfFUFqufdVrWVreqrYWmYQuN16wti3qy+mb0SdDw9KxatchASqpb52/cv2BZlxSfT928urC+eQ4JbV1rZtUt81gwb5VHc72NRkFChsaApqFuRVtncb6W0xLvkA9XkJHRd+qiDa0gU0oZvUsV43tk10bOWT0NNRUtPjBwzBg0oxbIkV/F4lEAIT4pBQAAAA==") format("woff2");
-  unicode-range: U+2028E;
+  src: url("/fonts/openhakka-rare-exta.woff2") format("woff2");
+  unicode-range: U+3400-4DBF, U+9FA6-9FFF, U+F900-FAFF;
+}
+@font-face {
+  font-family: "OpenHakka Rare P1";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/openhakka-rare-p1.woff2") format("woff2");
+  unicode-range: U+FAD4, U+20000-2FA1F;
+}
+@font-face {
+  font-family: "OpenHakka Rare P2";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/openhakka-rare-p2.woff2") format("woff2");
+  unicode-range: U+30000-323AF;
 }
 
 /* Self-hosted Sinological IPA typeface (Charis 7.000 subset, SIL OFL 1.1) */
@@ -37,8 +53,8 @@
 
 :root {
   color-scheme: light;
-  --font-serif-cjk: "HakkaAtlasExtB", "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "MingLiU-ExtB", "SimSun-ExtB", Georgia, serif;
-  --font-sans-cjk: "HakkaAtlasExtB", "Inter", "Noto Sans TC", "Noto Sans SC", "PingFang TC", "PingFang SC", "Source Han Sans TC", "Source Han Sans SC", "Microsoft JhengHei", "Microsoft YaHei", "Hiragino Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif-cjk: "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "MingLiU-ExtB", "SimSun-ExtB", Georgia, serif;
+  --font-sans-cjk: "Inter", "Noto Sans TC", "Noto Sans SC", "PingFang TC", "PingFang SC", "Source Han Sans TC", "Source Han Sans SC", "Microsoft JhengHei", "Microsoft YaHei", "Hiragino Sans TC", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --bg-paper: #faf7f2;
   --bg-paper-rgb: 250 247 242;
   --bg-elevated: #ffffff;
@@ -139,13 +155,13 @@ html.dark {
 
 html[lang="zh-Hans"],
 [lang="zh-Hans"] {
-  --font-serif-cjk: "HakkaAtlasExtB", "Noto Serif SC", "Noto Serif TC", "Source Han Serif SC", "Source Han Serif TC", "Songti SC", "Songti TC", "SimSun", "SimSun-ExtB", Georgia, serif;
-  --font-sans-cjk: "HakkaAtlasExtB", "Inter", "Noto Sans SC", "Noto Sans TC", "PingFang SC", "PingFang TC", "Source Han Sans SC", "Source Han Sans TC", "Microsoft YaHei", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif-cjk: "Noto Serif SC", "Noto Serif TC", "Source Han Serif SC", "Source Han Serif TC", "Songti SC", "Songti TC", "SimSun", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "SimSun-ExtB", Georgia, serif;
+  --font-sans-cjk: "Inter", "Noto Sans SC", "Noto Sans TC", "PingFang SC", "PingFang TC", "Source Han Sans SC", "Source Han Sans TC", "Microsoft YaHei", "Microsoft JhengHei", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 [lang="zh-Hant"] {
-  --font-serif-cjk: "HakkaAtlasExtB", "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "MingLiU-ExtB", "SimSun-ExtB", Georgia, serif;
-  --font-sans-cjk: "HakkaAtlasExtB", "Inter", "Noto Sans TC", "Noto Sans SC", "PingFang TC", "PingFang SC", "Source Han Sans TC", "Source Han Sans SC", "Microsoft JhengHei", "Microsoft YaHei", "Hiragino Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif-cjk: "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "MingLiU-ExtB", "SimSun-ExtB", Georgia, serif;
+  --font-sans-cjk: "Inter", "Noto Sans TC", "Noto Sans SC", "PingFang TC", "PingFang SC", "Source Han Sans TC", "Source Han Sans SC", "Microsoft JhengHei", "Microsoft YaHei", "Hiragino Sans TC", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html,

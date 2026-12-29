@@ -15,9 +15,47 @@ interface ParsedPinyinItem {
   reading: string;
 }
 
+export type MoeInlineToken = { kind: "text" | "tag"; value: string };
+
+/** Pure visual splitter for Moedict boxed dialect markers (`U+20DE` / `U+20E3`). Zero text mutation. */
+export function splitMoeDialectMarkers(text: string): MoeInlineToken[] {
+  const tokens: MoeInlineToken[] = [];
+  const re = /([四海大平安南])[\u20de\u20e3]/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) {
+      tokens.push({ kind: "text", value: text.slice(last, m.index) });
+    }
+    tokens.push({ kind: "tag", value: m[1] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) {
+    tokens.push({ kind: "text", value: text.slice(last) });
+  }
+  return tokens;
+}
+
+function renderMoeInline(text: string) {
+  const tokens = splitMoeDialectMarkers(text);
+  if (tokens.length === 1 && tokens[0].kind === "text") return text;
+  return tokens.map((tok, idx) =>
+    tok.kind === "tag" ? (
+      <span
+        key={idx}
+        className="mx-0.5 inline-block rounded bg-paper-warm px-1 py-0.5 align-baseline text-[10px] font-medium leading-none text-ink-secondary"
+      >
+        {tok.value}
+      </span>
+    ) : (
+      tok.value
+    ),
+  );
+}
+
 /** Pure visual splitter for Moedict's boxed dialect markers (e.g. `四⃞bod²mung⁵⁵`). Zero text mutation. */
 function parseMoePinyin(pinyin: string): ParsedPinyinItem[] | null {
-  const re = /([四海大平安南])\u20de\s*([^\s四海大平安南]+)/g;
+  const re = /([四海大平安南])[\u20de\u20e3]\s*([^\s四海大平安南]+)/g;
   const items: ParsedPinyinItem[] = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(pinyin)) !== null) {
@@ -87,7 +125,7 @@ export function MoeVerbatimSection({ entry, navigate, notation, nlFuzzy, showHea
                       ))}
                     </div>
                   ) : (
-                    <p className="font-ipa text-[14px] text-ink">{het.pinyin}</p>
+                    <p className="font-ipa text-[14px] text-ink">{renderMoeInline(het.pinyin)}</p>
                   )}
                 </div>
               )}
@@ -107,7 +145,7 @@ export function MoeVerbatimSection({ entry, navigate, notation, nlFuzzy, showHea
                               {d.type}
                             </span>
                           )}
-                          <span>{d.def}</span>
+                          <span>{renderMoeInline(d.def)}</span>
                         </div>
                         {d.example && d.example.length > 0 && (
                           <div className="space-y-2">
@@ -119,11 +157,11 @@ export function MoeVerbatimSection({ entry, navigate, notation, nlFuzzy, showHea
                                   className="border-l-2 border-paper-border pl-3.5 space-y-0.5"
                                 >
                                   <p className="font-serif text-[15px] leading-relaxed text-ink">
-                                    {hak}
+                                    {renderMoeInline(hak)}
                                   </p>
                                   {zh && (
                                     <p className="text-xs leading-relaxed text-ink-secondary">
-                                      {zh}
+                                      {renderMoeInline(zh)}
                                     </p>
                                   )}
                                 </blockquote>

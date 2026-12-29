@@ -35,4 +35,5 @@
 
 ## Typefaces
 - **`HakkaAtlas IPA`** (`src/assets/fonts/HakkaAtlasIPA-*.woff2`): Subset of SIL Global's **Charis 7.000**, licensed under **SIL Open Font License 1.1** (`src/assets/fonts/OFL-Charis.txt`).
-- **`HakkaAtlasExtB`** (`U+2028E 𠊎` inline WOFF2): 1-glyph subset of **HanaMinB** (GlyphWiki Project), Hanazono Font License / SIL OFL 1.1.
+- **`OpenHakka Rare ExtA`** (`public/fonts/openhakka-rare-exta.woff2`): Subset of **Noto Sans CJK TC** covering CJK Extension A, late URO, and Compatibility Ideographs present in OpenHakka data (**SIL Open Font License 1.1**; renamed per OFL Reserved Font Name terms).
+- **`OpenHakka Rare P1` / `OpenHakka Rare P2`** (`public/fonts/openhakka-rare-p1.woff2`, `public/fonts/openhakka-rare-p2.woff2`): Subsets of **Plangothic P1 / P2** covering CJK Extensions B–H and `U+FAD4` present in OpenHakka data (**SIL Open Font License 1.1**; renamed per OFL Reserved Font Name terms). Reproducible via `scripts/build_rare_cjk_fonts.py`.
