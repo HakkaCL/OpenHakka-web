@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, ChevronDown, ChevronRight, ChevronUp, Flag, MapPin } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronUp, Flag, MapPin } from "lucide-react";
 import type { CharRecord, CldfFormTuple, CldfVarietyMeta, Manifest, MoeEntry, NotationMode } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
 import { loadCldfCharForms, loadMoeEntry } from "../engine/dataLoader";
@@ -8,6 +8,7 @@ import { describeReadingTones, formatCldfReading, formatHppSequence, stripTone }
 import { generateHakkaVariants } from "../engine/variants";
 import { formatDialectName, formatDialectNote } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
+import { ExternalCharLinks } from "../components/ExternalCharLinks";
 import { MoeVerbatimSection } from "../components/MoeVerbatimSection";
 import { NotationPills } from "../components/NotationPills";
 
@@ -446,59 +447,6 @@ export function CharDetailPage(props: Props) {
               {rec.en && <p className="text-ink-secondary">{rec.en}</p>}
             </div>
           )}
-
-          <div className="border-t border-paper-border pt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-              {t.externalRefsTitle}
-            </div>
-            <div className="flex flex-col gap-1.5 text-xs text-ink-secondary">
-              <a
-                href="https://atlas.hakkacl.org"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:text-seal transition-colors"
-              >
-                <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
-                {t.openInAtlas}
-              </a>
-              <a
-                href={`https://www.moedict.tw/:${encodeURIComponent(props.char)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:text-seal transition-colors"
-              >
-                <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
-                {l("萌典・客語", "萌典・客语", "Moedict (Hakka)")}
-              </a>
-              <a
-                href={`https://zh.wiktionary.org/wiki/${encodeURIComponent(props.char)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:text-seal transition-colors"
-              >
-                <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
-                {l("中文維基詞典", "中文维基词典", "ZH Wiktionary")}
-              </a>
-              <a
-                href={`https://ytenx.org/zim?dzih=${encodeURIComponent(props.char)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:text-seal transition-colors"
-              >
-                <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
-                {l("韻典網", "韵典网", "Ytenx")}
-              </a>
-              <a
-                href={`https://www.unicode.org/cgi-bin/GetUnihanData.pl?codepoint=${cpHex}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:text-seal transition-colors"
-              >
-                <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
-                Unihan U+{cpHex}
-              </a>
-            </div>
-          </div>
         </aside>
 
         {/* Right Main Phonology Column */}
@@ -644,6 +592,8 @@ export function CharDetailPage(props: Props) {
               />
             </Suspense>
           </section>
+
+          <ExternalCharLinks char={props.char} cpHex={cpHex} />
 
           {/* Related Compounds — grouped by reading on polyphonic chars */}
           {rec?.cw && rec.cw.length > 0 && (
