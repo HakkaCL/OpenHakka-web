@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, ChevronDown, ChevronUp, Flag, MapPin } from "lucide-react";
 import type { CharRecord, CldfFormTuple, CldfVarietyMeta, Manifest, MoeEntry, NotationMode } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
@@ -30,6 +30,7 @@ interface Props {
   onToggleBookmark: () => void;
   navigate: (path: string) => void;
   openContribute: (trigger: ContributionTrigger) => void;
+  desktopFooter?: ReactNode;
 }
 
 type SubgroupFilter = "all" | "core" | "yuetai" | "tingzhou" | "taiwan" | "island" | "hist" | "she";
@@ -76,6 +77,8 @@ export function CharDetailPage(props: Props) {
   const [showAllCldf, setShowAllCldf] = useState(false);
   const [focusRequest, setFocusRequest] = useState<{ lidx: number; seq: number } | null>(null);
   const mapSectionRef = useRef<HTMLElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const rightPaneRef = useRef<HTMLDivElement>(null);
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -97,6 +100,8 @@ export function CharDetailPage(props: Props) {
     setSubgroupFilter("all");
     setFocusRequest(null);
     setMoeEntry(null);
+    if (asideRef.current) asideRef.current.scrollTop = 0;
+    if (rightPaneRef.current) rightPaneRef.current.scrollTop = 0;
     loadCldfCharForms(props.char)
       .then((forms) => {
         if (alive) setCldfForms(forms);
@@ -289,10 +294,13 @@ export function CharDetailPage(props: Props) {
   };
 
   return (
-    <div className="min-h-[calc(100vh-150px)] bg-paper-elevated">
-      <article className="mx-auto grid max-w-[1160px] items-start gap-10 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[224px_1fr]">
-        {/* Left Sticky Borderless Glyph Rail */}
-        <aside className="space-y-6 lg:sticky lg:top-[76px]">
+    <div className="min-h-[calc(100vh-150px)] bg-paper-elevated lg:h-full lg:min-h-0 split-pane">
+      <article className="mx-auto grid max-w-[1160px] items-start gap-10 px-4 py-8 sm:px-6 sm:py-10 lg:h-full lg:items-stretch lg:overflow-hidden lg:py-0 lg:grid-cols-[240px_1fr] split-pane">
+        {/* Left Independent Scroll Borderless Glyph Rail */}
+        <aside
+          ref={asideRef}
+          className="space-y-6 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:py-8 lg:pr-3 sidebar-scroll split-pane"
+        >
           <div className="text-center space-y-2.5">
             <div className="select-all font-serif text-[112px] font-normal leading-none text-ink sm:text-[124px]">
               {props.char}
@@ -452,7 +460,10 @@ export function CharDetailPage(props: Props) {
         </aside>
 
         {/* Right Main Phonology Column */}
-        <div className="min-w-0 space-y-10">
+        <div
+          ref={rightPaneRef}
+          className="min-w-0 space-y-10 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:py-8 lg:pr-2 sidebar-scroll split-pane"
+        >
           {/* 10+1 Core Dialects — focused phonological comparison */}
           <section className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -793,6 +804,7 @@ export function CharDetailPage(props: Props) {
               )}
             </div>
           </section>
+          {props.desktopFooter}
         </div>
       </article>
     </div>

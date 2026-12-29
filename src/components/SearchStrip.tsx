@@ -129,7 +129,7 @@ export function SearchStrip(props: SearchStripProps) {
   };
 
   return (
-    <div className="no-print">
+    <div className="no-print shrink-0 relative z-30">
       <div className="border-b border-paper-border bg-paper-elevated">
         <div ref={wrapRef} className="relative mx-auto max-w-[1160px] px-4 sm:px-6">
           <form onSubmit={handleSubmit} className="flex h-[50px] items-center gap-3">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Bookmark, BookMarked, Check, ChevronDown, ChevronRight, ChevronUp, Copy, ExternalLink, Flag, Type } from "lucide-react";
 import type { Manifest, MoeEntry, NotationMode, WordRecord } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
@@ -22,6 +22,7 @@ interface Props {
   navigate: (path: string) => void;
   sendToAnnotator: (text: string) => void;
   openContribute: (trigger: ContributionTrigger) => void;
+  desktopFooter?: ReactNode;
 }
 
 export function WordDetailPage(props: Props) {
@@ -31,11 +32,15 @@ export function WordDetailPage(props: Props) {
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showSecondary, setShowSecondary] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const rightPaneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setShowSecondary(false);
+    if (asideRef.current) asideRef.current.scrollTop = 0;
+    if (rightPaneRef.current) rightPaneRef.current.scrollTop = 0;
     Promise.all([
       loadWordRecord(props.headword).catch(() => null),
       loadMoeEntry(props.headword).catch(() => null),
@@ -172,10 +177,13 @@ export function WordDetailPage(props: Props) {
     !primaryGlosses.some((g) => Boolean(g.zh));
 
   return (
-    <div className="min-h-[calc(100vh-150px)] bg-paper-elevated">
-      <article className="mx-auto grid max-w-[1140px] gap-10 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[210px_1fr]">
-          {/* OED-style Left Sticky Rail */}
-          <aside className="hidden lg:block lg:sticky lg:top-[76px] self-start space-y-6">
+    <div className="min-h-[calc(100vh-150px)] bg-paper-elevated lg:h-full lg:min-h-0 split-pane">
+      <article className="mx-auto grid max-w-[1140px] gap-10 px-4 py-8 sm:px-6 sm:py-10 lg:h-full lg:items-stretch lg:overflow-hidden lg:py-0 lg:grid-cols-[224px_1fr] split-pane">
+          {/* OED-style Left Independent Scroll Rail */}
+          <aside
+            ref={asideRef}
+            className="hidden lg:block lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:py-8 lg:pr-3 sidebar-scroll split-pane space-y-6"
+          >
             <div>
               <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-seal">
                 {t.tocLabel}
@@ -291,7 +299,11 @@ export function WordDetailPage(props: Props) {
           </aside>
 
           {/* Right Editorial Reading Column */}
-          <div className="max-w-[760px] min-w-0 space-y-10">
+          <div
+            ref={rightPaneRef}
+            className="min-w-0 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:py-8 lg:pr-2 sidebar-scroll split-pane"
+          >
+            <div className="max-w-[760px] space-y-10">
             {/* Headword Masthead */}
             <header className="border-b border-paper-border pb-6">
               <div className="flex flex-wrap items-baseline gap-3">
@@ -766,6 +778,8 @@ export function WordDetailPage(props: Props) {
                 </div>
               </section>
             )}
+            </div>
+            {props.desktopFooter ? <div className="mt-10">{props.desktopFooter}</div> : null}
           </div>
         </article>
       </div>
