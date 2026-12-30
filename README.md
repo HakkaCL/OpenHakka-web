@@ -22,14 +22,14 @@ Pages Function 承接站內社群詞條貢獻。
 
 ## 功能
 
-- **跨腔查詞・查字與全能反查**：收錄 **105,076** 條唯一詞條、**16,550** 漢字、**10+1** 個核心精校方言腔（標準惠陽、惠陽 1987、惠陽淡水、香港新界、深圳寶安、惠東大嶺、梅縣、大埔百侯、興寧、五華、長汀）與 **231** 個 CLDF 歷史／現代比較點；支援簡繁漢字、普通話 → 客家話、English → Hakka、客拼／無調／音系模糊反查（`-p/-t/-k ↔ -b/-d/-g`、`n ↔ l`、`f ↔ v`、`zh/ch/sh ↔ z/c/s`）。
-- **三層二進制索引與 Web Worker 毫秒級檢索**：首屏僅載入精簡 `manifest.json` 即刻呈現，其餘索引於獨立 Web Worker 分三層串流載入 `OHB1` 列式二進制分片（`search_hot.bin` 2,000 條熱詞 → `search_core.bin` 其餘 35,311 條核心詞 → `search_extended.bin` 67,765 條擴展詞），搭配 256 桶細粒度詞條分片、Cache API 持久化快取與懸停預取，零主線程阻塞。
+- **跨腔查詞・查字與全能反查**：收錄 **105,076** 條唯一詞條、**16,550** 漢字、**10+1** 個核心精校方言腔（標準惠陽、惠陽 1987、惠陽淡水、香港新界、深圳寶安、惠東大嶺、梅縣、大埔百侯、興寧、五華、長汀）與 **231** 個 CLDF 歷史／現代比較點；支援簡繁漢字、普通話 → 客家話、English → Hakka、全 11 核心腔多方言讀音／無調／音系模糊反查（`-p/-t/-k ↔ -b/-d/-g`、`n ↔ l`、`f ↔ v`、`zh/ch/sh ↔ z/c/s`）。
+- **三層二進制索引與 Web Worker 毫秒級檢索**：首屏僅載入精簡 `manifest.json` 即刻呈現，其餘索引於獨立 Web Worker 分三層串流載入 `OHB2` 列式二進制分片（`search_hot.bin` 2,000 條熱詞 → `search_core.bin` 其餘 35,311 條核心詞 → `search_extended.bin` 67,765 條擴展詞；內含全 11 腔別音列），搭配 256 桶細粒度詞條分片、Cache API 持久化快取（`openhakka-search-v2`）與懸停預取，零主線程阻塞。
 - **擴展客拼（H++）速查（`/guide`）**：聲母、韻母、入聲韻尾、元音舌位圖與兩岸調值對照，內建 9 種記音方案即時換算。
 - **互動 229 點分佈微地圖與《廣韻》中古音**：單字頁內嵌全離線標準中國行政區劃矢量底圖（`Paper Atlas` / `Inkstone Atlas` 雙主題）與 6 槽中古音地位。
 - **文章與字幕注音排版（`/annotate`）**：支援 11 個方言點 Viterbi DP 切分消歧、擴展客拼／調符／IPA（寬・嚴・調值・趙元任）／廣東 1960／HKILANG、泥來合流與連讀變調切換、點擊多音字即時改音，並於瀏覽器端直出列印 PDF、獨立 HTML、行內 `字(音)`、雙層 `.srt` 字幕與標準 EPUB 3。
 - **站內社群投稿與待補釋義（`/review`）**：可於站內直接為待補詞條撰寫釋義、針對任意詞條／單字反饋修訂或貢獻新詞；經 Cloudflare Turnstile 安全驗證後，由 `functions/api/contribute.ts` 自動建立帶結構化 `openhakka-contribution/v1` JSON 與 13 欄 TSV 草稿的 GitHub Issue（標記 `community-contribution`），便於後續審校合入。
-- **分級溯源與授權隔離**：核心詞表與釋義透明標註 A／B／C／U 分級與來源（含 Zenodo `梅惠客家話詞表` 與中英文維基詞典，CC BY 4.0 / CC BY-SA 4.0）；《臺灣客語辭典》（CC BY-ND 3.0 臺灣）存於 `public/data/moe_nd/`，客委會《115 年度客語能力認證基本詞彙》（CC BY-NC-ND 3.0 臺灣，僅供非商業用途）存於 `public/data/hakka_cert_ncnd/`，兩者皆獨立隔離原樣展示、不混入衍生索引；下游如需排除非商業分片，可執行 `npm run build:data:no-nc`（`--skip-nc` / `OPENHAKKA_SKIP_NC=1`）。
-- **專業 IPA 排版與多語介面**：自託管 SIL Charis 7.000 子集（`HakkaAtlas IPA`）與 `𠊎` 擴展字型，支援繁體中文、簡體中文、English 三語及淺色／深色主題。
+- **分級溯源與授權隔離**：核心詞表與釋義透明標註 A／B／C／U 分級與來源（含 Zenodo `梅惠客家話詞表` 與中英文維基詞典，CC BY 4.0 / CC BY-SA 4.0）；兩套受限授權辭書以獨立隔離分片原樣保存、不混入衍生索引，並於展示層預設 H++ 且支援 9 種標音方案即時換算：《臺灣客語辭典》（14,712 條，CC BY-ND 3.0 臺灣，`public/data/moe_nd/`）與客委會《115 年度客語能力認證基本詞彙》（8,627 條／25,935 筆五腔原文，CC BY-NC-ND 3.0 臺灣，僅供非商業用途，`public/data/hakka_cert_ncnd/`）；下游如需排除非商業分片，可執行 `npm run build:data:no-nc`（`--skip-nc` / `OPENHAKKA_SKIP_NC=1`）。
+- **專業 IPA／罕用字排版與多語介面**：自託管 SIL Charis 7.000 子集（`HakkaAtlas IPA`）、Noto Serif/Sans CJK TC BMP／Ext-A 缺字補片（`openhakka-serif-rare-*.woff2`、`openhakka-sans-bmp-*.woff2`）與 Plangothic 擴展區字型，支援繁體中文、簡體中文、English 三語及淺色／深色主題。
 
 ---
 
@@ -47,7 +47,7 @@ OpenHakka-web/
       AnnotatorPage.tsx          # 文章／字幕 Viterbi 注音排版與多格式匯出
       ReviewQueuePage.tsx        # 待補釋義清單與社群貢獻入口
     components/                  # Header、ContributionDrawer、DialectMicroMap、VowelTrapezoid 等
-    engine/                      # OHB1 倒排檢索 Worker、Viterbi 切分、匯出器、投稿校驗與 Vitest 測試
+    engine/                      # OHB2 倒排檢索 Worker、Viterbi 切分、匯出器、投稿校驗與 Vitest 測試
     i18n/                        # 繁體中文／簡體中文／English 介面與方言名本地化
     assets/fonts/                # 自託管 SIL Charis 7.000 IPA WOFF2 子集與 OFL 授權
   functions/
@@ -55,11 +55,13 @@ OpenHakka-web/
   data/
     glossary/                    # OpenHakka 核心詞義庫 TSV
   public/
-    data/                        # 編譯產出：manifest、OHB1 二進制索引、256 桶詞字分片與隔離參考分片
+    data/                        # 編譯產出：manifest、OHB2 二進制索引、256 桶詞字分片與隔離參考分片
+    fonts/                       # 自託管 Noto Serif/Sans CJK TC 缺字補片與 Plangothic 擴展字型 WOFF2
     geo/                         # 離線標準中國行政區劃與自然地貌 GeoJSON
     _headers                     # Cloudflare Pages 快取與 Brotli Content-Type 規則
   scripts/
-    build_dict_data.py           # 從公開來源下載快取並編譯靜態數據與 OHB1 索引
+    build_dict_data.py           # 從公開來源下載快取並編譯靜態數據與 OHB2 索引
+    build_rare_cjk_fonts.py      # 生成 Google Fonts BMP／Ext-A 缺字補片與 src/rareFonts.css
     prerender_seo.mjs            # 預渲染 Top 500 詞條／Top 200 單字靜態 SEO 頁與 sitemap
 ```
 
@@ -71,11 +73,12 @@ OpenHakka-web/
 
 ```bash
 npm ci
-npm run build:data   # 從公開來源下載並快取於 .cache/，生成 public/data/
-npm run dev          # 啟動本機開發伺服器（http://localhost:5173）
-npm run typecheck    # TypeScript 嚴格類型檢查
-npm test             # Vitest 單元測試（32 項）
-npm run build        # 產出 dist/ 並預渲染靜態 SEO 頁
+npm run build:data        # 從公開來源下載並快取於 .cache/，生成 public/data/
+npm run build:data:no-nc  # 排除 CC BY-NC-ND 認證詞彙分片（--skip-nc / OPENHAKKA_SKIP_NC=1）
+npm run dev               # 啟動本機開發伺服器（http://localhost:5173）
+npm run typecheck         # TypeScript 嚴格類型檢查
+npm test                  # Vitest 單元測試（50 項）
+npm run build             # 產出 dist/ 並預渲染靜態 SEO 頁
 ```
 
 生成於 `public/data/` 與 `.cache/` 的大型資料分片不提交至倉庫，本機與 CI 皆透過 `npm run build:data` 重新建置。
@@ -93,7 +96,7 @@ npm run build        # 產出 dist/ 並預渲染靜態 SEO 頁
 ## 授權與資料來源
 
 - **程式碼**：[MIT License](LICENSE)。
-- **語言數據、底圖與字型授權**：詳見 [NOTICE.md](NOTICE.md)（涵蓋 `MIT`、`CC BY 4.0`、`CC BY-SA 4.0`、`CC BY-ND 3.0 TW`、Public Domain 與 SIL OFL 1.1）。
+- **語言數據、底圖與字型授權**：詳見 [NOTICE.md](NOTICE.md)（涵蓋 `MIT`、`CC BY 4.0`、`CC BY-SA 4.0`、`CC BY-ND 3.0 TW`、`CC BY-NC-ND 3.0 TW`、Public Domain 與 SIL OFL 1.1）。
 - **HakkaCL 姊妹專案**：[`HakkaAtlas`](https://github.com/HakkaCL/HakkaAtlas)（客家方言數字地圖集）、[`rime-hakka-web`](https://github.com/HakkaCL/rime-hakka-web)（客家話網頁輸入法）、[`hakka`](https://github.com/HakkaCL/hakka)（多語言計算語言學庫）、[`to-hakka`](https://github.com/HakkaCL/to-hakka)（標準惠陽腔轉拼音庫）、[`Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF)（229 點方言比較數據集）。
 
 歡迎透過 [站內貢獻頁](https://openhakka.com/review) 直接補充釋義與修訂讀音，或於本倉庫提交 Issue 與 PR。

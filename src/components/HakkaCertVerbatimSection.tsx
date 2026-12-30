@@ -181,7 +181,7 @@ export function HakkaCertVerbatimSection({
           rel="noreferrer"
           className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
         >
-          哈客網路學院 ↗
+          原條目 ↗
         </a>
       </p>
     </div>
