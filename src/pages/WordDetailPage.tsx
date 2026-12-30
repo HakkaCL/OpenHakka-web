@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Bookmark, BookMarked, Check, ChevronDown, ChevronRight, ChevronUp, Copy, ExternalLink, Flag, Type } from "lucide-react";
-import type { Manifest, MoeEntry, NotationMode, WordRecord } from "../types";
+import type { HakkaCertEntry, Manifest, MoeEntry, NotationMode, WordRecord } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
-import { loadMoeEntry, loadWordRecord } from "../engine/dataLoader";
+import { loadHakkaCertEntry, loadMoeEntry, loadWordRecord } from "../engine/dataLoader";
 import { formatHppSequence } from "../engine/phonology";
 import { formatDialectName, formatShortDialectTag } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
+import { HakkaCertVerbatimSection } from "../components/HakkaCertVerbatimSection";
 import { MoeVerbatimSection } from "../components/MoeVerbatimSection";
 import { NotationPills } from "../components/NotationPills";
 
@@ -28,6 +29,7 @@ export function WordDetailPage(props: Props) {
   const { t, locale } = useI18n();
   const [record, setRecord] = useState<WordRecord | null>(null);
   const [moeEntry, setMoeEntry] = useState<MoeEntry | null>(null);
+  const [hakkaCertEntry, setHakkaCertEntry] = useState<HakkaCertEntry | null>(null);
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showSecondary, setShowSecondary] = useState(false);
@@ -39,10 +41,12 @@ export function WordDetailPage(props: Props) {
     Promise.all([
       loadWordRecord(props.headword).catch(() => null),
       loadMoeEntry(props.headword).catch(() => null),
-    ]).then(([rec, moe]) => {
+      loadHakkaCertEntry(props.headword).catch(() => null),
+    ]).then(([rec, moe, cert]) => {
       if (alive) {
         setRecord(rec);
         setMoeEntry(moe);
+        setHakkaCertEntry(cert);
         setLoading(false);
       }
     });
@@ -59,7 +63,7 @@ export function WordDetailPage(props: Props) {
 
   const chars = Array.from(record?.w ?? props.headword);
 
-  if (loading && !record && !moeEntry) {
+  if (loading && !record && !moeEntry && !hakkaCertEntry) {
     return (
       <div className="min-h-[60vh] bg-paper-elevated px-4 py-16 text-center text-sm text-ink-muted">
         Loading…
@@ -71,21 +75,33 @@ export function WordDetailPage(props: Props) {
     return (
       <div className="min-h-[60vh] bg-paper-elevated">
         <div className="mx-auto max-w-[760px] px-4 py-12 space-y-6">
-          {moeEntry ? (
+          {moeEntry || hakkaCertEntry ? (
             <>
               <header className="border-b border-paper-border pb-5">
                 <h1 className="font-serif text-[46px] font-semibold leading-none tracking-tight text-ink sm:text-[54px]">
-                  {moeEntry.title}
+                  {moeEntry?.title ?? hakkaCertEntry!.title}
                 </h1>
               </header>
-              <MoeVerbatimSection
-                entry={moeEntry}
-                navigate={props.navigate}
-                notation={props.notation}
-                nlFuzzy={props.nlFuzzy}
-                requestedHeadword={props.headword}
-                showHeading
-              />
+              {moeEntry && (
+                <MoeVerbatimSection
+                  entry={moeEntry}
+                  navigate={props.navigate}
+                  notation={props.notation}
+                  nlFuzzy={props.nlFuzzy}
+                  requestedHeadword={props.headword}
+                  showHeading
+                />
+              )}
+              {hakkaCertEntry && (
+                <div className={moeEntry ? "border-t border-paper-border pt-6" : ""}>
+                  <HakkaCertVerbatimSection
+                    entry={hakkaCertEntry}
+                    navigate={props.navigate}
+                    requestedHeadword={props.headword}
+                    showHeading
+                  />
+                </div>
+              )}
             </>
           ) : (
             <div className="space-y-3 py-4">
@@ -167,6 +183,7 @@ export function WordDetailPage(props: Props) {
         : [];
   const isEnOnlyView =
     !moeEntry &&
+    !hakkaCertEntry &&
     locale !== "en" &&
     primaryGlosses.length > 0 &&
     !primaryGlosses.some((g) => Boolean(g.zh));
@@ -276,6 +293,15 @@ export function WordDetailPage(props: Props) {
                 >
                   <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
                   {locale === "en" ? "Taiwan Hakka Dict" : locale === "zh-Hans" ? "台湾客语辞典" : "臺灣客語辭典"}
+                </a>
+                <a
+                  href={`https://elearning.hakka.gov.tw/hakka/dictionary?keyword=${encodeURIComponent(record.w)}&mode=all`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 hover:text-seal transition-colors"
+                >
+                  <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
+                  {locale === "en" ? "Hakka E-Learning" : locale === "zh-Hans" ? "哈客网络学院" : "哈客網路學院"}
                 </a>
                 <a
                   href={`https://zh.wiktionary.org/wiki/${encodeURIComponent(record.w)}`}
@@ -422,7 +448,7 @@ export function WordDetailPage(props: Props) {
                 {t.glossTitle}
               </h2>
 
-              {primaryGlosses.length > 0 || moeEntry ? (
+              {primaryGlosses.length > 0 || moeEntry || hakkaCertEntry ? (
                 <div className="mt-5 space-y-5">
                   {primaryGlosses.map((gl, idx) => (
                     <div
@@ -501,6 +527,23 @@ export function WordDetailPage(props: Props) {
                         notation={props.notation}
                         nlFuzzy={props.nlFuzzy}
                         requestedHeadword={record.w}
+                      />
+                    </div>
+                  )}
+
+                  {hakkaCertEntry && (
+                    <div
+                      className={
+                        primaryGlosses.length > 0 || moeEntry
+                          ? "border-t border-paper-border/60 pt-5"
+                          : ""
+                      }
+                    >
+                      <HakkaCertVerbatimSection
+                        entry={hakkaCertEntry}
+                        navigate={props.navigate}
+                        requestedHeadword={record.w}
+                        showHeading={primaryGlosses.length === 0 && !moeEntry}
                       />
                     </div>
                   )}

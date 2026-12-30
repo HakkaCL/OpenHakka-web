@@ -44,6 +44,9 @@
 /data/moe_nd/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
 
+/data/hakka_cert_ncnd/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
 /data/annotator/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
 

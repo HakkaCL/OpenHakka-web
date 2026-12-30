@@ -28,7 +28,7 @@ Pages Function 承接站內社群詞條貢獻。
 - **互動 229 點分佈微地圖與《廣韻》中古音**：單字頁內嵌全離線標準中國行政區劃矢量底圖（`Paper Atlas` / `Inkstone Atlas` 雙主題）與 6 槽中古音地位。
 - **文章與字幕注音排版（`/annotate`）**：支援 11 個方言點 Viterbi DP 切分消歧、擴展客拼／調符／IPA（寬・嚴・調值・趙元任）／廣東 1960／HKILANG、泥來合流與連讀變調切換、點擊多音字即時改音，並於瀏覽器端直出列印 PDF、獨立 HTML、行內 `字(音)`、雙層 `.srt` 字幕與標準 EPUB 3。
 - **站內社群投稿與待補釋義（`/review`）**：可於站內直接為待補詞條撰寫釋義、針對任意詞條／單字反饋修訂或貢獻新詞；經 Cloudflare Turnstile 安全驗證後，由 `functions/api/contribute.ts` 自動建立帶結構化 `openhakka-contribution/v1` JSON 與 13 欄 TSV 草稿的 GitHub Issue（標記 `community-contribution`），便於後續審校合入。
-- **分級溯源與授權隔離**：核心詞表與釋義透明標註 A／B／C／U 分級與來源（含 Zenodo `梅惠客家話詞表` 與中英文維基詞典，CC BY 4.0 / CC BY-SA 4.0）；《臺灣客語辭典》（CC BY-ND 3.0 臺灣）存於獨立隔離分片 `public/data/moe_nd/` 原樣展示，不混入衍生索引。
+- **分級溯源與授權隔離**：核心詞表與釋義透明標註 A／B／C／U 分級與來源（含 Zenodo `梅惠客家話詞表` 與中英文維基詞典，CC BY 4.0 / CC BY-SA 4.0）；《臺灣客語辭典》（CC BY-ND 3.0 臺灣）存於 `public/data/moe_nd/`，客委會《115 年度客語能力認證基本詞彙》（CC BY-NC-ND 3.0 臺灣，僅供非商業用途）存於 `public/data/hakka_cert_ncnd/`，兩者皆獨立隔離原樣展示、不混入衍生索引；下游如需排除非商業分片，可執行 `npm run build:data:no-nc`（`--skip-nc` / `OPENHAKKA_SKIP_NC=1`）。
 - **專業 IPA 排版與多語介面**：自託管 SIL Charis 7.000 子集（`HakkaAtlas IPA`）與 `𠊎` 擴展字型，支援繁體中文、簡體中文、English 三語及淺色／深色主題。
 
 ---

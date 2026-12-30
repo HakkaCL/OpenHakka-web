@@ -2,6 +2,7 @@ import type {
   AnnotatorLexicon,
   CharRecord,
   CldfFormTuple,
+  HakkaCertEntry,
   Manifest,
   MoeEntry,
   ReviewQueueData,
@@ -15,10 +16,12 @@ const BASE = "/data";
 
 const jsonCache = new Map<string, Promise<unknown>>();
 let dataVersion = "";
+let hakkaCertNcndEnabled: boolean | null = null;
 
 export function resetDataLoaderCache(): void {
   jsonCache.clear();
   dataVersion = "";
+  hakkaCertNcndEnabled = null;
 }
 
 function fetchJson<T>(relPath: string, versioned = true): Promise<T> {
@@ -40,6 +43,7 @@ function fetchJson<T>(relPath: string, versioned = true): Promise<T> {
 export function loadManifest(): Promise<Manifest> {
   return fetchJson<Manifest>("manifest.json", false).then((m) => {
     if (m.builtAt) dataVersion = m.builtAt;
+    hakkaCertNcndEnabled = (m.counts?.hakkaCertNcndEntries ?? 0) > 0;
     return m;
   });
 }
@@ -88,14 +92,35 @@ export async function loadMoeEntry(title: string): Promise<MoeEntry | null> {
   return null;
 }
 
+export async function loadHakkaCertEntry(title: string): Promise<HakkaCertEntry | null> {
+  if (hakkaCertNcndEnabled === false) return null;
+  const loadShard = async (key: string): Promise<Record<string, HakkaCertEntry> | null> => {
+    const b = padBucket(wordBucketIndex(key));
+    try {
+      return await fetchJson<Record<string, HakkaCertEntry>>(`hakka_cert_ncnd/h${b}.json`);
+    } catch {
+      return null;
+    }
+  };
+  const bucket = await loadShard(title);
+  if (bucket?.[title]) return bucket[title];
+  for (const alt of generateHakkaVariants(title, 6)) {
+    const altBucket = await loadShard(alt);
+    if (altBucket?.[alt]) return altBucket[alt];
+  }
+  return null;
+}
+
 export function prefetchWord(headword: string): void {
   if (!headword) return;
   void loadWordRecord(headword).catch(() => {});
   void loadMoeEntry(headword).catch(() => {});
+  if (hakkaCertNcndEnabled !== false) void loadHakkaCertEntry(headword).catch(() => {});
 }
 
 export function prefetchChar(ch: string): void {
   if (!ch) return;
   void loadCldfCharForms(ch).catch(() => {});
   void loadMoeEntry(ch).catch(() => {});
+  if (hakkaCertNcndEnabled !== false) void loadHakkaCertEntry(ch).catch(() => {});
 }

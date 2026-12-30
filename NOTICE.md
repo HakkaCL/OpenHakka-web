@@ -24,7 +24,12 @@
    - **《臺灣客語辭典》（原《臺灣客家語常用詞辭典》）** via [`g0v/moedict-data-hakka`](https://github.com/g0v/moedict-data-hakka) (`dict-hakka.json`, **CC BY-ND 3.0 臺灣** — Attribution-NoDerivatives).
    - Stored strictly isolated in `public/data/moe_nd/m{00..31}.json` as unmodified verbatim JSON entries; **never** modified, truncated, converted to Simplified Chinese, re-romanized, or merged into `word_buckets/`, `core_chars.json`, `search_*.json`, `annotator/`, `review_queue.json`, or any derivative MIT / CC BY 4.0 / CC BY-SA 4.0 dataset.
    - Displayed only inside a dedicated, read-only, `lang="zh-Hant"` verbatim panel (`MoeVerbatimSection.tsx`) with full attribution and links back to the official website and Moedict.
-5. **Copyright Boundary**
+5. **Isolated Read-Only Non-Commercial Verbatim Reference — CC BY-NC-ND 3.0 TW**
+   - **客家委員會《115 年度客語能力認證基本詞彙》**（基礎級／初級／中級／中高級，四縣／海陸／大埔／饒平／詔安五腔，20 份官方 `.ods` 檔）via [哈客網路學院](https://elearning.hakka.gov.tw/hakka/download-files)（對應出版品 ISBN `978-986-05-6080-0`、`978-986-05-6353-5`，版權頁標註「臺灣創用CC授權條款」**姓名標示－非商業性－禁止改作** / **CC BY-NC-ND 3.0 臺灣**）。
+   - Stored strictly isolated in `public/data/hakka_cert_ncnd/h{000..255}.json` as unmodified verbatim entries; **never** modified, truncated, converted to Simplified Chinese, re-romanized, or merged into `word_buckets/`, `core_chars.json`, `search_*.bin`, `search_*.json`, `annotator/`, `seo_top_entries.json`, `review_queue.json`, or any derivative dataset.
+   - Displayed only inside a dedicated, read-only, `lang="zh-Hant"` verbatim panel (`HakkaCertVerbatimSection.tsx`) with explicit `CC BY-NC-ND 3.0 臺灣（僅供非商業用途）` attribution and link back to 哈客網路學院.
+   - **Downstream commercial opt-out**: pass `--skip-nc` (`npm run build:data:no-nc`) or set `OPENHAKKA_SKIP_NC=1` when running `scripts/build_dict_data.py` to exclude all `hakka_cert_ncnd/` shards cleanly (`loadHakkaCertEntry` performs zero requests when disabled).
+6. **Copyright Boundary**
    - No copyrighted modern dictionary definitions are copied or redistributed.
    - Academia Sinica `minhakka2.ling.sinica.edu.tw` databases are **not** scraped; only outbound links are provided where helpful.
 

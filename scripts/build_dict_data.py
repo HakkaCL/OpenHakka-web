@@ -22,6 +22,7 @@ Raw upstream downloads are cached in `.cache/` for fast deterministic rebuilds.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import gzip
 import hashlib
@@ -30,11 +31,14 @@ import json
 import math
 import os
 import re
+import shutil
 import struct
 import sys
 import tarfile
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,6 +56,184 @@ WIKI_LOCAL_FALLBACK = (
 
 UA = "OpenHakka-DictBuilder/0.1 (https://github.com/HakkaCL/OpenHakka-web)"
 NUM_BUCKETS = 256
+
+# Taiwan Hakka Affairs Council — 115年度《客語能力認證基本詞彙》 (CC BY-NC-ND 3.0 臺灣)
+# Strictly isolated in public/data/hakka_cert_ncnd/ — NEVER mixed into core/search/annotator/review.
+HAKKA_CERT_115_ODS: tuple[tuple[int, str, str], ...] = (
+    (761, "基礎級", "四縣"), (762, "初級", "四縣"),
+    (767, "基礎級", "海陸"), (768, "初級", "海陸"),
+    (773, "基礎級", "大埔"), (774, "初級", "大埔"),
+    (779, "基礎級", "饒平"), (780, "初級", "饒平"),
+    (785, "基礎級", "詔安"), (786, "初級", "詔安"),
+    (736, "中級", "四縣"), (737, "中高級", "四縣"),
+    (741, "中級", "海陸"), (742, "中高級", "海陸"),
+    (746, "中級", "大埔"), (747, "中高級", "大埔"),
+    (751, "中級", "饒平"), (752, "中高級", "饒平"),
+    (756, "中級", "詔安"), (757, "中高級", "詔安"),
+)
+HAKKA_CERT_LEVEL_ORDER = {"基礎級": 0, "初級": 1, "中級": 2, "中高級": 3}
+HAKKA_CERT_DIALECT_ORDER = {"四縣": 0, "海陸": 1, "大埔": 2, "饒平": 3, "詔安": 4}
+_CERT_SPLIT_RE = re.compile(r"[（()）【】\[\]/／]")
+_ODS_NS = {
+    "table": "urn:oasis:names:tc:opendocument:xmlns:table:1.0",
+    "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
+}
+
+
+def should_skip_nc(cli_skip_nc: bool = False) -> bool:
+    return cli_skip_nc or os.environ.get("OPENHAKKA_SKIP_NC", "").strip().lower() in ("1", "true", "yes")
+
+
+def extract_cert_lookup_keys(raw_hw: str) -> list[str]:
+    """Extract deduplicated lookup keys from a verbatim headword without modifying stored text."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for part in _CERT_SPLIT_RE.split(raw_hw.strip()):
+        k = part.strip()
+        if k and k not in seen:
+            seen.add(k)
+            out.append(k)
+    return out
+
+
+def _ods_cell_text(cell_el: ET.Element) -> str:
+    ps = cell_el.findall("text:p", _ODS_NS)
+    if ps:
+        return "\n".join("".join(p.itertext()) for p in ps).strip()
+    return "".join(cell_el.itertext()).strip()
+
+
+def _natural_no_key(no: str) -> tuple[tuple[int, int | str], ...]:
+    parts = re.split(r"(\d+)", no)
+    return tuple((0, int(p)) if p.isdigit() else (1, p) for p in parts if p)
+
+
+def parse_hakka_cert_ods(ods_path: Path, level: str, dialect: str) -> list[tuple[str, dict[str, object]]]:
+    """Parse one official 115年度 Hakka Cert ODS sheet verbatim (9-col 中高級 or 10-col 基礎/初/中級)."""
+    rep_attr = f"{{{_ODS_NS['table']}}}number-columns-repeated"
+    rows_out: list[tuple[str, dict[str, object]]] = []
+    with zipfile.ZipFile(ods_path) as zf:
+        root = ET.fromstring(zf.read("content.xml"))
+    tables = root.findall(".//table:table", _ODS_NS)
+    if len(tables) != 1:
+        raise ValueError(f"Expected 1 sheet in {ods_path.name}, found {len(tables)}")
+    header: list[str] | None = None
+    is_combined = False
+    for r_el in tables[0].findall("table:table-row", _ODS_NS):
+        vals: list[str] = []
+        for c_el in r_el.findall("table:table-cell", _ODS_NS):
+            rep = int(c_el.attrib.get(rep_attr, "1"))
+            txt = _ods_cell_text(c_el)
+            if rep > 20 and not txt:
+                continue
+            vals.extend([txt] * rep)
+            if len(vals) > 15:
+                break
+        while vals and not vals[-1]:
+            vals.pop()
+        if not vals:
+            continue
+        if header is None:
+            header = vals
+            is_combined = (len(header) == 9) or (len(header) > 3 and "詞義/例句" in header[3])
+            if not is_combined and len(header) < 10:
+                raise ValueError(f"Unexpected header in {ods_path.name}: {header}")
+            continue
+        no = vals[0] if len(vals) > 0 else ""
+        hw = vals[1] if len(vals) > 1 else ""
+        if not hw:
+            continue
+        py = vals[2] if len(vals) > 2 else ""
+        row: dict[str, object] = {"d": dialect, "hw": hw, "py": py}
+        if is_combined:
+            gx = vals[3] if len(vals) > 3 else ""
+            tr = vals[4] if len(vals) > 4 else ""
+            nt = vals[5] if len(vals) > 5 else ""
+            pos1 = vals[6] if len(vals) > 6 else ""
+            pos2 = vals[7] if len(vals) > 7 else ""
+            cat = vals[8] if len(vals) > 8 else ""
+            if gx:
+                row["gx"] = gx
+        else:
+            g = vals[3] if len(vals) > 3 else ""
+            e = vals[4] if len(vals) > 4 else ""
+            tr = vals[5] if len(vals) > 5 else ""
+            nt = vals[6] if len(vals) > 6 else ""
+            pos1 = vals[7] if len(vals) > 7 else ""
+            pos2 = vals[8] if len(vals) > 8 else ""
+            cat = vals[9] if len(vals) > 9 else ""
+            if g:
+                row["g"] = g
+            if e:
+                row["e"] = e
+        if tr:
+            row["tr"] = tr
+        if nt:
+            row["nt"] = nt
+        pos = [p for p in (pos1, pos2) if p]
+        if pos:
+            row["pos"] = pos
+        if cat:
+            row["cat"] = cat
+        rows_out.append((no, row))
+    return rows_out
+
+
+def build_hakka_cert_ncnd_shards(
+    words_keys: set[str],
+    char_keys: set[str],
+) -> tuple[int, int, int]:
+    """Download, parse, and write isolated CC BY-NC-ND 3.0 TW shards under public/data/hakka_cert_ncnd/."""
+    cert_dir = OUT_DIR / "hakka_cert_ncnd"
+    cert_dir.mkdir(parents=True, exist_ok=True)
+    for old in cert_dir.glob("*.json"):
+        old.unlink()
+
+    grouped: dict[str, dict[tuple[str, str], dict[str, dict[str, object]]]] = defaultdict(
+        lambda: defaultdict(dict)
+    )
+    total_rows = 0
+    for fid, level, dialect in HAKKA_CERT_115_ODS:
+        url = f"https://elearning.hakka.gov.tw/hakka/files/downloads/{fid}.ods"
+        ods_path = download_cached(url, f"hakka_cert_115_{fid}.ods", binary=True)
+        parsed = parse_hakka_cert_ods(ods_path, level, dialect)
+        total_rows += len(parsed)
+        for no, row in parsed:
+            for key in extract_cert_lookup_keys(str(row["hw"])):
+                by_dia = grouped[key][(level, no)]
+                if dialect not in by_dia:
+                    by_dia[dialect] = row
+
+    cert_buckets: list[dict[str, object]] = [{} for _ in range(NUM_BUCKETS)]
+    for title, groups in grouped.items():
+        items = []
+        for (lv, no), by_dia in sorted(
+            groups.items(),
+            key=lambda kv: (HAKKA_CERT_LEVEL_ORDER.get(kv[0][0], 99), _natural_no_key(kv[0][1])),
+        ):
+            rows = sorted(
+                by_dia.values(),
+                key=lambda r: HAKKA_CERT_DIALECT_ORDER.get(str(r["d"]), 99),
+            )
+            items.append({"lv": lv, "no": no, "rows": rows})
+        cert_buckets[bucket_index(title)][title] = {"title": title, "items": items}
+
+    total_bytes = 0
+    for bidx in range(NUM_BUCKETS):
+        payload = json.dumps(cert_buckets[bidx], ensure_ascii=False, separators=(",", ":"))
+        (cert_dir / f"h{bidx:03d}.json").write_text(payload, encoding="utf-8")
+        total_bytes += len(payload.encode("utf-8"))
+
+    cert_titles = set(grouped.keys())
+    word_matches = len(cert_titles & words_keys)
+    char_matches = len(cert_titles & char_keys)
+    print(
+        f"  [hakka_cert_ncnd] {total_rows:,} verbatim rows -> {len(cert_titles):,} lookup titles "
+        f"-> {NUM_BUCKETS} isolated shards (avg {total_bytes / NUM_BUCKETS / 1024:.1f} KiB raw, "
+        f"word_overlap={word_matches:,}, char_overlap={char_matches:,})",
+        flush=True,
+    )
+    return len(cert_titles), word_matches, char_matches
 
 # Universal CJK orthodox orthographic variants (bidirectional; safe across ALL sources incl. CC-CEDICT)
 ORTHO_VARIANT_PAIRS: tuple[tuple[str, str], ...] = (
@@ -887,7 +1069,16 @@ def build_kwic_index(words_set: set[str], wiki_path: Path) -> dict[str, list[str
     return dict(kwic)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Build OpenHakka-web static dictionary data shards.")
+    parser.add_argument(
+        "--skip-nc",
+        action="store_true",
+        help="Exclude CC BY-NC-ND 3.0 TW Hakka Cert 115 verbatim shards (for commercial downstream builds).",
+    )
+    args = parser.parse_args(argv)
+    skip_nc = should_skip_nc(args.skip_nc)
+
     print("=== Building hakka-dict-web static data bundles ===", flush=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "word_buckets").mkdir(parents=True, exist_ok=True)
@@ -1683,6 +1874,18 @@ def main() -> None:
         flush=True,
     )
 
+    # 9c. Isolated CC BY-NC-ND 3.0 TW verbatim reference (115年度《客語能力認證基本詞彙》)
+    # Strictly isolated in public/data/hakka_cert_ncnd/ — NEVER mixed into core/search/annotator/review.
+    if skip_nc:
+        shutil.rmtree(OUT_DIR / "hakka_cert_ncnd", ignore_errors=True)
+        cert_entries, cert_word_matches, cert_char_matches = 0, 0, 0
+        print("  [hakka_cert_ncnd] Skipped (--skip-nc / OPENHAKKA_SKIP_NC=1)", flush=True)
+    else:
+        cert_entries, cert_word_matches, cert_char_matches = build_hakka_cert_ncnd_shards(
+            set(words_readings.keys()),
+            set(core_chars_out.keys()),
+        )
+
     # Filter truly blank multi-dialect entries using ONLY moe_titles presence (zero moe_nd text copied!)
     review_candidates = [
         rc for rc in review_candidates
@@ -1882,6 +2085,9 @@ def main() -> None:
             "moeNdEntries": len(moe_titles),
             "moeNdWordMatches": moe_word_matches,
             "moeNdCharMatches": moe_char_matches,
+            "hakkaCertNcndEntries": cert_entries,
+            "hakkaCertNcndWordMatches": cert_word_matches,
+            "hakkaCertNcndCharMatches": cert_char_matches,
             "zenodoEntries": len(zen_entries),
         },
         "dialects": [

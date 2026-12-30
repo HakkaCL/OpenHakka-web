@@ -71,6 +71,9 @@ export interface Manifest {
     moeNdEntries?: number;
     moeNdWordMatches?: number;
     moeNdCharMatches?: number;
+    hakkaCertNcndEntries?: number;
+    hakkaCertNcndWordMatches?: number;
+    hakkaCertNcndCharMatches?: number;
     zenodoEntries?: number;
   };
   dialects: DialectMeta[];
@@ -201,4 +204,28 @@ export interface MoeHeteronym {
 export interface MoeEntry {
   title: string;
   heteronyms: MoeHeteronym[];
+}
+
+export interface HakkaCertDialectRow {
+  d: string;
+  hw: string;
+  py: string;
+  g?: string;
+  e?: string;
+  gx?: string;
+  tr?: string;
+  nt?: string;
+  pos?: string[];
+  cat?: string;
+}
+
+export interface HakkaCertGroup {
+  lv: string;
+  no: string;
+  rows: HakkaCertDialectRow[];
+}
+
+export interface HakkaCertEntry {
+  title: string;
+  items: HakkaCertGroup[];
 }

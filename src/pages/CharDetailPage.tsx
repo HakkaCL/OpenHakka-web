@@ -1,14 +1,15 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, ChevronDown, ChevronUp, Flag, MapPin } from "lucide-react";
-import type { CharRecord, CldfFormTuple, CldfVarietyMeta, Manifest, MoeEntry, NotationMode } from "../types";
+import type { CharRecord, CldfFormTuple, CldfVarietyMeta, HakkaCertEntry, Manifest, MoeEntry, NotationMode } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
-import { loadCldfCharForms, loadMoeEntry } from "../engine/dataLoader";
+import { loadCldfCharForms, loadHakkaCertEntry, loadMoeEntry } from "../engine/dataLoader";
 import { searchClient } from "../engine/searchClient";
 import { describeReadingTones, formatCldfReading, formatHppSequence, stripTone } from "../engine/phonology";
 import { generateHakkaVariants } from "../engine/variants";
 import { formatDialectName, formatDialectNote } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { ExternalCharLinks } from "../components/ExternalCharLinks";
+import { HakkaCertVerbatimSection } from "../components/HakkaCertVerbatimSection";
 import { MoeVerbatimSection } from "../components/MoeVerbatimSection";
 import { NotationPills } from "../components/NotationPills";
 
@@ -70,6 +71,7 @@ export function CharDetailPage(props: Props) {
   const { t, locale } = useI18n();
   const [cldfForms, setCldfForms] = useState<CldfFormTuple[]>([]);
   const [moeEntry, setMoeEntry] = useState<MoeEntry | null>(null);
+  const [hakkaCertEntry, setHakkaCertEntry] = useState<HakkaCertEntry | null>(null);
   const [rec, setRec] = useState<CharRecord | null>(null);
   const [filterText, setFilterText] = useState("");
   const [subgroupFilter, setSubgroupFilter] = useState<SubgroupFilter>("all");
@@ -97,6 +99,7 @@ export function CharDetailPage(props: Props) {
     setSubgroupFilter("all");
     setFocusRequest(null);
     setMoeEntry(null);
+    setHakkaCertEntry(null);
     loadCldfCharForms(props.char)
       .then((forms) => {
         if (alive) setCldfForms(forms);
@@ -110,6 +113,13 @@ export function CharDetailPage(props: Props) {
       })
       .catch(() => {
         if (alive) setMoeEntry(null);
+      });
+    loadHakkaCertEntry(props.char)
+      .then((cert) => {
+        if (alive) setHakkaCertEntry(cert);
+      })
+      .catch(() => {
+        if (alive) setHakkaCertEntry(null);
       });
     return () => {
       alive = false;
@@ -557,6 +567,15 @@ export function CharDetailPage(props: Props) {
               navigate={props.navigate}
               notation={props.notation}
               nlFuzzy={props.nlFuzzy}
+              showHeading
+            />
+          )}
+
+          {hakkaCertEntry && (
+            <HakkaCertVerbatimSection
+              entry={hakkaCertEntry}
+              navigate={props.navigate}
+              requestedHeadword={props.char}
               showHeading
             />
           )}

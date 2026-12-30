@@ -207,7 +207,7 @@ const ZH_HANT: Messages = {
   enOnlyNote: "補充中文釋義",
   externalRefsTitle: "外部辭書",
   moeRefTitle: "臺灣客語辭典",
-  footerNote: "OpenHakka 客家話開放詞典 · HakkaCL · MIT / CC BY 4.0 / CC BY-SA 4.0 · 臺灣客語辭典 CC BY-ND 3.0 臺灣",
+  footerNote: "OpenHakka 客家話開放詞典 · HakkaCL · MIT / CC BY 4.0 / CC BY-SA 4.0 · 臺灣客語辭典 CC BY-ND 3.0 臺灣 · 客語能力認證詞彙 CC BY-NC-ND 3.0 臺灣",
 };
 
 const ZH_HANS: Messages = {
@@ -311,7 +311,7 @@ const ZH_HANS: Messages = {
   enOnlyNote: "补充中文释义",
   externalRefsTitle: "外部辞书",
   moeRefTitle: "台湾客语辞典",
-  footerNote: "OpenHakka 客家话开放词典 · HakkaCL · MIT / CC BY 4.0 / CC BY-SA 4.0 · 台湾客语辞典 CC BY-ND 3.0 台湾",
+  footerNote: "OpenHakka 客家话开放词典 · HakkaCL · MIT / CC BY 4.0 / CC BY-SA 4.0 · 台湾客语辞典 CC BY-ND 3.0 台湾 · 客语能力认证词汇 CC BY-NC-ND 3.0 台湾",
 };
 
 const EN: Messages = {
@@ -416,7 +416,7 @@ const EN: Messages = {
   enOnlyNote: "",
   externalRefsTitle: "External",
   moeRefTitle: "Taiwan Hakka Dict",
-  footerNote: "OpenHakka Open Dictionary · HakkaCL · MIT / CC BY 4.0 / CC BY-SA 4.0 · Taiwan Hakka Dictionary CC BY-ND 3.0 TW",
+  footerNote: "OpenHakka Open Dictionary · HakkaCL · MIT / CC BY 4.0 / CC BY-SA 4.0 · Taiwan Hakka Dictionary CC BY-ND 3.0 TW · Hakka Cert Vocab CC BY-NC-ND 3.0 TW",
 };
 
 export const MESSAGES: Record<Locale, Messages> = {
