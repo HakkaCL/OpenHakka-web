@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Locale, Manifest, NotationMode } from "./types";
+import type { Locale, Manifest, NotationMode, ThemeMode } from "./types";
 import { loadManifest } from "./engine/dataLoader";
 import { searchClient, type SearchIndexStatus } from "./engine/searchClient";
+import {
+  cycleThemeMode,
+  parseThemeMode,
+  resolveIsDark,
+  THEME_STORAGE_KEY,
+} from "./engine/theme";
 import {
   clearRecent as clearStoredRecent,
   loadBookmarks,
@@ -69,15 +75,34 @@ export function App() {
     loadSubmittedContributions(),
   );
   const [contributionTrigger, setContributionTrigger] = useState<ContributionTrigger | null>(null);
-  const [dark, setDark] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("hakka_dict_theme") === "dark";
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
+    if (typeof window === "undefined") return "system";
+    return parseThemeMode(window.localStorage.getItem(THEME_STORAGE_KEY));
+  });
+  const [systemDark, setSystemDark] = useState<boolean>(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return false;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
   });
 
   useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    setSystemDark(mq.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
+
+  const dark = resolveIsDark(themeMode, systemDark);
+
+  useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    window.localStorage.setItem("hakka_dict_theme", dark ? "dark" : "light");
-  }, [dark]);
+    window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
+  }, [dark, themeMode]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -235,7 +260,9 @@ export function App() {
             locale={locale}
             setLocale={setLocale}
             dark={dark}
-            toggleDark={() => setDark((d) => !d)}
+            themeMode={themeMode}
+            setThemeMode={setThemeMode}
+            cycleTheme={() => setThemeMode((m) => cycleThemeMode(m))}
           />
         )}
 

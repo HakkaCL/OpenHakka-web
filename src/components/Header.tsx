@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Moon, SlidersHorizontal, Sun, X } from "lucide-react";
-import type { DialectMeta, Locale, NotationMode } from "../types";
+import { Monitor, Moon, SlidersHorizontal, Sun, X } from "lucide-react";
+import type { DialectMeta, Locale, NotationMode, ThemeMode } from "../types";
 import {
   getNotationFamily,
   NOTATION_FAMILIES,
@@ -23,7 +23,9 @@ interface HeaderProps {
   locale: Locale;
   setLocale: (loc: Locale) => void;
   dark: boolean;
-  toggleDark: () => void;
+  themeMode: ThemeMode;
+  setThemeMode: (mode: ThemeMode) => void;
+  cycleTheme: () => void;
 }
 
 const SHORT_NOTATION: Record<NotationMode, { zh: string; zhHans: string; en: string }> = {
@@ -307,6 +309,44 @@ export function Header(props: HeaderProps) {
                     />
                   </button>
                 </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-paper-border pt-3">
+                  <span className="text-xs text-ink-secondary shrink-0">
+                    {locale === "en" ? "Theme" : locale === "zh-Hans" ? "外观" : "外觀"}
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label={locale === "en" ? "Theme" : locale === "zh-Hans" ? "外观" : "外觀"}
+                    className="inline-flex items-center rounded-full border border-paper-border/80 bg-paper-warm p-0.5 text-[11px]"
+                  >
+                    {(
+                      [
+                        { mode: "system" as ThemeMode, zh: "跟隨設備", zhHans: "跟随设备", en: "System", Icon: Monitor },
+                        { mode: "light" as ThemeMode, zh: "淺色", zhHans: "浅色", en: "Light", Icon: Sun },
+                        { mode: "dark" as ThemeMode, zh: "深色", zhHans: "深色", en: "Dark", Icon: Moon },
+                      ] as const
+                    ).map(({ mode, zh, zhHans, en, Icon }) => {
+                      const active = props.themeMode === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => props.setThemeMode(mode)}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition-all whitespace-nowrap ${
+                            active
+                              ? "bg-paper-elevated font-medium text-seal shadow-sheet"
+                              : "text-ink-muted hover:text-ink"
+                          }`}
+                        >
+                          <Icon className="h-3 w-3 shrink-0" />
+                          <span>{locale === "en" ? en : locale === "zh-Hans" ? zhHans : zh}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -329,15 +369,44 @@ export function Header(props: HeaderProps) {
             ))}
           </div>
 
-          {/* Theme Toggle */}
-          <button
-            type="button"
-            onClick={props.toggleDark}
-            aria-label="Toggle theme"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors sm:h-8 sm:w-8"
-          >
-            {props.dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          </button>
+          {/* Theme Mode Cycle Button (System -> Light -> Dark) */}
+          {(() => {
+            const themeLabel =
+              props.themeMode === "system"
+                ? locale === "en"
+                  ? "Theme: System (click for Light)"
+                  : locale === "zh-Hans"
+                    ? "外观：跟随设备（点击切换浅色）"
+                    : "外觀：跟隨設備（點擊切換淺色）"
+                : props.themeMode === "light"
+                  ? locale === "en"
+                    ? "Theme: Light (click for Dark)"
+                    : locale === "zh-Hans"
+                      ? "外观：浅色（点击切换深色）"
+                      : "外觀：淺色（點擊切換深色）"
+                  : locale === "en"
+                    ? "Theme: Dark (click for System)"
+                    : locale === "zh-Hans"
+                      ? "外观：深色（点击切换跟随设备）"
+                      : "外觀：深色（點擊切換跟隨設備）";
+            return (
+              <button
+                type="button"
+                onClick={props.cycleTheme}
+                aria-label={themeLabel}
+                title={themeLabel}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors sm:h-8 sm:w-8"
+              >
+                {props.themeMode === "system" ? (
+                  <Monitor className="h-3.5 w-3.5" />
+                ) : props.themeMode === "light" ? (
+                  <Sun className="h-3.5 w-3.5" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" />
+                )}
+              </button>
+            );
+          })()}
         </div>
       </div>
 

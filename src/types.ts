@@ -14,6 +14,8 @@ export type NotationMode =
 
 export type Locale = "zh-Hant" | "zh-Hans" | "en";
 
+export type ThemeMode = "system" | "light" | "dark";
+
 export interface DialectMeta {
   slug: string;
   name: string;
