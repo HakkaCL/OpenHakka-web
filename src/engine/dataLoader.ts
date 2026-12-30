@@ -3,6 +3,7 @@ import type {
   CharRecord,
   CldfFormTuple,
   HakkaCertEntry,
+  HistLexEntry,
   Manifest,
   MoeEntry,
   ReviewQueueData,
@@ -111,11 +112,30 @@ export async function loadHakkaCertEntry(title: string): Promise<HakkaCertEntry 
   return null;
 }
 
+export async function loadHistLexEntry(title: string): Promise<HistLexEntry | null> {
+  const loadShard = async (key: string): Promise<Record<string, HistLexEntry> | null> => {
+    const b = padBucket(wordBucketIndex(key));
+    try {
+      return await fetchJson<Record<string, HistLexEntry>>(`hist_lex/x${b}.json`);
+    } catch {
+      return null;
+    }
+  };
+  const bucket = await loadShard(title);
+  if (bucket?.[title]) return bucket[title];
+  for (const alt of generateHakkaVariants(title, 6)) {
+    const altBucket = await loadShard(alt);
+    if (altBucket?.[alt]) return altBucket[alt];
+  }
+  return null;
+}
+
 export function prefetchWord(headword: string): void {
   if (!headword) return;
   void loadWordRecord(headword).catch(() => {});
   void loadMoeEntry(headword).catch(() => {});
   if (hakkaCertNcndEnabled !== false) void loadHakkaCertEntry(headword).catch(() => {});
+  void loadHistLexEntry(headword).catch(() => {});
 }
 
 export function prefetchChar(ch: string): void {
@@ -123,4 +143,5 @@ export function prefetchChar(ch: string): void {
   void loadCldfCharForms(ch).catch(() => {});
   void loadMoeEntry(ch).catch(() => {});
   if (hakkaCertNcndEnabled !== false) void loadHakkaCertEntry(ch).catch(() => {});
+  void loadHistLexEntry(ch).catch(() => {});
 }

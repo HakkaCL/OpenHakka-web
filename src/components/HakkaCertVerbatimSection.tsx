@@ -2,12 +2,14 @@ import { useState } from "react";
 import type { HakkaCertEntry, NotationMode } from "../types";
 import { matchHakkaCertGroup } from "../engine/entryHelpers";
 import { formatHakkaCertReading } from "../engine/phonology";
+import { DictSourceBlock } from "./DictSourceBlock";
 
 interface Props {
   entry: HakkaCertEntry;
   navigate: (path: string) => void;
   notation: NotationMode;
   nlFuzzy: boolean;
+  separated?: boolean;
   showHeading?: boolean;
   requestedHeadword?: string;
   activeReadingFilter?: string | null;
@@ -43,23 +45,55 @@ export function HakkaCertVerbatimSection({
   navigate,
   notation,
   nlFuzzy,
-  showHeading = false,
+  separated = false,
   requestedHeadword,
   activeReadingFilter = null,
 }: Props) {
   const [activeDialect, setActiveDialect] = useState<string | null>(null);
   const elearningUrl = `https://elearning.hakka.gov.tw/hakka/dictionary?keyword=${encodeURIComponent(entry.title)}&mode=all`;
+  const showNum = entry.items.length > 1;
+
+  const meta = (
+    <>
+      {requestedHeadword && requestedHeadword !== entry.title && (
+        <>
+          <span>
+            異形詞「
+            <button
+              type="button"
+              onClick={() => navigate(`/word/${encodeURIComponent(entry.title)}`)}
+              className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+            >
+              {entry.title}
+            </button>
+            」
+          </span>
+          <span aria-hidden="true">·</span>
+        </>
+      )}
+      <span>CC BY-NC-ND 3.0 臺灣（僅供非商業用途）</span>
+      <span aria-hidden="true">·</span>
+      <a
+        href={elearningUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+      >
+        原條目 ↗
+      </a>
+    </>
+  );
 
   return (
-    <div id="hakka-cert" lang="zh-Hant" className="scroll-mt-24 space-y-4">
-      {showHeading && (
-        <h2 className="border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-          客語能力認證基本詞彙
-        </h2>
-      )}
-
-      {/* Verbatim groups — aligned identically with MoeVerbatimSection & #glosses */}
-      <div className="space-y-5">
+    <DictSourceBlock
+      id="hakka-cert"
+      lang="zh-Hant"
+      title="客家委員會《115 年度客語能力認證基本詞彙》"
+      meta={meta}
+      separated={separated}
+    >
+      {/* Verbatim groups — unified top reading strip + inline badge + 16px body */}
+      <div className="space-y-4">
         {entry.items.map((group, gIdx) => {
           const activeRow =
             (activeDialect ? group.rows.find((r) => r.d === activeDialect) : undefined) ??
@@ -79,14 +113,53 @@ export function HakkaCertVerbatimSection({
             activeReadingFilter && !matchHakkaCertGroup(group.rows, activeReadingFilter),
           );
 
+          const body = (
+            <div className="space-y-2">
+              <div className="text-[16px] leading-relaxed text-ink">
+                {activeRow.pos?.map((p) => (
+                  <span
+                    key={p}
+                    className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary"
+                  >
+                    {p}
+                  </span>
+                ))}
+                {glossText && <span className="whitespace-pre-line">{glossText}</span>}
+              </div>
+
+              {(exampleText || activeRow.tr) && (
+                <blockquote className="border-l-2 border-paper-border pl-3.5 space-y-0.5">
+                  {exampleText && (
+                    <p className="whitespace-pre-line font-serif text-[15px] leading-relaxed text-ink">
+                      {exampleText}
+                    </p>
+                  )}
+                  {activeRow.tr && (
+                    <p className="whitespace-pre-line text-xs leading-relaxed text-ink-secondary">
+                      {activeRow.tr}
+                    </p>
+                  )}
+                </blockquote>
+              )}
+
+              {(metaLine || activeRow.nt) && (
+                <p className="whitespace-pre-line text-[11px] text-ink-muted">
+                  {metaLine}
+                  {metaLine && activeRow.nt ? " · " : ""}
+                  {activeRow.nt ? `備註：${activeRow.nt}` : ""}
+                </p>
+              )}
+            </div>
+          );
+
           return (
             <div
               key={`${group.lv}-${group.no}-${gIdx}`}
               className={`${
-                gIdx > 0 ? "border-t border-paper-border/60 pt-4 space-y-4" : "space-y-4"
+                gIdx > 0 ? "border-t border-paper-border/50 pt-4 space-y-3" : "space-y-3"
               } transition-opacity ${dimmed ? "opacity-40" : ""}`}
             >
-              {/* Flush-left 5-dialect strip — matches MoeVerbatimSection muted badges */}
+              {/* Flush-left 5-dialect strip */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                 {group.rows.map((row) => {
                   const selected = row.d === activeRow.d;
@@ -115,79 +188,20 @@ export function HakkaCertVerbatimSection({
                 })}
               </div>
 
-              {/* Verbatim definition — identical 26px hanging-number rhythm */}
-              <div className="grid grid-cols-[26px_1fr] gap-2">
-                <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
-                  {gIdx + 1}.
-                </span>
-                <div className="space-y-2">
-                  <div className="text-[16px] leading-relaxed text-ink">
-                    {activeRow.pos?.map((p) => (
-                      <span
-                        key={p}
-                        className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary"
-                      >
-                        {p}
-                      </span>
-                    ))}
-                    {glossText && <span className="whitespace-pre-line">{glossText}</span>}
-                  </div>
-
-                  {(exampleText || activeRow.tr) && (
-                    <blockquote className="border-l-2 border-paper-border pl-3.5 space-y-0.5">
-                      {exampleText && (
-                        <p className="whitespace-pre-line font-serif text-[15px] leading-relaxed text-ink">
-                          {exampleText}
-                        </p>
-                      )}
-                      {activeRow.tr && (
-                        <p className="whitespace-pre-line text-xs leading-relaxed text-ink-secondary">
-                          {activeRow.tr}
-                        </p>
-                      )}
-                    </blockquote>
-                  )}
-
-                  {(metaLine || activeRow.nt) && (
-                    <p className="whitespace-pre-line text-[11px] text-ink-muted">
-                      {metaLine}
-                      {metaLine && activeRow.nt ? " · " : ""}
-                      {activeRow.nt ? `備註：${activeRow.nt}` : ""}
-                    </p>
-                  )}
+              {showNum ? (
+                <div className="grid grid-cols-[24px_1fr] gap-2">
+                  <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
+                    {gIdx + 1}.
+                  </span>
+                  {body}
                 </div>
-              </div>
+              ) : (
+                body
+              )}
             </div>
           );
         })}
       </div>
-
-      {/* Single understated CC BY-NC-ND 3.0 TW attribution line */}
-      <p className="pl-[34px] text-[11px] text-ink-muted">
-        客家委員會《115 年度客語能力認證基本詞彙》 ·{" "}
-        {requestedHeadword && requestedHeadword !== entry.title && (
-          <>
-            異形詞「
-            <button
-              type="button"
-              onClick={() => navigate(`/word/${encodeURIComponent(entry.title)}`)}
-              className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-            >
-              {entry.title}
-            </button>
-            」 ·{" "}
-          </>
-        )}
-        CC BY-NC-ND 3.0 臺灣（僅供非商業用途） ·{" "}
-        <a
-          href={elearningUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-        >
-          原條目 ↗
-        </a>
-      </p>
-    </div>
+    </DictSourceBlock>
   );
 }

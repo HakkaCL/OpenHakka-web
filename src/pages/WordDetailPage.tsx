@@ -1,15 +1,29 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
-import type { HakkaCertEntry, Manifest, MoeEntry, NotationMode, WordRecord } from "../types";
+import type {
+  HakkaCertEntry,
+  HistLexEntry,
+  Manifest,
+  MoeEntry,
+  NotationMode,
+  WordRecord,
+} from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
-import { loadHakkaCertEntry, loadMoeEntry, loadWordRecord } from "../engine/dataLoader";
+import {
+  loadHakkaCertEntry,
+  loadHistLexEntry,
+  loadMoeEntry,
+  loadWordRecord,
+} from "../engine/dataLoader";
 import { resolveGlossLayers } from "../engine/entryHelpers";
 import { formatHppSequence } from "../engine/phonology";
 import { searchClient } from "../engine/searchClient";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
+import { DictSourceBlock } from "../components/DictSourceBlock";
 import { EntryLayout, EntryMasthead, type EntryTocItem } from "../components/EntryShell";
 import { HakkaCertVerbatimSection } from "../components/HakkaCertVerbatimSection";
+import { HistLexVerbatimSection } from "../components/HistLexVerbatimSection";
 import { MoeVerbatimSection } from "../components/MoeVerbatimSection";
 import { NotationPills } from "../components/NotationPills";
 
@@ -34,6 +48,7 @@ export function WordDetailPage(props: Props) {
   const [record, setRecord] = useState<WordRecord | null>(null);
   const [moeEntry, setMoeEntry] = useState<MoeEntry | null>(null);
   const [hakkaCertEntry, setHakkaCertEntry] = useState<HakkaCertEntry | null>(null);
+  const [histLexEntry, setHistLexEntry] = useState<HistLexEntry | null>(null);
   const [charReadings, setCharReadings] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -47,11 +62,13 @@ export function WordDetailPage(props: Props) {
       loadWordRecord(props.headword).catch(() => null),
       loadMoeEntry(props.headword).catch(() => null),
       loadHakkaCertEntry(props.headword).catch(() => null),
-    ]).then(([rec, moe, cert]) => {
+      loadHistLexEntry(props.headword).catch(() => null),
+    ]).then(([rec, moe, cert, hist]) => {
       if (alive) {
         setRecord(rec);
         setMoeEntry(moe);
         setHakkaCertEntry(cert);
+        setHistLexEntry(hist);
         setLoading(false);
       }
     });
@@ -288,62 +305,44 @@ export function WordDetailPage(props: Props) {
     </div>
   );
 
+  const primaryGroups: Array<{
+    src: string;
+    license: string;
+    items: typeof primaryGlosses;
+  }> = [];
+  for (const gl of primaryGlosses) {
+    const existing = primaryGroups.find(
+      (g) => g.src === gl.src && g.license === gl.license,
+    );
+    if (existing) {
+      existing.items.push(gl);
+    } else {
+      primaryGroups.push({ src: gl.src, license: gl.license, items: [gl] });
+    }
+  }
+
   const glossesSection = (
     <section id="glosses" className="scroll-mt-24">
       <h2 className="border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
         {t.glossTitle}
       </h2>
 
-      {primaryGlosses.length > 0 || moeEntry || hakkaCertEntry ? (
+      {primaryGroups.length > 0 || moeEntry || hakkaCertEntry || histLexEntry ? (
         <div className="mt-5 space-y-5">
-          {primaryGlosses.map((gl, idx) => (
-            <div key={`${gl.src}-${idx}`} className="grid grid-cols-[26px_1fr] gap-2">
-              <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
-                {idx + 1}.
-              </span>
-              <div className="space-y-1">
-                {(gl.pos || gl.reg || (!gl.zh && gl.en && locale !== "en")) && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {gl.pos && (
-                      <span className="rounded border border-paper-borderStrong px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary">
-                        {gl.pos}
-                      </span>
-                    )}
-                    {gl.reg && (
-                      <span className="rounded border border-paper-border px-1.5 py-0.5 text-[10px] text-ink-muted">
-                        {gl.reg}
-                      </span>
-                    )}
-                    {!gl.zh && gl.en && locale !== "en" && (
-                      <span className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-                        EN
-                      </span>
-                    )}
-                  </div>
-                )}
-                {gl.zh && <p className="text-[16px] leading-relaxed text-ink">{gl.zh}</p>}
-                {gl.en && (
-                  <p
-                    className={`leading-relaxed ${
-                      gl.zh || locale === "en"
-                        ? "text-[14px] text-ink-secondary"
-                        : "text-[15px] text-ink-secondary"
-                    }`}
-                  >
-                    {gl.en}
-                  </p>
-                )}
-                {gl.note && (
-                  <p className="text-xs text-seal">
-                    {locale === "en" ? "Note: " : locale === "zh-Hans" ? "注：" : "註："}
-                    {gl.note}
-                  </p>
-                )}
-                <div className="pt-0.5 text-[11px] text-ink-muted">
-                  {gl.src} · <span className="font-mono">{gl.license}</span>
-                  {gl.via && (
-                    <>
-                      {" · "}
+          {primaryGroups.map((group, gIdx) => {
+            const showNum = group.items.length > 1;
+            const sharedVia =
+              group.items.length > 0 &&
+              group.items[0].via &&
+              group.items.every((it) => it.via === group.items[0].via)
+                ? group.items[0].via
+                : undefined;
+
+            const meta = (
+              <>
+                {sharedVia && (
+                  <>
+                    <span>
                       {locale === "en"
                         ? "variant “"
                         : locale === "zh-Hans"
@@ -351,52 +350,153 @@ export function WordDetailPage(props: Props) {
                           : "異形詞「"}
                       <button
                         type="button"
-                        onClick={() => props.navigate(`/word/${encodeURIComponent(gl.via!)}`)}
+                        onClick={() => props.navigate(`/word/${encodeURIComponent(sharedVia)}`)}
                         className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
                       >
-                        {gl.via}
+                        {sharedVia}
                       </button>
                       {locale === "en" ? "”" : "」"}
-                    </>
-                  )}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
+                <span className="font-mono">{group.license}</span>
+              </>
+            );
+
+            return (
+              <DictSourceBlock
+                key={`${group.src}-${group.license}-${gIdx}`}
+                title={group.src}
+                meta={meta}
+                separated={gIdx > 0}
+              >
+                <div className="space-y-3.5">
+                  {group.items.map((gl, idx) => {
+                    const body = (
+                      <div className="space-y-1.5">
+                        {gl.zh ? (
+                          <div className="text-[16px] leading-relaxed text-ink">
+                            {gl.pos && (
+                              <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary">
+                                {gl.pos}
+                              </span>
+                            )}
+                            {gl.reg && (
+                              <span className="mr-2 inline-block rounded border border-paper-border px-1.5 py-0.5 align-middle text-[10px] leading-none text-ink-muted">
+                                {gl.reg}
+                              </span>
+                            )}
+                            <span>{gl.zh}</span>
+                          </div>
+                        ) : (
+                          gl.en && (
+                            <div
+                              className={`leading-relaxed ${
+                                locale === "en"
+                                  ? "text-[16px] text-ink"
+                                  : "text-[15px] text-ink-secondary"
+                              }`}
+                            >
+                              {gl.pos && (
+                                <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary">
+                                  {gl.pos}
+                                </span>
+                              )}
+                              {gl.reg && (
+                                <span className="mr-2 inline-block rounded border border-paper-border px-1.5 py-0.5 align-middle text-[10px] leading-none text-ink-muted">
+                                  {gl.reg}
+                                </span>
+                              )}
+                              {locale !== "en" && (
+                                <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium leading-none text-ink-secondary">
+                                  EN
+                                </span>
+                              )}
+                              <span>{gl.en}</span>
+                            </div>
+                          )
+                        )}
+                        {gl.zh && gl.en && (
+                          <p className="text-[14px] leading-relaxed text-ink-secondary">{gl.en}</p>
+                        )}
+                        {gl.note && (
+                          <p className="text-xs text-seal">
+                            {locale === "en" ? "Note: " : locale === "zh-Hans" ? "注：" : "註："}
+                            {gl.note}
+                          </p>
+                        )}
+                        {!sharedVia && gl.via && (
+                          <p className="text-[11px] text-ink-muted">
+                            {locale === "en"
+                              ? "variant “"
+                              : locale === "zh-Hans"
+                                ? "异形词「"
+                                : "異形詞「"}
+                            <button
+                              type="button"
+                              onClick={() => props.navigate(`/word/${encodeURIComponent(gl.via!)}`)}
+                              className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                            >
+                              {gl.via}
+                            </button>
+                            {locale === "en" ? "”" : "」"}
+                          </p>
+                        )}
+                      </div>
+                    );
+
+                    return showNum ? (
+                      <div key={idx} className="grid grid-cols-[24px_1fr] gap-2">
+                        <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
+                          {idx + 1}.
+                        </span>
+                        {body}
+                      </div>
+                    ) : (
+                      <div key={idx}>{body}</div>
+                    );
+                  })}
                 </div>
-              </div>
-            </div>
-          ))}
+              </DictSourceBlock>
+            );
+          })}
 
           {moeEntry && (
-            <div className={primaryGlosses.length > 0 ? "border-t border-paper-border/60 pt-5" : ""}>
-              <MoeVerbatimSection
-                entry={moeEntry}
-                navigate={props.navigate}
-                notation={props.notation}
-                nlFuzzy={props.nlFuzzy}
-                requestedHeadword={record.w}
-              />
-            </div>
+            <MoeVerbatimSection
+              entry={moeEntry}
+              navigate={props.navigate}
+              notation={props.notation}
+              nlFuzzy={props.nlFuzzy}
+              separated={primaryGroups.length > 0}
+              requestedHeadword={record.w}
+            />
           )}
 
           {hakkaCertEntry && (
-            <div
-              className={
-                primaryGlosses.length > 0 || moeEntry
-                  ? "border-t border-paper-border/60 pt-5"
-                  : ""
-              }
-            >
-              <HakkaCertVerbatimSection
-                entry={hakkaCertEntry}
-                navigate={props.navigate}
-                notation={props.notation}
-                nlFuzzy={props.nlFuzzy}
-                requestedHeadword={record.w}
-                showHeading={primaryGlosses.length === 0 && !moeEntry}
-              />
-            </div>
+            <HakkaCertVerbatimSection
+              entry={hakkaCertEntry}
+              navigate={props.navigate}
+              notation={props.notation}
+              nlFuzzy={props.nlFuzzy}
+              separated={primaryGroups.length > 0 || Boolean(moeEntry)}
+              requestedHeadword={record.w}
+            />
+          )}
+
+          {histLexEntry && (
+            <HistLexVerbatimSection
+              entry={histLexEntry}
+              navigate={props.navigate}
+              notation={props.notation}
+              nlFuzzy={props.nlFuzzy}
+              separated={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
+              requestedHeadword={record.w}
+            />
           )}
 
           {isEnOnlyView && t.enOnlyNote && (
-            <p className="pl-[34px] text-xs text-ink-muted">
+            <p className="text-xs text-ink-muted">
               <button
                 type="button"
                 onClick={openNewGloss}

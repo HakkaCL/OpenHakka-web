@@ -28,7 +28,7 @@ Pages Function 承接站內社群詞條貢獻。
 - **互動 229 點分佈微地圖與《廣韻》中古音**：單字頁內嵌全離線標準中國行政區劃矢量底圖（`Paper Atlas` / `Inkstone Atlas` 雙主題）與 6 槽中古音地位。
 - **文章與字幕注音排版（`/annotate`）**：支援 11 個方言點 Viterbi DP 切分消歧、擴展客拼／調符／IPA（寬・嚴・調值・趙元任）／廣東 1960／HKILANG、泥來合流與連讀變調切換、點擊多音字即時改音，並於瀏覽器端直出列印 PDF、獨立 HTML、行內 `字(音)`、雙層 `.srt` 字幕與標準 EPUB 3。
 - **站內社群投稿與待補釋義（`/review`）**：可於站內直接為待補詞條撰寫釋義、針對任意詞條／單字反饋修訂或貢獻新詞；經 Cloudflare Turnstile 安全驗證後，由 `functions/api/contribute.ts` 自動建立帶結構化 `openhakka-contribution/v1` JSON 與 13 欄 TSV 草稿的 GitHub Issue（標記 `community-contribution`），便於後續審校合入。
-- **分級溯源與授權隔離**：核心詞表與釋義透明標註 A／B／C／U 分級與來源（含 Zenodo `梅惠客家話詞表` 與中英文維基詞典，CC BY 4.0 / CC BY-SA 4.0）；兩套受限授權辭書以獨立隔離分片原樣保存、不混入衍生索引，並於展示層預設 H++ 且支援 9 種標音方案即時換算：《臺灣客語辭典》（14,712 條，CC BY-ND 3.0 臺灣，`public/data/moe_nd/`）與客委會《115 年度客語能力認證基本詞彙》（8,627 條／25,935 筆五腔原文，CC BY-NC-ND 3.0 臺灣，僅供非商業用途，`public/data/hakka_cert_ncnd/`）；下游如需排除非商業分片，可執行 `npm run build:data:no-nc`（`--skip-nc` / `OPENHAKKA_SKIP_NC=1`）。
+- **分級溯源與授權隔離**：核心詞表與釋義透明標註 A／B／C／U 分級與來源（含 Zenodo `梅惠客家話詞表` 與中英文維基詞典，CC BY 4.0 / CC BY-SA 4.0）；收錄公有領域歷史辭書雷卻利《客法大辭典》（1926 · 嘉應州，33,342 詞頭，公有領域 / CC0，來自 [`HakkaCL/Hakka-Historical-Dicts`](https://github.com/HakkaCL/Hakka-Historical-Dicts)，`public/data/hist_lex/`，並附擴展客拼 H++ 雙層轉換與原書對照）；兩套受限授權辭書以獨立隔離分片原樣保存、不混入衍生索引，並於展示層預設 H++ 且支援 9 種標音方案即時換算：《臺灣客語辭典》（14,712 條，CC BY-ND 3.0 臺灣，`public/data/moe_nd/`）與客委會《115 年度客語能力認證基本詞彙》（8,627 條／25,935 筆五腔原文，CC BY-NC-ND 3.0 臺灣，僅供非商業用途，`public/data/hakka_cert_ncnd/`）；下游如需排除非商業分片，可執行 `npm run build:data:no-nc`（`--skip-nc` / `OPENHAKKA_SKIP_NC=1`）。
 - **專業 IPA／罕用字排版與多語介面**：自託管 SIL Charis 7.000 子集（`HakkaAtlas IPA`）、Noto Serif/Sans CJK TC BMP／Ext-A 缺字補片（`openhakka-serif-rare-*.woff2`、`openhakka-sans-bmp-*.woff2`）與 Plangothic 擴展區字型，支援繁體中文、簡體中文、English 三語及淺色／深色主題。
 
 ---
@@ -77,7 +77,7 @@ npm run build:data        # 從公開來源下載並快取於 .cache/，生成 p
 npm run build:data:no-nc  # 排除 CC BY-NC-ND 認證詞彙分片（--skip-nc / OPENHAKKA_SKIP_NC=1）
 npm run dev               # 啟動本機開發伺服器（http://localhost:5173）
 npm run typecheck         # TypeScript 嚴格類型檢查
-npm test                  # Vitest 單元測試（50 項）
+npm test                  # Vitest 單元測試（65 項）
 npm run build             # 產出 dist/ 並預渲染靜態 SEO 頁
 ```
 
@@ -97,6 +97,6 @@ npm run build             # 產出 dist/ 並預渲染靜態 SEO 頁
 
 - **程式碼**：[MIT License](LICENSE)。
 - **語言數據、底圖與字型授權**：詳見 [NOTICE.md](NOTICE.md)（涵蓋 `MIT`、`CC BY 4.0`、`CC BY-SA 4.0`、`CC BY-ND 3.0 TW`、`CC BY-NC-ND 3.0 TW`、Public Domain 與 SIL OFL 1.1）。
-- **HakkaCL 姊妹專案**：[`HakkaAtlas`](https://github.com/HakkaCL/HakkaAtlas)（客家方言數字地圖集）、[`rime-hakka-web`](https://github.com/HakkaCL/rime-hakka-web)（客家話網頁輸入法）、[`hakka`](https://github.com/HakkaCL/hakka)（多語言計算語言學庫）、[`to-hakka`](https://github.com/HakkaCL/to-hakka)（標準惠陽腔轉拼音庫）、[`Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF)（229 點方言比較數據集）。
+- **HakkaCL 姊妹專案**：[`HakkaAtlas`](https://github.com/HakkaCL/HakkaAtlas)（客家方言數字地圖集）、[`rime-hakka-web`](https://github.com/HakkaCL/rime-hakka-web)（客家話網頁輸入法）、[`hakka`](https://github.com/HakkaCL/hakka)（多語言計算語言學庫）、[`to-hakka`](https://github.com/HakkaCL/to-hakka)（標準惠陽腔轉拼音庫）、[`Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF)（229 點方言比較數據集）、[`Hakka-Historical-Dicts`](https://github.com/HakkaCL/Hakka-Historical-Dicts)（公有領域客家歷史辭書資料集）。
 
 歡迎透過 [站內貢獻頁](https://openhakka.com/review) 直接補充釋義與修訂讀音，或於本倉庫提交 Issue 與 PR。

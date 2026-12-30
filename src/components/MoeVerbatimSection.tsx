@@ -1,12 +1,14 @@
 import type { MoeEntry, NotationMode } from "../types";
 import { matchMoeHeteronym } from "../engine/entryHelpers";
 import { formatMoeReading } from "../engine/phonology";
+import { DictSourceBlock } from "./DictSourceBlock";
 
 interface Props {
   entry: MoeEntry;
   navigate: (path: string) => void;
   notation: NotationMode;
   nlFuzzy: boolean;
+  separated?: boolean;
   showHeading?: boolean;
   requestedHeadword?: string;
   activeReadingFilter?: string | null;
@@ -92,22 +94,53 @@ export function MoeVerbatimSection({
   navigate,
   notation,
   nlFuzzy,
-  showHeading = false,
+  separated = false,
   requestedHeadword,
   activeReadingFilter = null,
 }: Props) {
   const moedictUrl = `https://www.moedict.tw/:${encodeURIComponent(entry.title)}`;
 
-  return (
-    <div id="moe" lang="zh-Hant" className="scroll-mt-24 space-y-4">
-      {showHeading && (
-        <h2 className="border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-          臺灣客語辭典
-        </h2>
+  const meta = (
+    <>
+      {requestedHeadword && requestedHeadword !== entry.title && (
+        <>
+          <span>
+            異形詞「
+            <button
+              type="button"
+              onClick={() => navigate(`/word/${encodeURIComponent(entry.title)}`)}
+              className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+            >
+              {entry.title}
+            </button>
+            」
+          </span>
+          <span aria-hidden="true">·</span>
+        </>
       )}
+      <span>CC BY-ND 3.0 臺灣</span>
+      <span aria-hidden="true">·</span>
+      <a
+        href={moedictUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+      >
+        原條目 ↗
+      </a>
+    </>
+  );
 
-      {/* Verbatim heteronyms — aligned identically with #glosses */}
-      <div className="space-y-5">
+  return (
+    <DictSourceBlock
+      id="moe"
+      lang="zh-Hant"
+      title="臺灣客語辭典"
+      meta={meta}
+      separated={separated}
+    >
+      {/* Verbatim heteronyms — unified top reading strip + inline badge + 16px body */}
+      <div className="space-y-4">
         {(entry.heteronyms ?? []).map((het, hIdx) => {
           const parsedPinyin = het.pinyin ? parseMoePinyin(het.pinyin) : null;
           const syns = parseMoeRelated(het.synonyms);
@@ -115,15 +148,17 @@ export function MoeVerbatimSection({
           const dimmed = Boolean(
             activeReadingFilter && !matchMoeHeteronym(het.pinyin, activeReadingFilter),
           );
+          const defs = het.definitions ?? [];
+          const showNum = defs.length > 1;
 
           return (
             <div
               key={`${het.audio_id ?? hIdx}`}
               className={`${
-                hIdx > 0 ? "border-t border-paper-border/60 pt-4 space-y-4" : "space-y-4"
+                hIdx > 0 ? "border-t border-paper-border/50 pt-4 space-y-3" : "space-y-3"
               } transition-opacity ${dimmed ? "opacity-40" : ""}`}
             >
-              {/* Taiwan 6-dialect verbatim strip (muted badges matching core dialect strip) */}
+              {/* Taiwan 6-dialect verbatim strip */}
               {het.pinyin && (
                 <div>
                   {parsedPinyin ? (
@@ -145,14 +180,11 @@ export function MoeVerbatimSection({
                 </div>
               )}
 
-              {/* Verbatim definitions — identical 26px hanging-number rhythm */}
-              {het.definitions && het.definitions.length > 0 && (
-                <div className="space-y-4">
-                  {het.definitions.map((d, dIdx) => (
-                    <div key={dIdx} className="grid grid-cols-[26px_1fr] gap-2">
-                      <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
-                        {dIdx + 1}.
-                      </span>
+              {/* Verbatim definitions — omit redundant `1.` when single definition */}
+              {defs.length > 0 && (
+                <div className="space-y-3.5">
+                  {defs.map((d, dIdx) => {
+                    const body = (
                       <div className="space-y-2">
                         <div className="text-[16px] leading-relaxed text-ink">
                           {d.type && (
@@ -185,8 +217,18 @@ export function MoeVerbatimSection({
                           </div>
                         )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                    return showNum ? (
+                      <div key={dIdx} className="grid grid-cols-[24px_1fr] gap-2">
+                        <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
+                          {dIdx + 1}.
+                        </span>
+                        {body}
+                      </div>
+                    ) : (
+                      <div key={dIdx}>{body}</div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -229,33 +271,6 @@ export function MoeVerbatimSection({
           );
         })}
       </div>
-
-      {/* Single understated CC BY-ND 3.0 TW attribution line */}
-      <p className="pl-[34px] text-[11px] text-ink-muted">
-        《臺灣客語辭典》 ·{" "}
-        {requestedHeadword && requestedHeadword !== entry.title && (
-          <>
-            異形詞「
-            <button
-              type="button"
-              onClick={() => navigate(`/word/${encodeURIComponent(entry.title)}`)}
-              className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-            >
-              {entry.title}
-            </button>
-            」 ·{" "}
-          </>
-        )}
-        CC BY-ND 3.0 臺灣 ·{" "}
-        <a
-          href={moedictUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-        >
-          原條目 ↗
-        </a>
-      </p>
-    </div>
+    </DictSourceBlock>
   );
 }

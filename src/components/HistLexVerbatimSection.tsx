@@ -1,0 +1,359 @@
+import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import type { HistLexEntry, HistLexSourceId, Locale, NotationMode } from "../types";
+import { formatHistLexReading } from "../engine/phonology";
+import { useI18n } from "../i18n/messages";
+import { DictSourceBlock } from "./DictSourceBlock";
+
+interface SourceMeta {
+  titleZhHant: string;
+  titleZhHans: string;
+  titleEn: string;
+  dialectZhHant: string;
+  dialectZhHans: string;
+  dialectEn: string;
+  licenseZhHant: string;
+  licenseZhHans: string;
+  licenseEn: string;
+}
+
+export const HIST_LEX_SOURCE_META: Record<HistLexSourceId, SourceMeta> = {
+  rey1926: {
+    titleZhHant: "雷卻利《客法大辭典》（1926 · 嘉應州）",
+    titleZhHans: "雷却利《客法大辞典》（1926 · 嘉应州）",
+    titleEn: "Ch. Rey, Dictionnaire Chinois-Français dialecte Hac-ka (1926 · Jiaying)",
+    dialectZhHant: "嘉應",
+    dialectZhHans: "嘉应",
+    dialectEn: "Jiaying",
+    licenseZhHant: "公有領域",
+    licenseZhHans: "公有领域",
+    licenseEn: "Public Domain",
+  },
+  maciver1926: {
+    titleZhHant: "紀多納《客英大詞典》（1926 · 嘉應州）",
+    titleZhHans: "纪多纳《客英大词典》（1926 · 嘉应州）",
+    titleEn: "D. MacIver, A Chinese-English Dictionary: Hakka-Dialect (1926)",
+    dialectZhHant: "嘉應",
+    dialectZhHans: "嘉应",
+    dialectEn: "Jiaying",
+    licenseZhHant: "公有領域",
+    licenseZhHans: "公有领域",
+    licenseEn: "Public Domain",
+  },
+  schaank1897: {
+    titleZhHant: "《陸豐方言》（1897）",
+    titleZhHans: "《陆丰方言》（1897）",
+    titleEn: "S. H. Schaank, Het Loeh-Foeng-Dialect (1897)",
+    dialectZhHant: "陸豐",
+    dialectZhHans: "陆丰",
+    dialectEn: "Lufeng",
+    licenseZhHant: "公有領域",
+    licenseZhHans: "公有领域",
+    licenseEn: "Public Domain",
+  },
+};
+
+const REY_CITE_LABELS: Record<string, { zhHant: string; zhHans: string; en: string }> = {
+  "V.S.": { zhHant: "聖人言行", zhHans: "圣人言行", en: "Vie des Saints" },
+  "Pr.": { zhHant: "聖教日課", zhHans: "圣教日课", en: "Livre de prières" },
+  "V.J.": { zhHant: "耶穌言行", zhHans: "耶稣言行", en: "Vie de Jésus" },
+  "I.J.": { zhHant: "遵主聖範", zhHans: "遵主圣范", en: "Imitation de Jésus" },
+  "Cat.": { zhHant: "要理問答", zhHans: "要理问答", en: "Catéchisme" },
+  "Rev.": { zhHant: "聖教雜誌", zhHans: "圣教杂志", en: "Revue catholique" },
+  "H.S.": { zhHant: "聖綱鑑小略", zhHans: "圣纲鉴小略", en: "Histoire sainte" },
+  "R.S.": { zhHant: "聖教理證", zhHans: "圣教理证", en: "Réfutation des sup." },
+  "D.R.": { zhHant: "天主教", zhHans: "天主教", en: "Divina Religio" },
+  "Ep.": { zhHant: "四字經文", zhHans: "四字经文", en: "Épitomée" },
+  "D.C.": { zhHant: "聖教切要", zhHans: "圣教切要", en: "Doctrine catholique" },
+  "C.P.": { zhHant: "聖教四牌", zhHans: "圣教四牌", en: "Contre les Prot." },
+  "L.": { zhHant: "國文", zhHans: "国文", en: "Littérature" },
+  "l.": { zhHant: "書面語", zhHans: "书面语", en: "Littéraire" },
+  "J.": { zhHant: "報刊", zhHans: "报刊", en: "Journaux" },
+};
+
+export function formatHistCitationTag(tag: string, locale: Locale): string {
+  const norm = tag.replace(/\s+/g, "").replace(/\.$/, "") + ".";
+  const hit = REY_CITE_LABELS[norm] ?? REY_CITE_LABELS[tag.trim()];
+  if (!hit) return tag.trim();
+  return locale === "en" ? hit.en : locale === "zh-Hans" ? hit.zhHans : hit.zhHant;
+}
+
+interface Props {
+  entry: HistLexEntry;
+  navigate: (path: string) => void;
+  notation: NotationMode;
+  nlFuzzy?: boolean;
+  separated?: boolean;
+  requestedHeadword?: string;
+}
+
+export function HistLexVerbatimSection({
+  entry,
+  navigate,
+  notation,
+  nlFuzzy = false,
+  separated = false,
+  requestedHeadword,
+}: Props) {
+  const { locale } = useI18n();
+  const [expandedLit, setExpandedLit] = useState<Record<string, boolean>>({});
+
+  const l = (zhHant: string, zhHans: string, en: string) =>
+    locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
+
+  const toggleLit = (key: string) => {
+    setExpandedLit((cur) => ({ ...cur, [key]: !cur[key] }));
+  };
+
+  return (
+    <>
+      {entry.sources.map((block, bIdx) => {
+        const meta = HIST_LEX_SOURCE_META[block.src];
+        const title =
+          locale === "en"
+            ? meta.titleEn
+            : locale === "zh-Hans"
+              ? meta.titleZhHans
+              : meta.titleZhHant;
+        const dialectLabel =
+          locale === "en"
+            ? meta.dialectEn
+            : locale === "zh-Hans"
+              ? meta.dialectZhHans
+              : meta.dialectZhHant;
+        const license =
+          locale === "en"
+            ? meta.licenseEn
+            : locale === "zh-Hans"
+              ? meta.licenseZhHans
+              : meta.licenseZhHant;
+        const pages = [
+          ...new Set(block.senses.map((s) => s.p).filter((p): p is number => typeof p === "number")),
+        ];
+        const pageStr = pages.length > 0 ? `p.${pages.join(", ")}` : "";
+        const showNum = block.senses.length > 1;
+
+        const metaNode = (
+          <>
+            {requestedHeadword && requestedHeadword !== entry.title && (
+              <>
+                <span>
+                  {l("異形詞「", "异形词「", "variant “")}
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/word/${encodeURIComponent(entry.title)}`)}
+                    className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                  >
+                    {entry.title}
+                  </button>
+                  {l("」", "」", "”")}
+                </span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            {pageStr && (
+              <>
+                <span>{pageStr}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <span>{license}</span>
+          </>
+        );
+
+        return (
+          <DictSourceBlock
+            key={`${block.src}-${bIdx}`}
+            id={bIdx === 0 ? "hist-lex" : undefined}
+            title={title}
+            meta={metaNode}
+            separated={separated || bIdx > 0}
+          >
+            <div className="space-y-4">
+              {block.senses.map((sense, sIdx) => {
+                const litKey = `${block.src}-${sIdx}`;
+                const litOpen = Boolean(expandedLit[litKey]);
+                const litTotal = sense.litCount ?? sense.litEx?.length ?? 0;
+
+                const body = (
+                  <div className="space-y-2">
+                    <div className="text-[16px] leading-relaxed text-ink">
+                      <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium uppercase leading-none text-ink-secondary">
+                        {sense.l}
+                      </span>
+                      <span lang={sense.l}>{sense.g}</span>
+                    </div>
+
+                    {sense.ex && sense.ex.length > 0 && (
+                      <div className="space-y-2 pt-0.5">
+                        {sense.ex.map((ex, eIdx) => (
+                          <blockquote
+                            key={eIdx}
+                            className="space-y-0.5 border-l-2 border-paper-border pl-3.5"
+                          >
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <span className="font-serif text-[15px] leading-relaxed text-ink">
+                                {ex.h}
+                              </span>
+                              {ex.hpp ? (
+                                <>
+                                  <span className="font-ipa text-[13px] text-ink-secondary">
+                                    {formatHistLexReading(ex.hpp, notation, nlFuzzy)}
+                                  </span>
+                                  {ex.r && (
+                                    <span
+                                      className="font-ipa text-[11px] text-ink-muted"
+                                      title={l("原書注音", "原书注音", "Original romanization")}
+                                    >
+                                      （<span className="italic">{ex.r}</span>）
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                ex.r && (
+                                  <span className="font-ipa text-[12px] italic text-ink-muted">
+                                    {ex.r}
+                                  </span>
+                                )
+                              )}
+                            </div>
+                            <p
+                              lang={sense.l}
+                              className="text-xs leading-relaxed text-ink-secondary"
+                            >
+                              {ex.g}
+                            </p>
+                          </blockquote>
+                        ))}
+                      </div>
+                    )}
+
+                    {sense.litEx && sense.litEx.length > 0 && (
+                      <div className="pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleLit(litKey)}
+                          className="inline-flex items-center gap-1 text-[11px] text-ink-muted transition-colors hover:text-seal"
+                        >
+                          {litOpen ? (
+                            <ChevronUp className="h-3 w-3" />
+                          ) : (
+                            <ChevronDown className="h-3 w-3" />
+                          )}
+                          <span>
+                            {l(
+                              `文言書證（${litTotal}）`,
+                              `文言书证（${litTotal}）`,
+                              `Literary citations (${litTotal})`,
+                            )}
+                          </span>
+                        </button>
+
+                        {litOpen && (
+                          <div className="mt-2 space-y-2 pl-4">
+                            {sense.litEx.map((ex, eIdx) => (
+                              <blockquote
+                                key={eIdx}
+                                className="space-y-0.5 border-l-2 border-paper-border/70 pl-3"
+                              >
+                                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                  <span className="font-serif text-[14px] text-ink-secondary">
+                                    {ex.h}
+                                  </span>
+                                  {ex.c && ex.c.length > 0 && (
+                                    <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[10px] text-ink-muted">
+                                      {ex.c.map((t) => formatHistCitationTag(t, locale)).join(" · ")}
+                                    </span>
+                                  )}
+                                </div>
+                                {ex.hpp ? (
+                                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                                    <span className="font-ipa text-[12px] text-ink-secondary">
+                                      {formatHistLexReading(ex.hpp, notation, nlFuzzy)}
+                                    </span>
+                                    {ex.r && (
+                                      <span
+                                        className="font-ipa text-[11px] text-ink-muted"
+                                        title={l("原書注音", "原书注音", "Original romanization")}
+                                      >
+                                        （<span className="italic">{ex.r}</span>）
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  ex.r && (
+                                    <div className="font-ipa text-[11px] italic text-ink-muted">
+                                      {ex.r}
+                                    </div>
+                                  )
+                                )}
+                                <p lang={sense.l} className="text-xs text-ink-secondary/90">
+                                  {ex.g}
+                                </p>
+                              </blockquote>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+
+                return (
+                  <div
+                    key={litKey}
+                    className={
+                      sIdx > 0
+                        ? "border-t border-paper-border/50 pt-4 space-y-3"
+                        : "space-y-3"
+                    }
+                  >
+                    {/* Flush-left reading strip — matches MoeVerbatimSection & HakkaCertVerbatimSection */}
+                    {(sense.hpp || sense.r) && (
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span className="self-center rounded bg-paper-warm px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-secondary">
+                          {dialectLabel}
+                        </span>
+                        {sense.hpp ? (
+                          <>
+                            <span className="font-ipa text-[14px] text-ink">
+                              {formatHistLexReading(sense.hpp, notation, nlFuzzy)}
+                            </span>
+                            {sense.r && (
+                              <span className="font-ipa text-[12px] text-ink-muted">
+                                （{l("原書", "原书", "orig.")}{" "}
+                                <span className="italic">{sense.r}</span>）
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="font-ipa text-[14px] italic text-ink">{sense.r}</span>
+                        )}
+                        {sense.xr && sense.xr.length > 0 && (
+                          <span className="text-[11px] text-ink-muted">
+                            （{l("參", "参", "cf.")} {sense.xr.join(", ")}）
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {showNum ? (
+                      <div className="grid grid-cols-[24px_1fr] gap-2">
+                        <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
+                          {sIdx + 1}.
+                        </span>
+                        {body}
+                      </div>
+                    ) : (
+                      body
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </DictSourceBlock>
+        );
+      })}
+    </>
+  );
+}

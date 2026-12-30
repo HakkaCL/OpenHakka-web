@@ -179,6 +179,82 @@ def parse_hakka_cert_ods(ods_path: Path, level: str, dialect: str) -> list[tuple
     return rows_out
 
 
+# Public Domain historical dictionaries (from HakkaCL/Hakka-Historical-Dicts)
+# Merged into public/data/hist_lex/x000..x255.json (one source block per dictionary).
+HIST_LEX_SOURCES: tuple[tuple[str, str], ...] = (
+    ("rey1926", "data/rey1926/rey1926.json.gz"),
+)
+
+
+def _resolve_hist_lex_bundle(src_id: str, rel_path: str) -> Path | None:
+    env_dir = os.environ.get("OPENHAKKA_HIST_LEX_DIR", "").strip()
+    if env_dir:
+        cand = Path(env_dir) / rel_path
+        if cand.exists():
+            return cand
+    sibling = ROOT.parent / "Hakka-Historical-Dicts" / rel_path
+    if sibling.exists():
+        return sibling
+    try:
+        return download_cached(
+            gh_raw_url(REPOS["hist-dicts"], rel_path),
+            f"hist_lex_{src_id}.json.gz",
+            binary=True,
+        )
+    except Exception as exc:
+        print(f"  [hist_lex] Warning: unable to fetch {src_id} ({rel_path}): {exc}", flush=True)
+        return None
+
+
+def build_hist_lex_shards(
+    words_keys: set[str],
+    char_keys: set[str],
+) -> tuple[int, int, int]:
+    """Load historical dictionary gzipped bundles and shard into public/data/hist_lex/x000..x255.json."""
+    hist_dir = OUT_DIR / "hist_lex"
+    hist_dir.mkdir(parents=True, exist_ok=True)
+    for old in hist_dir.glob("*.json"):
+        old.unlink()
+
+    merged: dict[str, list[dict[str, object]]] = defaultdict(list)
+    loaded_sources: list[str] = []
+    for src_id, rel_path in HIST_LEX_SOURCES:
+        bundle_path = _resolve_hist_lex_bundle(src_id, rel_path)
+        if bundle_path is None:
+            continue
+        payload = json.loads(gzip.decompress(bundle_path.read_bytes()).decode("utf-8"))
+        entries = payload.get("entries") if isinstance(payload, dict) else None
+        if not isinstance(entries, dict):
+            print(f"  [hist_lex] Warning: unexpected bundle shape for {src_id}", flush=True)
+            continue
+        loaded_sources.append(src_id)
+        for title, senses in entries.items():
+            if not title or not isinstance(senses, list) or not senses:
+                continue
+            merged[str(title)].append({"src": src_id, "senses": senses})
+
+    hist_buckets: list[dict[str, object]] = [{} for _ in range(NUM_BUCKETS)]
+    for title, sources in merged.items():
+        hist_buckets[bucket_index(title)][title] = {"title": title, "sources": sources}
+
+    total_bytes = 0
+    for bidx in range(NUM_BUCKETS):
+        out_str = json.dumps(hist_buckets[bidx], ensure_ascii=False, separators=(",", ":"))
+        (hist_dir / f"x{bidx:03d}.json").write_text(out_str, encoding="utf-8")
+        total_bytes += len(out_str.encode("utf-8"))
+
+    hist_titles = set(merged.keys())
+    word_matches = len(hist_titles & words_keys)
+    char_matches = len(hist_titles & char_keys)
+    print(
+        f"  [hist_lex] sources={loaded_sources} -> {len(hist_titles):,} titles "
+        f"-> {NUM_BUCKETS} shards (avg {total_bytes / NUM_BUCKETS / 1024:.1f} KiB raw, "
+        f"word_overlap={word_matches:,}, char_overlap={char_matches:,})",
+        flush=True,
+    )
+    return len(hist_titles), word_matches, char_matches
+
+
 def build_hakka_cert_ncnd_shards(
     words_keys: set[str],
     char_keys: set[str],
@@ -470,6 +546,7 @@ REPOS = {
     "char": "HakkaCL/Hakka-Char-Tables",
     "word": "HakkaCL/Hakka-Word-Tables",
     "cldf": "HakkaCL/Hakka-CLDF",
+    "hist-dicts": "HakkaCL/Hakka-Historical-Dicts",
 }
 
 HAN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
@@ -1902,6 +1979,13 @@ def main(argv: list[str] | None = None) -> None:
             set(core_chars_out.keys()),
         )
 
+    # 9d. Public Domain historical dictionaries (HakkaCL/Hakka-Historical-Dicts)
+    # Kept verbatim in public/data/hist_lex/ — NEVER mixed into modern search/review tables.
+    hist_entries, hist_word_matches, hist_char_matches = build_hist_lex_shards(
+        set(words_readings.keys()),
+        set(core_chars_out.keys()),
+    )
+
     # Filter truly blank multi-dialect entries using ONLY moe_titles presence (zero moe_nd text copied!)
     review_candidates = [
         rc for rc in review_candidates
@@ -2104,6 +2188,9 @@ def main(argv: list[str] | None = None) -> None:
             "hakkaCertNcndEntries": cert_entries,
             "hakkaCertNcndWordMatches": cert_word_matches,
             "hakkaCertNcndCharMatches": cert_char_matches,
+            "histLexEntries": hist_entries,
+            "histLexWordMatches": hist_word_matches,
+            "histLexCharMatches": hist_char_matches,
             "zenodoEntries": len(zen_entries),
         },
         "dialects": [

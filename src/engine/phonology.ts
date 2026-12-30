@@ -569,3 +569,35 @@ export function formatCldfReading(
   cldfFormatCache.set(cacheKey, result);
   return result;
 }
+
+const HIST_JIAYING_TONE_VALUES: Record<string, string> = {
+  "1": "44",
+  "2": "11",
+  "3": "31",
+  "5": "52",
+  "7": "1",
+  "8": "5",
+};
+
+/**
+ * Format a historical dictionary H++ reading (possibly with `" / "` variants)
+ * into the active notation using historical Jiaying/Meixian tone values.
+ */
+export function formatHistLexReading(
+  hpp: string,
+  mode: NotationMode,
+  nlFuzzy = false,
+): string {
+  const trimmed = hpp.trim();
+  if (!trimmed) return "";
+  return trimmed
+    .split("/")
+    .map((branch) =>
+      formatHppSequence(branch.trim(), mode, "meixian", {
+        nlFuzzy,
+        toneValues: HIST_JIAYING_TONE_VALUES,
+      }),
+    )
+    .filter(Boolean)
+    .join(" / ");
+}

@@ -232,3 +232,35 @@ export interface HakkaCertEntry {
   title: string;
   items: HakkaCertGroup[];
 }
+
+export type HistLexSourceId = "rey1926" | "maciver1926" | "schaank1897";
+
+export interface HistLexSubentry {
+  h: string;
+  r: string;
+  hpp?: string;
+  g: string;
+  c?: string[];
+}
+
+export interface HistLexSense {
+  r: string;
+  hpp?: string;
+  g: string;
+  l: "fr" | "en";
+  p?: number | null;
+  xr?: string[];
+  ex?: HistLexSubentry[];
+  litEx?: HistLexSubentry[];
+  litCount?: number;
+}
+
+export interface HistLexSourceBlock {
+  src: HistLexSourceId;
+  senses: HistLexSense[];
+}
+
+export interface HistLexEntry {
+  title: string;
+  sources: HistLexSourceBlock[];
+}

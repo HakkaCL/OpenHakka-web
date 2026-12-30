@@ -7,3 +7,5 @@ public/data/
 *.local
 tsconfig.tsbuildinfo
 .wrangler/
+__pycache__/
+*.py[cod]
