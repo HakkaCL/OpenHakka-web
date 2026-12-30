@@ -31,7 +31,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache
-          key: dict-data-v4-${{ hashFiles('scripts/build_dict_data.py', 'data/glossary/core_hakka_glossary.tsv') }}
+          key: dict-data-v5-${{ hashFiles('scripts/build_dict_data.py', 'data/glossary/core_hakka_glossary.tsv') }}
       - name: Install dependencies
         run: npm ci
       - name: Build static dictionary data shards
