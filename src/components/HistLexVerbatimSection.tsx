@@ -220,21 +220,23 @@ export function HistLexVerbatimSection({
                 <span aria-hidden="true">·</span>
               </>
             )}
-            {hasZhRef && (
+            {hasZhRef ? (
               <>
+                <span>{l("原書公有領域", "原书公有领域", "Public Domain")}</span>
+                <span aria-hidden="true">·</span>
                 <span
                   title={l(
-                    "繁體中文釋義據原書外文譯出，僅供參考；以原書原文為準",
-                    "繁体中文释义据原书外文译出，仅供参考；以原书原文为准",
-                    "Reference Traditional Chinese translation from the original text; original text is authoritative",
+                    "繁體中文釋義據原書外文譯出，僅供參考；以原書原文為準（中譯以 CC BY 4.0 釋出）",
+                    "繁体中文释义据原书外文译出，仅供参考；以原书原文为准（中译以 CC BY 4.0 释出）",
+                    "Reference Traditional Chinese translation from the original text; original text is authoritative (ZH licensed under CC BY 4.0)",
                   )}
                 >
-                  {l("參考中譯", "参考中译", "Ref. ZH")}
+                  {l("參考中譯 CC BY 4.0", "参考中译 CC BY 4.0", "Ref. ZH CC BY 4.0")}
                 </span>
-                <span aria-hidden="true">·</span>
               </>
+            ) : (
+              <span>{license}</span>
             )}
-            <span>{license}</span>
           </>
         );
 
