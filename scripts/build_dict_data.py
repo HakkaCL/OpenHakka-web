@@ -1797,6 +1797,21 @@ def main(argv: list[str] | None = None) -> None:
             rec["g"] = "A"
             rec["zh"] = g_entry["zh"]
             rec["en"] = g_entry["en"]
+            if g_entry.get("pos"):
+                rec["pos"] = g_entry["pos"]
+            if g_entry.get("reg"):
+                rec["reg"] = g_entry["reg"]
+            if g_entry.get("exHak"):
+                ex_obj = {
+                    k: v
+                    for k, v in (
+                        ("hak", g_entry.get("exHak", "")),
+                        ("zh", g_entry.get("exZh", "")),
+                        ("en", g_entry.get("exEn", "")),
+                    )
+                    if v
+                }
+                rec["ex"] = ex_obj
         else:
             if zh_entry and zh_entry["hak"]:
                 rec["g"] = "B"
@@ -1823,6 +1838,7 @@ def main(argv: list[str] | None = None) -> None:
             if poly_dialects and top_cws:
                 cws_map: dict[str, str] = {}
                 for slug in poly_dialects:
+                    valid_set = set(readings.get(slug, []))
                     syls_for_slug: list[str] = []
                     any_found = False
                     for cw in top_cws:
@@ -1831,7 +1847,7 @@ def main(argv: list[str] | None = None) -> None:
                         syl = ""
                         if pos >= 0 and w_recs:
                             parts = w_recs[0]["p"].split()
-                            if len(parts) == len(cw):
+                            if len(parts) == len(cw) and parts[pos] in valid_set:
                                 syl = parts[pos]
                                 any_found = True
                         syls_for_slug.append(syl)

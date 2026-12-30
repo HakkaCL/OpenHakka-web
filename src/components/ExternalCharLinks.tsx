@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { Locale } from "../types";
 import { useI18n } from "../i18n/messages";
 
@@ -11,16 +11,6 @@ export interface ExternalCharLink {
   tone: ExternalLinkTone;
   title?: string;
 }
-
-const TONE_CLASSES: Record<ExternalLinkTone, string> = {
-  hakka: "border-seal/25 bg-seal-soft/75 text-seal hover:border-seal/50 hover:bg-seal-soft",
-  general:
-    "border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink",
-  phonology:
-    "border-ochre/30 bg-ochre-soft/80 text-ochre hover:border-ochre/55 hover:bg-ochre-soft",
-  lingnan:
-    "border-indigoHakka/25 bg-indigoHakka-soft/85 text-indigoHakka-ink hover:border-indigoHakka/50 hover:bg-indigoHakka-soft",
-};
 
 function pick(locale: Locale, zhHant: string, zhHans: string, en: string): string {
   return locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -127,34 +117,90 @@ export function buildCharExternalLinks(
   ];
 }
 
-export function ExternalCharLinks({ char, cpHex }: { char: string; cpHex: string }) {
+export function ExternalCharLinks({
+  char,
+  cpHex,
+  compactMobile = false,
+}: {
+  char: string;
+  cpHex: string;
+  compactMobile?: boolean;
+}) {
   const { locale, t } = useI18n();
   const links = buildCharExternalLinks(char, cpHex, locale);
 
+  const groups: Array<{ title: string; items: ExternalCharLink[] }> = [
+    {
+      title: pick(locale, "客語辭書", "客语辞书", "Hakka Dictionaries"),
+      items: links.filter((l) => l.tone === "hakka"),
+    },
+    {
+      title: pick(locale, "字形字源", "字形字源", "Glyphs & Etymology"),
+      items: links.filter((l) => l.tone === "general"),
+    },
+    {
+      title: pick(locale, "音韻與姊妹方言", "音韵与姊妹方言", "Phonology & Sister Dialects"),
+      items: links.filter((l) => l.tone === "phonology" || l.tone === "lingnan"),
+    },
+  ];
+
+  if (compactMobile) {
+    return (
+      <details className="rounded-lg border border-paper-border bg-paper px-4 py-3 text-xs">
+        <summary className="cursor-pointer font-medium text-ink">
+          {t.externalRefsTitle}（{links.length}）
+        </summary>
+        <div className="mt-3 space-y-3 border-t border-paper-border pt-3">
+          {groups.map((group) => (
+            <div key={group.title} className="space-y-1">
+              <div className="text-[11px] text-ink-muted">{group.title}</div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-ink-secondary">
+                {group.items.map((link) => (
+                  <a
+                    key={link.id}
+                    href={link.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={link.title}
+                    className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                  >
+                    {link.label}
+                  </a>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </details>
+    );
+  }
+
   return (
-    <div
-      aria-label={t.externalRefsTitle}
-      className="space-y-2.5 border-t border-paper-border pt-4"
-    >
+    <div aria-label={t.externalRefsTitle} className="space-y-4">
       <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
         {t.externalRefsTitle}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {links.map((link) => (
-          <a
-            key={link.id}
-            href={link.href}
-            target="_blank"
-            rel="noreferrer"
-            title={link.title}
-            className={`group inline-flex items-center gap-0.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${TONE_CLASSES[link.tone]}`}
-          >
-            <span>{link.label}</span>
-            <ArrowUpRight className="h-2.5 w-2.5 opacity-45 transition-opacity group-hover:opacity-85" />
-          </a>
-        ))}
-      </div>
+      {groups.map((group) => (
+        <div key={group.title} className="space-y-1.5">
+          <div className="text-[11px] text-ink-muted">{group.title}</div>
+          <div className="flex flex-col gap-1.5 text-xs text-ink-secondary">
+            {group.items.map((link) => (
+              <a
+                key={link.id}
+                href={link.href}
+                target="_blank"
+                rel="noreferrer"
+                title={link.title}
+                className="inline-flex items-center gap-1 transition-colors hover:text-seal"
+              >
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+                <span>{link.label}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

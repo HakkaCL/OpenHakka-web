@@ -96,6 +96,9 @@ export interface CharRecord {
   g?: QualityGrade;
   zh?: string;
   en?: string;
+  pos?: string;
+  reg?: string;
+  ex?: { hak: string; zh?: string; en?: string };
   cw?: string[];
   /** Per-dialect pipe-separated syllable of this char inside each `cw` compound (polyphonic chars only) */
   cws?: Record<string, string>;

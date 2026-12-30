@@ -269,6 +269,7 @@ export function App() {
             <WordDetailPage
               headword={param}
               manifest={manifest}
+              coreCharsReady={searchStatus.coreCharsReady}
               activeDialect={activeDialect}
               setActiveDialect={setActiveDialect}
               notation={notation}
@@ -294,6 +295,7 @@ export function App() {
               isBookmarked={bookmarks.some((b) => b.kind === "char" && b.text === param)}
               onToggleBookmark={() => handleToggleBookmark({ kind: "char", text: param })}
               navigate={navigate}
+              sendToAnnotator={handleSendToAnnotator}
               openContribute={setContributionTrigger}
             />
           ) : route === "guide" ? (

@@ -32,6 +32,16 @@ type WorkerOutgoing =
       id: number;
       ch: string;
       record: CharRecord | null;
+    }
+  | {
+      type: "charReadingsResult";
+      id: number;
+      readings: Record<string, string[]>;
+    }
+  | {
+      type: "homophonesResult";
+      id: number;
+      homophones: Record<string, string[]>;
     };
 
 class SearchClient {
@@ -49,6 +59,8 @@ class SearchClient {
   private statusListeners = new Set<(status: SearchIndexStatus) => void>();
   private pendingSearch = new Map<number, (resp: SearchResponse) => void>();
   private pendingChar = new Map<number, (rec: CharRecord | null) => void>();
+  private pendingCharReadings = new Map<number, (readings: Record<string, string[]>) => void>();
+  private pendingHomophones = new Map<number, (homophones: Record<string, string[]>) => void>();
   private charCache = new Map<string, CharRecord | null>();
 
   private emitStatus(next: SearchIndexStatus): void {
@@ -100,6 +112,18 @@ class SearchClient {
             if (resolve) {
               this.pendingChar.delete(msg.id);
               resolve(msg.record);
+            }
+          } else if (msg.type === "charReadingsResult") {
+            const resolve = this.pendingCharReadings.get(msg.id);
+            if (resolve) {
+              this.pendingCharReadings.delete(msg.id);
+              resolve(msg.readings);
+            }
+          } else if (msg.type === "homophonesResult") {
+            const resolve = this.pendingHomophones.get(msg.id);
+            if (resolve) {
+              this.pendingHomophones.delete(msg.id);
+              resolve(msg.homophones);
             }
           }
         });
@@ -206,6 +230,37 @@ class SearchClient {
       this.charCache.set(ch, rec);
     }
     return Promise.resolve(rec);
+  }
+
+  getCharReadings(chars: string[], dialect: string): Promise<Record<string, string[]>> {
+    if (chars.length === 0) return Promise.resolve({});
+    if (this.worker) {
+      const id = this.nextId++;
+      return new Promise<Record<string, string[]>>((resolve) => {
+        this.pendingCharReadings.set(id, resolve);
+        this.worker!.postMessage({ type: "getCharReadings", id, chars, dialect });
+      });
+    }
+    return Promise.resolve(this.fallbackIndex?.getCharReadings(chars, dialect) ?? {});
+  }
+
+  getHomophones(
+    dialect: string,
+    readings: string[],
+    excludeChar: string,
+    limit = 28,
+  ): Promise<Record<string, string[]>> {
+    if (readings.length === 0) return Promise.resolve({});
+    if (this.worker) {
+      const id = this.nextId++;
+      return new Promise<Record<string, string[]>>((resolve) => {
+        this.pendingHomophones.set(id, resolve);
+        this.worker!.postMessage({ type: "getHomophones", id, dialect, readings, excludeChar, limit });
+      });
+    }
+    return Promise.resolve(
+      this.fallbackIndex?.getHomophones(dialect, readings, excludeChar, limit) ?? {},
+    );
   }
 }
 

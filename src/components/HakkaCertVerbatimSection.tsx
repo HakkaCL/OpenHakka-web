@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { HakkaCertEntry, NotationMode } from "../types";
+import { matchHakkaCertGroup } from "../engine/entryHelpers";
 import { formatHakkaCertReading } from "../engine/phonology";
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
   nlFuzzy: boolean;
   showHeading?: boolean;
   requestedHeadword?: string;
+  activeReadingFilter?: string | null;
 }
 
 const CERT_SHORT_TAG: Record<string, string> = {
@@ -43,6 +45,7 @@ export function HakkaCertVerbatimSection({
   nlFuzzy,
   showHeading = false,
   requestedHeadword,
+  activeReadingFilter = null,
 }: Props) {
   const [activeDialect, setActiveDialect] = useState<string | null>(null);
   const elearningUrl = `https://elearning.hakka.gov.tw/hakka/dictionary?keyword=${encodeURIComponent(entry.title)}&mode=all`;
@@ -72,12 +75,16 @@ export function HakkaCertVerbatimSection({
             .filter(Boolean)
             .join(" · ");
 
+          const dimmed = Boolean(
+            activeReadingFilter && !matchHakkaCertGroup(group.rows, activeReadingFilter),
+          );
+
           return (
             <div
               key={`${group.lv}-${group.no}-${gIdx}`}
-              className={
+              className={`${
                 gIdx > 0 ? "border-t border-paper-border/60 pt-4 space-y-4" : "space-y-4"
-              }
+              } transition-opacity ${dimmed ? "opacity-40" : ""}`}
             >
               {/* Flush-left 5-dialect strip — matches MoeVerbatimSection muted badges */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">

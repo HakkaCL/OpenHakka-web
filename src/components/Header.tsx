@@ -102,7 +102,7 @@ export function Header(props: HeaderProps) {
         {/* Center: HakkaAtlas Recessed Segmented Capsule Nav */}
         <nav
           aria-label="Primary"
-          className="hidden md:flex items-center gap-0.5 rounded-full border border-paper-border/80 bg-paper-warm p-1"
+          className="hidden lg:flex items-center gap-0.5 rounded-full border border-paper-border/80 bg-paper-warm p-1"
         >
           <button type="button" className={pillClass(isDictActive)} onClick={() => props.navigate("/")}>
             {t.navDict}
@@ -288,7 +288,7 @@ export function Header(props: HeaderProps) {
       {/* Slim Mobile-only Route Tabs */}
       <nav
         aria-label="Mobile"
-        className="flex md:hidden items-center gap-1 overflow-x-auto border-t border-paper-border/70 px-3 py-1.5"
+        className="flex lg:hidden items-center gap-1 overflow-x-auto border-t border-paper-border/70 px-3 py-1.5"
       >
         <button
           type="button"

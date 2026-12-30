@@ -16,7 +16,9 @@ type IncomingMessage =
       includeSidebar?: boolean;
       activeDialect?: string;
     }
-  | { type: "getChar"; id: number; ch: string };
+  | { type: "getChar"; id: number; ch: string }
+  | { type: "getCharReadings"; id: number; chars: string[]; dialect: string }
+  | { type: "getHomophones"; id: number; dialect: string; readings: string[]; excludeChar: string; limit: number };
 
 type OutgoingMessage =
   | {
@@ -37,6 +39,16 @@ type OutgoingMessage =
       id: number;
       ch: string;
       record: CharRecord | null;
+    }
+  | {
+      type: "charReadingsResult";
+      id: number;
+      readings: Record<string, string[]>;
+    }
+  | {
+      type: "homophonesResult";
+      id: number;
+      homophones: Record<string, string[]>;
     };
 
 const CACHE_NAME = "openhakka-search-v2";
@@ -213,6 +225,24 @@ workerSelf.addEventListener("message", (event: Event) => {
       id: msg.id,
       ch: msg.ch,
       record: index.getChar(msg.ch),
+    });
+    return;
+  }
+
+  if (msg.type === "getCharReadings") {
+    workerSelf.postMessage({
+      type: "charReadingsResult",
+      id: msg.id,
+      readings: index.getCharReadings(msg.chars, msg.dialect),
+    });
+    return;
+  }
+
+  if (msg.type === "getHomophones") {
+    workerSelf.postMessage({
+      type: "homophonesResult",
+      id: msg.id,
+      homophones: index.getHomophones(msg.dialect, msg.readings, msg.excludeChar, msg.limit),
     });
   }
 });

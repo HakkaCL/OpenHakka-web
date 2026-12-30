@@ -288,4 +288,34 @@ describe("SearchIndex incremental indexing and helpers", () => {
       expect(binIdx.search(q)).toEqual(idx.search(q));
     }
   });
+
+  it("computes batch char readings and exact dialect homophones in memory", () => {
+    const homChars: Record<string, CharRecord> = {
+      發: { r: { huiyang: ["fad7", "bod7"], meixian: ["bod7"] }, g: "C", cw: ["發夢", "發燒"] },
+      髮: { r: { huiyang: ["fad7"] }, g: "B", cw: ["頭那毛"] },
+      闊: { r: { huiyang: ["fad7"] }, g: "C" },
+      沷: { r: { huiyang: ["fad7"] }, g: "C" },
+      𠊎: { r: { huiyang: ["ngai2"] }, g: "A", cw: ["𠊎兜"] },
+      崖: { r: { huiyang: ["ngai2"] }, g: "B" },
+      厓: { r: { huiyang: ["ngai2"] }, g: "C" },
+    };
+
+    const idx = new SearchIndex();
+    idx.setCoreChars(homChars);
+
+    expect(idx.getCharReadings(["發", "𠊎", "無"], "huiyang")).toEqual({
+      發: ["fad7", "bod7"],
+      𠊎: ["ngai2"],
+    });
+    expect(idx.getCharReadings(["髮"], "meixian")).toEqual({
+      髮: ["fad7"],
+    });
+
+    const homs = idx.getHomophones("huiyang", ["fad7", "bod7"], "發", 10);
+    expect(homs.fad7).toEqual(["髮", "沷", "闊"]);
+    expect(homs.bod7).toBeUndefined();
+
+    const ngaiHoms = idx.getHomophones("huiyang", ["ngai2"], "𠊎", 10);
+    expect(ngaiHoms.ngai2).toEqual(["崖", "厓"]);
+  });
 });

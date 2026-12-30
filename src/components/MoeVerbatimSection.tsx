@@ -1,4 +1,5 @@
 import type { MoeEntry, NotationMode } from "../types";
+import { matchMoeHeteronym } from "../engine/entryHelpers";
 import { formatMoeReading } from "../engine/phonology";
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
   nlFuzzy: boolean;
   showHeading?: boolean;
   requestedHeadword?: string;
+  activeReadingFilter?: string | null;
 }
 
 interface ParsedPinyinItem {
@@ -85,7 +87,15 @@ function parseMoeRelated(raw?: string): string[] {
     .filter(Boolean);
 }
 
-export function MoeVerbatimSection({ entry, navigate, notation, nlFuzzy, showHeading = false, requestedHeadword }: Props) {
+export function MoeVerbatimSection({
+  entry,
+  navigate,
+  notation,
+  nlFuzzy,
+  showHeading = false,
+  requestedHeadword,
+  activeReadingFilter = null,
+}: Props) {
   const moedictUrl = `https://www.moedict.tw/:${encodeURIComponent(entry.title)}`;
 
   return (
@@ -102,11 +112,16 @@ export function MoeVerbatimSection({ entry, navigate, notation, nlFuzzy, showHea
           const parsedPinyin = het.pinyin ? parseMoePinyin(het.pinyin) : null;
           const syns = parseMoeRelated(het.synonyms);
           const ants = parseMoeRelated(het.antonyms);
+          const dimmed = Boolean(
+            activeReadingFilter && !matchMoeHeteronym(het.pinyin, activeReadingFilter),
+          );
 
           return (
             <div
               key={`${het.audio_id ?? hIdx}`}
-              className={hIdx > 0 ? "border-t border-paper-border/60 pt-4 space-y-4" : "space-y-4"}
+              className={`${
+                hIdx > 0 ? "border-t border-paper-border/60 pt-4 space-y-4" : "space-y-4"
+              } transition-opacity ${dimmed ? "opacity-40" : ""}`}
             >
               {/* Taiwan 6-dialect verbatim strip (muted badges matching core dialect strip) */}
               {het.pinyin && (

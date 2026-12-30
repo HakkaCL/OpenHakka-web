@@ -69,6 +69,7 @@ export interface Messages {
   microMapSub: string;
   openInAtlas: string;
   compoundsTitle: string;
+  homophonesTitle: string;
   allVarietiesTitle: string;
   filterVarietiesPlaceholder: string;
   annTitle: string;
@@ -174,6 +175,7 @@ const ZH_HANT: Messages = {
   microMapSub: "",
   openInAtlas: "HakkaAtlas 地圖",
   compoundsTitle: "相關詞彙",
+  homophonesTitle: "同音字",
   allVarietiesTitle: "全部方言點",
   filterVarietiesPlaceholder: "篩選方言點或地區…",
   annTitle: "文章注音排版",
@@ -278,6 +280,7 @@ const ZH_HANS: Messages = {
   microMapSub: "",
   openInAtlas: "HakkaAtlas 地图",
   compoundsTitle: "相关词汇",
+  homophonesTitle: "同音字",
   allVarietiesTitle: "全部方言点",
   filterVarietiesPlaceholder: "筛选方言点或地区…",
   annTitle: "文章注音排版",
@@ -383,6 +386,7 @@ const EN: Messages = {
   microMapSub: "",
   openInAtlas: "HakkaAtlas Map",
   compoundsTitle: "Compounds",
+  homophonesTitle: "Homophones",
   allVarietiesTitle: "All Varieties",
   filterVarietiesPlaceholder: "Filter variety or region…",
   annTitle: "Ruby Typesetter",

@@ -280,6 +280,10 @@ interface Props {
   notation: NotationMode;
   setNotation?: (mode: NotationMode) => void;
   nlFuzzy: boolean;
+  colorMode?: MapColorMode;
+  onColorModeChange?: (mode: MapColorMode) => void;
+  activeBucket?: string | null;
+  onActiveBucketChange?: (bucket: string | null) => void;
   onSelectVariety?: (name: string) => void;
   focusRequest?: { lidx: number; seq: number } | null;
 }
@@ -290,6 +294,10 @@ export function DialectMicroMap({
   dark,
   notation,
   nlFuzzy,
+  colorMode: controlledColorMode,
+  onColorModeChange,
+  activeBucket: controlledActiveBucket,
+  onActiveBucketChange,
   onSelectVariety,
   focusRequest,
 }: Props) {
@@ -299,8 +307,22 @@ export function DialectMicroMap({
   const [mapReady, setMapReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
-  const [colorMode, setColorMode] = useState<MapColorMode>("initial");
-  const [activeBucket, setActiveBucket] = useState<string | null>(null);
+  const [internalColorMode, setInternalColorMode] = useState<MapColorMode>("initial");
+  const [internalActiveBucket, setInternalActiveBucket] = useState<string | null>(null);
+  const colorMode = controlledColorMode ?? internalColorMode;
+  const activeBucket =
+    controlledActiveBucket !== undefined ? controlledActiveBucket : internalActiveBucket;
+  const setColorMode = (mode: MapColorMode) => {
+    if (onColorModeChange) onColorModeChange(mode);
+    else setInternalColorMode(mode);
+    if (onActiveBucketChange) onActiveBucketChange(null);
+    else setInternalActiveBucket(null);
+  };
+  const setActiveBucket = (next: string | null | ((cur: string | null) => string | null)) => {
+    const val = typeof next === "function" ? next(activeBucket) : next;
+    if (onActiveBucketChange) onActiveBucketChange(val);
+    else setInternalActiveBucket(val);
+  };
   const [activePreset, setActivePreset] = useState<string>("homeland");
   const [hoverInfo, setHoverInfo] = useState<{
     lidx: number;
@@ -413,11 +435,11 @@ export function DialectMicroMap({
   useEffect(() => {
     setPinnedLidx(null);
     setHoverInfo(null);
-    setActiveBucket(null);
+    setInternalActiveBucket(null);
   }, [forms]);
 
   useEffect(() => {
-    setActiveBucket(null);
+    setInternalActiveBucket(null);
   }, [colorMode]);
 
   // Respond to table-row focus requests from CharDetailPage
@@ -751,6 +773,30 @@ export function DialectMicroMap({
               )}
         </span>
       </div>
+
+      {/* Proportional stacked reflex distribution bar (synced with legend & table) */}
+      {legend.length > 0 && (() => {
+        const legendTotal = legend.reduce((sum, item) => sum + item.count, 0) || 1;
+        return (
+          <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full bg-paper-warm">
+            {legend.map((item) => {
+              const pct = (item.count / legendTotal) * 100;
+              const active = activeBucket === item.label;
+              const dimmed = activeBucket !== null && !active;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => setActiveBucket((cur) => (cur === item.label ? null : item.label))}
+                  title={`${item.label} · ${item.count} (${pct.toFixed(1)}%)`}
+                  style={{ width: `${pct}%`, backgroundColor: item.color }}
+                  className={`h-full border-0 p-0 transition-opacity ${dimmed ? "opacity-25 hover:opacity-70" : "opacity-100"}`}
+                />
+              );
+            })}
+          </div>
+        );
+      })()}
 
       <div className="relative h-[380px] overflow-hidden rounded-xl border border-paper-border bg-paper sm:h-[440px]">
         <div ref={containerRef} className="h-full w-full" />

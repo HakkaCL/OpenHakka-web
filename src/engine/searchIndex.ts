@@ -502,6 +502,60 @@ export class SearchIndex {
     return this.coreChars[ch] ?? null;
   }
 
+  getCharReadings(chars: string[], dialect: string): Record<string, string[]> {
+    const out: Record<string, string[]> = {};
+    for (const ch of chars) {
+      if (!ch || ch in out) continue;
+      const rec = this.coreChars[ch];
+      if (!rec?.r) continue;
+      const list = rec.r[dialect] ?? rec.r.huiyang ?? [];
+      if (list.length > 0) out[ch] = list;
+    }
+    return out;
+  }
+
+  getHomophones(
+    dialect: string,
+    readings: string[],
+    excludeChar: string,
+    limit = 28,
+  ): Record<string, string[]> {
+    const out: Record<string, string[]> = {};
+    const gradeRank = (g?: string) => (g === "A" ? 0 : g === "B" ? 1 : g === "C" ? 2 : 3);
+    for (const raw of readings) {
+      const hpp = raw.trim();
+      if (!hpp || hpp in out) continue;
+      const hits = this.charPyExact.get(hpp.toLowerCase()) ?? [];
+      const seen = new Set<string>();
+      const matched: Array<{ ch: string; rank: number; cwLen: number; isBmp: boolean; cp: number }> = [];
+      for (let i = 0; i < hits.length; i += 1) {
+        const ch = hits[i].ch;
+        if (!ch || ch === excludeChar || seen.has(ch)) continue;
+        const rec = this.coreChars[ch];
+        if (!rec?.r?.[dialect]?.includes(hpp)) continue;
+        seen.add(ch);
+        const cp = ch.codePointAt(0) ?? 0;
+        matched.push({
+          ch,
+          rank: gradeRank(rec.g),
+          cwLen: rec.cw?.length ?? 0,
+          isBmp: cp <= 0xffff,
+          cp,
+        });
+      }
+      if (matched.length === 0) continue;
+      matched.sort(
+        (a, b) =>
+          a.rank - b.rank ||
+          b.cwLen - a.cwLen ||
+          (a.isBmp === b.isBmp ? 0 : a.isBmp ? -1 : 1) ||
+          a.cp - b.cp,
+      );
+      out[hpp] = matched.slice(0, limit).map((m) => m.ch);
+    }
+    return out;
+  }
+
   search(rawQuery: string, filters: SearchFilters = {}): SearchResultItem[] {
     const q = rawQuery.trim();
     if (!q) return [];

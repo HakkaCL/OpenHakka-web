@@ -1,17 +1,37 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, ChevronDown, ChevronUp, Flag, MapPin } from "lucide-react";
-import type { CharRecord, CldfFormTuple, CldfVarietyMeta, HakkaCertEntry, Manifest, MoeEntry, NotationMode } from "../types";
+import { ChevronDown, ChevronUp, MapPin } from "lucide-react";
+import type {
+  CharRecord,
+  CldfFormTuple,
+  CldfVarietyMeta,
+  GlossSource,
+  HakkaCertEntry,
+  Manifest,
+  MoeEntry,
+  NotationMode,
+} from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
 import { loadCldfCharForms, loadHakkaCertEntry, loadMoeEntry } from "../engine/dataLoader";
+import {
+  collapseTemporalVarieties,
+  extractHppOnsetToIpaBucket,
+  resolveGlossLayers,
+} from "../engine/entryHelpers";
+import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
 import { searchClient } from "../engine/searchClient";
-import { describeReadingTones, formatCldfReading, formatHppSequence, stripTone } from "../engine/phonology";
+import {
+  describeReadingTones,
+  formatCldfReading,
+  formatHppSequence,
+  stripTone,
+} from "../engine/phonology";
 import { generateHakkaVariants } from "../engine/variants";
 import { formatDialectName, formatDialectNote } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
+import { EntryLayout, EntryMasthead, type EntryTocItem } from "../components/EntryShell";
 import { ExternalCharLinks } from "../components/ExternalCharLinks";
 import { HakkaCertVerbatimSection } from "../components/HakkaCertVerbatimSection";
 import { MoeVerbatimSection } from "../components/MoeVerbatimSection";
-import { NotationPills } from "../components/NotationPills";
 
 const DialectMicroMap = lazy(() =>
   import("../components/DialectMicroMap").then((m) => ({ default: m.DialectMicroMap })),
@@ -30,6 +50,7 @@ interface Props {
   isBookmarked: boolean;
   onToggleBookmark: () => void;
   navigate: (path: string) => void;
+  sendToAnnotator: (text: string) => void;
   openContribute: (trigger: ContributionTrigger) => void;
 }
 
@@ -73,14 +94,26 @@ export function CharDetailPage(props: Props) {
   const [moeEntry, setMoeEntry] = useState<MoeEntry | null>(null);
   const [hakkaCertEntry, setHakkaCertEntry] = useState<HakkaCertEntry | null>(null);
   const [rec, setRec] = useState<CharRecord | null>(null);
+  const [homophones, setHomophones] = useState<Record<string, string[]>>({});
   const [filterText, setFilterText] = useState("");
   const [subgroupFilter, setSubgroupFilter] = useState<SubgroupFilter>("all");
   const [showAllCldf, setShowAllCldf] = useState(false);
+  const [showSecondary, setShowSecondary] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [readingFilter, setReadingFilter] = useState<string | null>(null);
+  const [mapColorMode, setMapColorMode] = useState<MapColorMode>("initial");
+  const [mapActiveBucket, setMapActiveBucket] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ lidx: number; seq: number } | null>(null);
   const mapSectionRef = useRef<HTMLElement>(null);
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
+
+  const copyText = (key: string, text: string) => {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 1600);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -95,9 +128,12 @@ export function CharDetailPage(props: Props) {
   useEffect(() => {
     let alive = true;
     setShowAllCldf(false);
+    setShowSecondary(false);
     setFilterText("");
     setSubgroupFilter("all");
     setFocusRequest(null);
+    setReadingFilter(null);
+    setMapActiveBucket(null);
     setMoeEntry(null);
     setHakkaCertEntry(null);
     loadCldfCharForms(props.char)
@@ -126,6 +162,57 @@ export function CharDetailPage(props: Props) {
     };
   }, [props.char]);
 
+  useEffect(() => {
+    setReadingFilter(null);
+    setMapActiveBucket(null);
+  }, [props.activeDialect]);
+
+  const activeDialectMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
+  const activeReadings = rec?.r?.[props.activeDialect] ?? [];
+
+  useEffect(() => {
+    let alive = true;
+    if (!props.coreCharsReady || activeReadings.length === 0) {
+      setHomophones({});
+      return;
+    }
+    searchClient
+      .getHomophones(props.activeDialect, activeReadings, props.char, 28)
+      .then((res) => {
+        if (alive) setHomophones(res);
+      })
+      .catch(() => {
+        if (alive) setHomophones({});
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.char, props.activeDialect, props.coreCharsReady, activeReadings.join("|")]);
+
+  const handleSelectReading = (raw: string | null) => {
+    const next = !raw || raw === readingFilter ? null : raw;
+    setReadingFilter(next);
+    if (!next) {
+      setMapActiveBucket(null);
+      return;
+    }
+    if (next === "__other") {
+      setMapActiveBucket(null);
+      return;
+    }
+    if (mapColorMode === "initial") {
+      setMapActiveBucket(extractHppOnsetToIpaBucket(next));
+    } else {
+      setMapActiveBucket(null);
+    }
+  };
+
+  const handleColorModeChange = (mode: MapColorMode) => {
+    setMapColorMode(mode);
+    setMapActiveBucket(null);
+  };
+
   const cpHex = props.char.codePointAt(0)?.toString(16).toUpperCase() ?? "";
   const mcLabels =
     locale === "en"
@@ -134,14 +221,15 @@ export function CharDetailPage(props: Props) {
         ? ["声母", "清浊", "摄", "等", "开合", "声调"]
         : ["聲母", "清濁", "攝", "等", "開合", "聲調"];
 
-  const activeDialectMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
-  const activeReadings = rec?.r?.[props.activeDialect] ?? [];
-  const activeFormatted = activeReadings.map((r) =>
-    formatHppSequence(r, props.notation, props.activeDialect, {
+  const mastheadReadings = activeReadings.map((r) => ({
+    raw: r,
+    display: formatHppSequence(r, props.notation, props.activeDialect, {
       nlFuzzy: props.nlFuzzy,
       toneValues: activeDialectMeta?.toneValues,
     }),
-  );
+  }));
+  const copyPronText = mastheadReadings.map((r) => r.display).join(" · ");
+  const activeReadingFilter = readingFilter && readingFilter !== "__other" ? readingFilter : null;
 
   const hakkaVariants = useMemo(() => {
     return generateHakkaVariants(props.char, 6).filter(
@@ -151,19 +239,49 @@ export function CharDetailPage(props: Props) {
 
   const showIpaContrast = !IPA_MODES.has(props.notation);
 
-  const { presentDialects, missingDialects } = useMemo(() => {
+  const { presentDialects, attestedChips, missingDialects } = useMemo(() => {
     const present: typeof props.manifest.dialects = [];
+    const attested: typeof props.manifest.dialects = [];
     const missing: typeof props.manifest.dialects = [];
     for (const dm of props.manifest.dialects) {
       const list = rec?.r?.[dm.slug] ?? [];
+      if (list.length > 0) attested.push(dm);
       if (list.length > 0 || dm.slug === props.activeDialect) {
         present.push(dm);
       } else {
         missing.push(dm);
       }
     }
-    return { presentDialects: present, missingDialects: missing };
+    return { presentDialects: present, attestedChips: attested, missingDialects: missing };
   }, [props.manifest.dialects, rec?.r, props.activeDialect]);
+
+  const charGlosses: GlossSource[] = useMemo(() => {
+    if (!rec || (!rec.zh && !rec.en)) return [];
+    const isGradeA = rec.g === "A";
+    return [
+      {
+        grade: isGradeA ? "A" : rec.g === "B" ? "B" : "C",
+        src: isGradeA
+          ? l("OpenHakka 詞義庫", "OpenHakka 词义库", "OpenHakka Glossary")
+          : l("核心字表簡釋", "核心字表简释", "Core character gloss"),
+        license: isGradeA ? "CC BY 4.0" : "CC BY-SA 4.0",
+        zh: rec.zh,
+        en: rec.en,
+        pos: rec.pos,
+        reg: rec.reg,
+      },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rec?.g, rec?.zh, rec?.en, rec?.pos, rec?.reg, locale]);
+
+  const { primaryGlosses, secondaryGlosses, isEnOnlyView, hasSubstantiveGloss } =
+    resolveGlossLayers({
+      glosses: charGlosses,
+      moeEntry,
+      hakkaCertEntry,
+      locale,
+      preferVerbatimOverUnverified: true,
+    });
 
   const compoundGroups = useMemo(() => {
     const cws = rec?.cw ?? [];
@@ -233,14 +351,24 @@ export function CharDetailPage(props: Props) {
     return [...map.values()];
   }, [cldfForms, props.manifest.cldfVarieties, props.notation, props.nlFuzzy]);
 
+  const queryText = filterText.trim().toLowerCase();
+  const explicitYearSearch = /\b(18|19|20)\d{2}\b/.test(queryText);
+
+  const displayVarieties = useMemo(() => {
+    if (explicitYearSearch) {
+      return groupedVarieties.map((g) => ({ ...g, foldedSnapshots: [] }));
+    }
+    return collapseTemporalVarieties(groupedVarieties);
+  }, [groupedVarieties, explicitYearSearch]);
+
   const subgroupCounts = useMemo(() => {
     const keys: SubgroupFilter[] = ["all", "core", "yuetai", "tingzhou", "taiwan", "island", "hist", "she"];
     const counts = new Map<SubgroupFilter, number>();
     for (const k of keys) {
-      counts.set(k, groupedVarieties.filter((g) => matchesSubgroup(g.v, k)).length);
+      counts.set(k, displayVarieties.filter((g) => matchesSubgroup(g.v, k)).length);
     }
     return counts;
-  }, [groupedVarieties]);
+  }, [displayVarieties]);
 
   const subgroupPills = (
     [
@@ -256,41 +384,41 @@ export function CharDetailPage(props: Props) {
   ).filter((pill) => pill.key === "all" || (subgroupCounts.get(pill.key) ?? 0) > 0);
 
   const filteredGroups = useMemo(() => {
-    const q = filterText.trim().toLowerCase();
-    return groupedVarieties.filter((g) => {
+    return displayVarieties.filter((g) => {
       if (!matchesSubgroup(g.v, subgroupFilter)) return false;
-      if (!q) return true;
+      if (mapActiveBucket) {
+        const hitBucket = g.readings.some(
+          (r) => classifyFormBucket(r.val, r.ipa, mapColorMode, locale) === mapActiveBucket,
+        );
+        if (!hitBucket) return false;
+      }
+      if (!queryText) return true;
       return (
-        g.v.name.toLowerCase().includes(q) ||
-        g.v.loc.toLowerCase().includes(q) ||
-        g.v.subgroup.toLowerCase().includes(q) ||
+        g.v.name.toLowerCase().includes(queryText) ||
+        g.v.loc.toLowerCase().includes(queryText) ||
+        g.v.subgroup.toLowerCase().includes(queryText) ||
+        g.foldedSnapshots.some((s) => s.name.toLowerCase().includes(queryText)) ||
         g.readings.some(
           (r) =>
-            r.display.toLowerCase().includes(q) ||
-            r.val.toLowerCase().includes(q) ||
-            r.ipa.toLowerCase().includes(q),
+            r.display.toLowerCase().includes(queryText) ||
+            r.val.toLowerCase().includes(queryText) ||
+            r.ipa.toLowerCase().includes(queryText),
         )
       );
     });
-  }, [groupedVarieties, subgroupFilter, filterText]);
+  }, [displayVarieties, subgroupFilter, mapActiveBucket, mapColorMode, locale, queryText]);
 
   const filteredReadingCount = useMemo(
     () => filteredGroups.reduce((sum, g) => sum + g.readings.length, 0),
     [filteredGroups],
   );
 
+  const hasActiveListFilter = Boolean(queryText || subgroupFilter !== "all" || mapActiveBucket);
   const visibleGroups =
-    filterText.trim() || subgroupFilter !== "all" || showAllCldf
+    hasActiveListFilter || showAllCldf
       ? filteredGroups
       : filteredGroups.slice(0, INITIAL_CLDF_COUNT);
   const hiddenCount = Math.max(0, filteredGroups.length - visibleGroups.length);
-
-  const mcTooltip = rec?.mp
-    ? rec.mp
-        .map((val, i) => (val ? `${mcLabels[i]}：${val}` : ""))
-        .filter(Boolean)
-        .join(" · ")
-    : undefined;
 
   const focusVarietyOnMap = (g: GroupedVariety) => {
     if (!g.hasCoords) return;
@@ -298,399 +426,693 @@ export function CharDetailPage(props: Props) {
     mapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
-  return (
-    <div className="min-h-[calc(100vh-150px)] bg-paper-elevated">
-      <article className="mx-auto grid max-w-[1160px] items-start gap-10 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[224px_1fr]">
-        {/* Left Borderless Glyph Rail (scrolls naturally with main column) */}
-        <aside className="space-y-6">
-          <div className="text-center space-y-2.5">
-            <div className="select-all font-serif text-[112px] font-normal leading-none text-ink sm:text-[124px]">
-              {props.char}
-            </div>
-            {activeFormatted.length > 0 && (
-              <div className="space-y-0.5">
-                <div className="font-ipa text-[18px] font-medium text-seal leading-snug">
-                  {activeFormatted.join(" · ")}
-                </div>
-                {activeDialectMeta && (
-                  <div className="text-[11px] text-ink-muted">
-                    {formatDialectName(activeDialectMeta, locale)}
-                  </div>
-                )}
-              </div>
-            )}
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+  const openContributeReading = () =>
+    props.openContribute({
+      mode: "char-correction",
+      headword: props.char,
+      dialect: props.activeDialect,
+      currentReading: rec?.r?.[props.activeDialect]?.[0] ?? rec?.r?.huiyang?.[0] ?? "",
+    });
+
+  const openContributeGloss = () =>
+    props.openContribute({
+      mode: "new-gloss",
+      headword: props.char,
+      dialect: props.activeDialect,
+      currentReading: rec?.r?.[props.activeDialect]?.[0] ?? rec?.r?.huiyang?.[0] ?? "",
+    });
+
+  const bibtex = `@misc{openhakka_char_${cpHex},
+  author = {{OpenHakka / HakkaCL Contributors}},
+  title = {${props.char} (U+${cpHex}) — OpenHakka Open Dictionary},
+  year = {2026},
+  url = {https://openhakka.com/char/${encodeURIComponent(props.char)}}
+}`;
+
+  const homophoneEntries = useMemo(
+    () =>
+      activeReadings
+        .filter((r) => (homophones[r]?.length ?? 0) > 0)
+        .map((r) => ({ reading: r, chars: homophones[r] })),
+    [activeReadings, homophones],
+  );
+
+  const hasCompounds = Boolean(rec?.cw && rec.cw.length > 0);
+  const hasHomophones = homophoneEntries.length > 0;
+  const hasCldf = cldfForms.length > 0;
+  const dialectsFirst = !hasSubstantiveGloss && Boolean(rec?.mc || presentDialects.length > 0);
+
+  const tocItems: EntryTocItem[] = [];
+  if (dialectsFirst) {
+    tocItems.push({ id: "dialects", label: t.dialectMatrixTitle });
+    if (hasCompounds) tocItems.push({ id: "compounds", label: t.compoundsTitle });
+    tocItems.push({ id: "glosses", label: t.glossTitle });
+  } else {
+    tocItems.push({ id: "glosses", label: t.glossTitle });
+    if (hasCompounds) tocItems.push({ id: "compounds", label: t.compoundsTitle });
+    tocItems.push({ id: "dialects", label: t.dialectMatrixTitle });
+  }
+  if (hasHomophones) tocItems.push({ id: "homophones", label: t.homophonesTitle });
+  if (hasCldf) tocItems.push({ id: "cldf", label: t.microMapTitle });
+
+  const metaInline = (
+    <>
+      {rec?.s && rec.s !== props.char && (
+        <span className="text-sm text-ink-muted">
+          （{l("簡", "简", "Simp.")}：
+          <button
+            type="button"
+            onClick={() => props.navigate(`/char/${encodeURIComponent(rec.s!)}`)}
+            className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+          >
+            {rec.s}
+          </button>
+          ）
+        </span>
+      )}
+      {rec?.t && rec.t !== props.char && (
+        <span className="text-sm text-ink-muted">
+          （{l("繁", "繁", "Trad.")}：
+          <button
+            type="button"
+            onClick={() => props.navigate(`/char/${encodeURIComponent(rec.t!)}`)}
+            className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+          >
+            {rec.t}
+          </button>
+          ）
+        </span>
+      )}
+      {hakkaVariants.length > 0 && (
+        <span className="text-xs text-ink-muted">
+          {l("異體", "异体", "Var.")}：
+          {hakkaVariants.map((v, i) => (
+            <span key={v}>
+              {i > 0 && " · "}
               <button
                 type="button"
-                onClick={props.onToggleBookmark}
-                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] transition-colors ${
-                  props.isBookmarked
-                    ? "border-seal/40 bg-seal-soft text-seal"
-                    : "border-paper-border text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
-                }`}
+                onClick={() => props.navigate(`/char/${encodeURIComponent(v)}`)}
+                className="font-serif text-sm text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
               >
-                <Bookmark className={`h-3 w-3 ${props.isBookmarked ? "fill-current" : ""}`} />
-                {props.isBookmarked ? t.savedBookmark : t.saveBookmark}
+                {v}
               </button>
-              <button
-                type="button"
-                onClick={() =>
-                  props.openContribute({
-                    mode: "char-correction",
-                    headword: props.char,
-                    dialect: props.activeDialect,
-                    currentReading: rec?.r?.[props.activeDialect]?.[0] ?? rec?.r?.huiyang?.[0] ?? "",
-                  })
-                }
-                className="inline-flex items-center gap-1 rounded-full border border-paper-border px-3 py-1 text-[11px] text-seal transition-colors hover:border-seal/40 hover:bg-seal-soft"
-              >
-                <Flag className="h-3 w-3" />
-                {l("糾音/補音", "纠音/补音", "Suggest reading")}
-              </button>
-            </div>
-          </div>
-
-          <dl className="divide-y divide-paper-border border-b border-t border-paper-border text-xs">
-            <div className="flex items-center justify-between py-2">
-              <dt className="text-ink-muted">{l("碼位", "码位", "Codepoint")}</dt>
-              <dd className="font-mono text-ink">U+{cpHex}</dd>
-            </div>
-            {rec?.s && rec.s !== props.char && (
-              <div className="flex items-center justify-between py-2">
-                <dt className="text-ink-muted">{l("簡體", "简体", "Simp.")}</dt>
-                <dd>
-                  <button
-                    type="button"
-                    onClick={() => props.navigate(`/char/${encodeURIComponent(rec.s!)}`)}
-                    className="font-serif text-sm text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                  >
-                    {rec.s}
-                  </button>
-                </dd>
-              </div>
-            )}
-            {rec?.t && rec.t !== props.char && (
-              <div className="flex items-center justify-between py-2">
-                <dt className="text-ink-muted">{l("繁體", "繁体", "Trad.")}</dt>
-                <dd>
-                  <button
-                    type="button"
-                    onClick={() => props.navigate(`/char/${encodeURIComponent(rec.t!)}`)}
-                    className="font-serif text-sm text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                  >
-                    {rec.t}
-                  </button>
-                </dd>
-              </div>
-            )}
-            {hakkaVariants.length > 0 && (
-              <div className="flex items-center justify-between gap-2 py-2">
-                <dt className="text-ink-muted shrink-0">{l("異體／通假", "异体／通假", "Variants")}</dt>
-                <dd className="flex flex-wrap justify-end gap-2">
-                  {hakkaVariants.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => props.navigate(`/char/${encodeURIComponent(v)}`)}
-                      className="font-serif text-sm text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </dd>
-              </div>
-            )}
-            {rec?.mc && (
-              <div className="flex items-center justify-between gap-2 py-2">
-                <dt className="text-ink-muted shrink-0">{l("《廣韻》", "《广韵》", "Guangyun")}</dt>
-                <dd className="flex flex-wrap items-center justify-end gap-1.5 text-right">
-                  <span className="font-serif font-medium text-seal" title={mcTooltip}>
-                    {rec.mc}
-                  </span>
-                  {rec.mcc && rec.mcc > 1 && (
-                    <span
-                      className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary"
-                      title={l(
-                        `《廣韻》共收 ${rec.mcc} 個小韻地位，此處列出主音地位`,
-                        `《广韵》共收 ${rec.mcc} 个小韵地位，此处列出主音地位`,
-                        `${rec.mcc} Guangyun positions total; primary position shown`,
-                      )}
-                    >
-                      {l(`共 ${rec.mcc} 音`, `共 ${rec.mcc} 音`, `${rec.mcc} pos.`)}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            )}
-          </dl>
-
-          {/* Compact 3x2 Middle Chinese breakdown */}
-          {rec?.mp && (
-            <div className="grid grid-cols-3 border border-paper-border rounded-lg overflow-hidden text-center">
-              {rec.mp.map((val, i) => {
-                const isLabialKaiheNa = i === 4 && !val && LABIAL_INITIALS.has(rec.mp![0]);
-                return (
-                  <div
-                    key={mcLabels[i]}
-                    className={`px-1.5 py-2 ${i >= 3 ? "border-t border-paper-border" : ""} ${
-                      i % 3 !== 0 ? "border-l border-paper-border" : ""
-                    }`}
-                    title={isLabialKaiheNa ? l("唇音傳統不計開合", "唇音传统不计开合", "Labials traditionally unmarked for rounding") : undefined}
-                  >
-                    <div className="text-[10px] text-ink-muted">{mcLabels[i]}</div>
-                    <div
-                      className={`font-serif text-xs ${
-                        isLabialKaiheNa ? "font-normal text-ink-muted" : "font-semibold text-ink"
-                      }`}
-                    >
-                      {isLabialKaiheNa ? l("不計", "不计", "n/a") : val || "—"}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            </span>
+          ))}
+        </span>
+      )}
+      <span className="font-mono text-xs text-ink-muted">U+{cpHex}</span>
+      {rec?.mc && (
+        <a
+          href="#dialects"
+          className="inline-flex items-baseline gap-1.5 font-serif text-sm font-medium text-seal underline-offset-4 hover:underline"
+        >
+          <span>《{l("廣韻", "广韵", "Guangyun")}》{rec.mc}</span>
+          {rec.mcc && rec.mcc > 1 && (
+            <span className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] font-normal text-ink-secondary">
+              {l(`共 ${rec.mcc} 音`, `共 ${rec.mcc} 音`, `${rec.mcc} pos.`)}
+            </span>
           )}
+        </a>
+      )}
+    </>
+  );
 
-          {(rec?.zh || rec?.en) && (
-            <div className="space-y-1 text-xs leading-relaxed">
-              {rec.zh && <p className="text-ink">{rec.zh}</p>}
-              {rec.en && <p className="text-ink-secondary">{rec.en}</p>}
-            </div>
-          )}
+  const glossesSection = (
+    <section id="glosses" className="scroll-mt-24">
+      <h2 className="border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+        {t.glossTitle}
+      </h2>
 
-          <ExternalCharLinks char={props.char} cpHex={cpHex} />
-        </aside>
-
-        {/* Right Main Phonology Column */}
-        <div className="min-w-0 space-y-10">
-          {/* 10+1 Core Dialects — focused phonological comparison */}
-          <section className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                {t.dialectMatrixTitle}
-              </h2>
-              <NotationPills notation={props.notation} setNotation={props.setNotation} />
-            </div>
-
-            <div className="overflow-x-auto rounded-lg border border-paper-border">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-paper-border bg-paper/70 text-[11px] text-ink-muted">
-                    <th className="px-4 py-2.5 font-medium">{l("方言腔", "方言腔", "Dialect")}</th>
-                    <th className="px-4 py-2.5 font-medium">{l("讀音", "读音", "Reading")}</th>
-                    <th className="px-4 py-2.5 font-medium">{l("本字調類", "本字调类", "Tone")}</th>
-                    {showIpaContrast && (
-                      <th className="hidden sm:table-cell px-4 py-2.5 font-medium">
-                        {l("IPA 對照", "IPA 对照", "IPA")}
-                      </th>
+      {primaryGlosses.length > 0 || moeEntry || hakkaCertEntry ? (
+        <div className="mt-5 space-y-5">
+          {primaryGlosses.map((gl, idx) => (
+            <div key={`${gl.src}-${idx}`} className="grid grid-cols-[26px_1fr] gap-2">
+              <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
+                {idx + 1}.
+              </span>
+              <div className="space-y-2">
+                {(gl.pos || gl.reg || (!gl.zh && gl.en && locale !== "en")) && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {gl.pos && (
+                      <span className="rounded border border-paper-borderStrong px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary">
+                        {gl.pos}
+                      </span>
                     )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-paper-border/70">
-                  {!props.coreCharsReady && !rec ? (
-                    <tr>
-                      <td colSpan={showIpaContrast ? 4 : 3} className="px-4 py-6 text-center text-xs text-ink-muted">
-                        {t.loadingIndex}
-                      </td>
-                    </tr>
-                  ) : (
-                    presentDialects.map((dm) => {
-                      const list = rec?.r?.[dm.slug] ?? [];
-                      const active = dm.slug === props.activeDialect;
-                      const toneDesc = describeReadingTones(list, dm.toneValues, locale);
-                      return (
-                        <tr
-                          key={dm.slug}
-                          onClick={() => props.setActiveDialect(dm.slug)}
-                          title={formatDialectNote(dm, locale)}
-                          className={`cursor-pointer transition-colors ${
-                            active ? "bg-seal-soft/50" : "hover:bg-paper/60"
-                          }`}
-                        >
-                          <td className="whitespace-nowrap px-4 py-2.5 font-medium text-ink">
-                            {formatDialectName(dm, locale)}
-                          </td>
-                          <td className="px-4 py-2.5 font-ipa text-[16px] text-seal">
-                            {list.length > 0 ? (
-                              list
-                                .map((r) =>
-                                  formatHppSequence(r, props.notation, dm.slug, {
-                                    nlFuzzy: props.nlFuzzy,
-                                    toneValues: dm.toneValues,
-                                  }),
-                                )
-                                .join(" · ")
-                            ) : (
-                              <span className="text-ink-muted">—</span>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-xs text-ink-secondary">
-                            {toneDesc || <span className="text-ink-muted">—</span>}
-                          </td>
-                          {showIpaContrast && (
-                            <td className="hidden sm:table-cell whitespace-nowrap px-4 py-2.5 font-ipa text-[13px] text-ink-muted">
-                              {list.length > 0
-                                ? list
-                                    .map((r) =>
-                                      formatHppSequence(r, "ipa_value", dm.slug, {
-                                        nlFuzzy: props.nlFuzzy,
-                                        toneValues: dm.toneValues,
-                                      }),
-                                    )
-                                    .join(" · ")
-                                : "—"}
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {rec && missingDialects.length > 0 && (
-              <p className="text-[11px] text-ink-muted">
-                {l(
-                  `未收錄（${missingDialects.length}）：`,
-                  `未收录（${missingDialects.length}）：`,
-                  `Unattested (${missingDialects.length}): `,
+                    {gl.reg && (
+                      <span className="rounded border border-paper-border px-1.5 py-0.5 text-[10px] text-ink-muted">
+                        {gl.reg}
+                      </span>
+                    )}
+                    {!gl.zh && gl.en && locale !== "en" && (
+                      <span className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                        EN
+                      </span>
+                    )}
+                  </div>
                 )}
-                {missingDialects.map((d) => formatDialectName(d, locale)).join(" · ")}
-              </p>
-            )}
-          </section>
+                {gl.zh && <p className="text-[16px] leading-relaxed text-ink">{gl.zh}</p>}
+                {gl.en && (
+                  <p
+                    className={`leading-relaxed ${
+                      gl.zh || locale === "en"
+                        ? "text-[14px] text-ink-secondary"
+                        : "text-[15px] text-ink-secondary"
+                    }`}
+                  >
+                    {gl.en}
+                  </p>
+                )}
+                {gl.grade === "A" && rec?.ex && (
+                  <blockquote className="space-y-0.5 border-l-2 border-paper-borderStrong pl-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="font-serif text-[17px] leading-relaxed text-ink">
+                        {rec.ex.hak}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => props.sendToAnnotator(rec.ex!.hak)}
+                        className="mt-1 shrink-0 text-[11px] text-ink-muted transition-colors hover:text-seal"
+                        title={t.openInAnnotator}
+                      >
+                        {t.navAnnotate} ↗
+                      </button>
+                    </div>
+                    {rec.ex.zh && <p className="text-sm text-ink-secondary">{rec.ex.zh}</p>}
+                    {rec.ex.en && <p className="text-xs italic text-ink-muted">{rec.ex.en}</p>}
+                  </blockquote>
+                )}
+                <div className="pt-0.5 text-[11px] text-ink-muted">
+                  {gl.src} · <span className="font-mono">{gl.license}</span>
+                </div>
+              </div>
+            </div>
+          ))}
 
           {moeEntry && (
-            <MoeVerbatimSection
-              entry={moeEntry}
-              navigate={props.navigate}
-              notation={props.notation}
-              nlFuzzy={props.nlFuzzy}
-              showHeading
-            />
+            <div className={primaryGlosses.length > 0 ? "border-t border-paper-border/60 pt-5" : ""}>
+              <MoeVerbatimSection
+                entry={moeEntry}
+                navigate={props.navigate}
+                notation={props.notation}
+                nlFuzzy={props.nlFuzzy}
+                requestedHeadword={props.char}
+                activeReadingFilter={activeReadingFilter}
+              />
+            </div>
           )}
 
           {hakkaCertEntry && (
-            <HakkaCertVerbatimSection
-              entry={hakkaCertEntry}
-              navigate={props.navigate}
-              notation={props.notation}
-              nlFuzzy={props.nlFuzzy}
-              requestedHeadword={props.char}
-              showHeading
-            />
-          )}
-
-          {/* 229-Variety Interactive Micro-Map */}
-          <section ref={mapSectionRef} className="space-y-3 scroll-mt-20">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                  {t.microMapTitle}
-                </h2>
-                {t.microMapSub && <p className="mt-1 text-xs text-ink-muted">{t.microMapSub}</p>}
-              </div>
-              <NotationPills notation={props.notation} setNotation={props.setNotation} />
-            </div>
-            <Suspense
-              fallback={
-                <div className="flex h-[380px] items-center justify-center rounded-xl border border-paper-border bg-paper text-xs text-ink-muted sm:h-[440px]">
-                  Loading map…
-                </div>
+            <div
+              className={
+                primaryGlosses.length > 0 || moeEntry
+                  ? "border-t border-paper-border/60 pt-5"
+                  : ""
               }
             >
-              <DialectMicroMap
-                varieties={props.manifest.cldfVarieties}
-                forms={cldfForms}
-                dark={props.dark}
+              <HakkaCertVerbatimSection
+                entry={hakkaCertEntry}
+                navigate={props.navigate}
                 notation={props.notation}
-                setNotation={props.setNotation}
                 nlFuzzy={props.nlFuzzy}
-                focusRequest={focusRequest}
-                onSelectVariety={(name) => {
-                  setSubgroupFilter("all");
-                  setFilterText(name);
-                }}
+                requestedHeadword={props.char}
+                showHeading={primaryGlosses.length === 0 && !moeEntry}
+                activeReadingFilter={activeReadingFilter}
               />
-            </Suspense>
-          </section>
+            </div>
+          )}
 
-          {/* Related Compounds — grouped by reading on polyphonic chars */}
-          {rec?.cw && rec.cw.length > 0 && (
-            <section className="border-t border-paper-border pt-6">
-              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                  {t.compoundsTitle}
-                </h2>
-                {compoundGroups && activeDialectMeta && (
-                  <span className="text-[11px] text-ink-muted">
-                    {l(
-                      `按${formatDialectName(activeDialectMeta, locale)}讀音分組`,
-                      `按${formatDialectName(activeDialectMeta, locale)}读音分组`,
-                      `Grouped by ${formatDialectName(activeDialectMeta, locale)} reading`,
-                    )}
-                  </span>
+          {isEnOnlyView && t.enOnlyNote && (
+            <p className="pl-[34px] text-xs text-ink-muted">
+              <button
+                type="button"
+                onClick={openContributeGloss}
+                className="underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+              >
+                {t.enOnlyNote}
+              </button>
+            </p>
+          )}
+
+          {secondaryGlosses.length > 0 && (
+            <div className="border-t border-paper-border/60 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowSecondary((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-xs text-ink-muted transition-colors hover:text-seal"
+              >
+                {showSecondary ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
                 )}
-              </div>
+                <span>{t.otherRefsLabel(secondaryGlosses.length)}</span>
+              </button>
 
-              {compoundGroups ? (
-                <div className="space-y-3">
-                  {compoundGroups.map((grp) => (
-                    <div
-                      key={grp.syl ?? "__other"}
-                      className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-4"
-                    >
-                      <span className="w-fit shrink-0 rounded-full border border-paper-border bg-paper px-2.5 py-0.5 font-ipa text-xs font-medium text-seal">
-                        {grp.syl
-                          ? formatHppSequence(grp.syl, props.notation, props.activeDialect, {
-                              nlFuzzy: props.nlFuzzy,
-                              toneValues: activeDialectMeta?.toneValues,
-                            })
-                          : l("其他", "其他", "Other")}
-                      </span>
-                      <div className="flex flex-wrap gap-x-5 gap-y-1.5">
-                        {grp.words.map((cw) => (
-                          <button
-                            key={cw}
-                            type="button"
-                            onClick={() => props.navigate(`/word/${encodeURIComponent(cw)}`)}
-                            className="font-serif text-lg text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                          >
-                            {cw}
-                          </button>
-                        ))}
+              {showSecondary && (
+                <div className="mt-3 space-y-3 pl-5 text-sm">
+                  {secondaryGlosses.map((gl, idx) => (
+                    <div key={`sec-${gl.src}-${idx}`} className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
+                        <span className="font-medium text-ink-secondary">{gl.src}</span>
+                        <span className="font-mono text-[10px]">{gl.license}</span>
                       </div>
+                      {gl.zh && <p className="leading-relaxed text-ink-secondary">{gl.zh}</p>}
+                      {gl.en && <p className="leading-relaxed text-ink-secondary/90">{gl.en}</p>}
                     </div>
                   ))}
                 </div>
-              ) : (
-                <div className="flex flex-wrap gap-x-5 gap-y-2">
-                  {rec.cw.map((cw) => (
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="mt-4 flex flex-wrap items-center gap-3 text-sm text-ink-muted">
+          <span>{t.noGlossYet}</span>
+          <button
+            type="button"
+            onClick={openContributeGloss}
+            className="text-xs text-seal underline decoration-paper-borderStrong underline-offset-4 hover:decoration-seal"
+          >
+            {t.reviewSubmit}
+          </button>
+        </p>
+      )}
+    </section>
+  );
+
+  const compoundsSection = hasCompounds ? (
+    <section id="compounds" className="scroll-mt-24">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-paper-border pb-2">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+          {t.compoundsTitle}
+        </h2>
+        {compoundGroups && activeDialectMeta && (
+          <span className="text-[11px] text-ink-muted">
+            {l(
+              `按${formatDialectName(activeDialectMeta, locale)}讀音分組`,
+              `按${formatDialectName(activeDialectMeta, locale)}读音分组`,
+              `Grouped by ${formatDialectName(activeDialectMeta, locale)} reading`,
+            )}
+          </span>
+        )}
+      </div>
+
+      {compoundGroups ? (
+        <div className="mt-4 space-y-4">
+          {/* Interactive reading cross-filter pills synced with Masthead & MicroMap */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => handleSelectReading(null)}
+              className={`rounded-full border px-2.5 py-0.5 transition-colors ${
+                !readingFilter
+                  ? "border-seal/50 bg-seal-soft font-medium text-seal"
+                  : "border-paper-border bg-paper text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+              }`}
+            >
+              {l("全部", "全部", "All")}
+              <span className="ml-1 font-mono text-[10px] opacity-75">{rec!.cw!.length}</span>
+            </button>
+            {compoundGroups.map((grp) => {
+              const key = grp.syl ?? "__other";
+              const active = readingFilter === key;
+              const label = grp.syl
+                ? formatHppSequence(grp.syl, props.notation, props.activeDialect, {
+                    nlFuzzy: props.nlFuzzy,
+                    toneValues: activeDialectMeta?.toneValues,
+                  })
+                : l("其他", "其他", "Other");
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => handleSelectReading(key)}
+                  className={`rounded-full border px-2.5 py-0.5 transition-colors ${
+                    active
+                      ? "border-seal/50 bg-seal-soft font-medium text-seal"
+                      : "border-paper-border bg-paper text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                  }`}
+                >
+                  <span className={grp.syl ? "font-ipa" : ""}>{label}</span>
+                  <span className="ml-1 font-mono text-[10px] opacity-75">{grp.words.length}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-3">
+            {compoundGroups
+              .filter((grp) => !readingFilter || (grp.syl ?? "__other") === readingFilter)
+              .map((grp) => (
+                <div
+                  key={grp.syl ?? "__other"}
+                  className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-4"
+                >
+                  <span className="w-fit shrink-0 rounded-full border border-paper-border bg-paper px-2.5 py-0.5 font-ipa text-xs font-medium text-seal">
+                    {grp.syl
+                      ? formatHppSequence(grp.syl, props.notation, props.activeDialect, {
+                          nlFuzzy: props.nlFuzzy,
+                          toneValues: activeDialectMeta?.toneValues,
+                        })
+                      : l("其他", "其他", "Other")}
+                  </span>
+                  <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+                    {grp.words.map((cw) => (
+                      <button
+                        key={cw}
+                        type="button"
+                        onClick={() => props.navigate(`/word/${encodeURIComponent(cw)}`)}
+                        className="font-serif text-lg text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                      >
+                        {cw}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      ) : (
+        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+          {rec!.cw!.map((cw) => (
+            <button
+              key={cw}
+              type="button"
+              onClick={() => props.navigate(`/word/${encodeURIComponent(cw)}`)}
+              className="font-serif text-lg text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+            >
+              {cw}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  ) : null;
+
+  const dialectsSection = (
+    <section id="dialects" className="scroll-mt-24">
+      <h2 className="border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+        {t.dialectMatrixTitle}
+      </h2>
+
+      {/* Inline Middle Chinese Historical Anchor Strip */}
+      {rec?.mc && rec.mp && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-paper-border/70 py-3">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="font-serif text-sm font-semibold text-seal">
+              《{l("廣韻", "广韵", "Guangyun")}》{rec.mc}
+            </span>
+            {rec.mcc && rec.mcc > 1 && (
+              <span
+                className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary"
+                title={l(
+                  `《廣韻》共收 ${rec.mcc} 個小韻地位，此處列出主音地位`,
+                  `《广韵》共收 ${rec.mcc} 个小韵地位，此处列出主音地位`,
+                  `${rec.mcc} Guangyun positions total; primary position shown`,
+                )}
+              >
+                {l(`共 ${rec.mcc} 音`, `共 ${rec.mcc} 音`, `${rec.mcc} pos.`)}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {rec.mp.map((val, i) => {
+              const isLabialKaiheNa = i === 4 && !val && LABIAL_INITIALS.has(rec.mp![0]);
+              return (
+                <span
+                  key={mcLabels[i]}
+                  title={
+                    isLabialKaiheNa
+                      ? l(
+                          "唇音傳統不計開合",
+                          "唇音传统不计开合",
+                          "Labials traditionally unmarked for rounding",
+                        )
+                      : undefined
+                  }
+                >
+                  <span className="text-ink-muted">{mcLabels[i]}</span>{" "}
+                  <span
+                    className={`font-serif ${
+                      isLabialKaiheNa ? "text-ink-muted" : "font-medium text-ink"
+                    }`}
+                  >
+                    {isLabialKaiheNa ? l("不計", "不计", "n/a") : val || "—"}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Flat jyut.net-style hairline table matching WordDetailPage */}
+      <div className="mt-1 overflow-x-auto">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-paper-border text-[11px] text-ink-muted">
+              <th className="py-2.5 pr-4 font-medium">{l("方言腔", "方言腔", "Dialect")}</th>
+              <th className="py-2.5 pr-4 font-medium">{l("讀音", "读音", "Reading")}</th>
+              <th className="py-2.5 pr-4 font-medium">{l("本字調類", "本字调类", "Tone")}</th>
+              {showIpaContrast && (
+                <th className="hidden py-2.5 font-medium sm:table-cell">
+                  {l("IPA 對照", "IPA 对照", "IPA")}
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-paper-border/70">
+            {!props.coreCharsReady && !rec ? (
+              <tr>
+                <td
+                  colSpan={showIpaContrast ? 4 : 3}
+                  className="py-6 text-center text-xs text-ink-muted"
+                >
+                  {t.loadingIndex}
+                </td>
+              </tr>
+            ) : (
+              presentDialects.map((dm) => {
+                const list = rec?.r?.[dm.slug] ?? [];
+                const active = dm.slug === props.activeDialect;
+                const toneDesc = describeReadingTones(list, dm.toneValues, locale);
+                return (
+                  <tr
+                    key={dm.slug}
+                    onClick={() => props.setActiveDialect(dm.slug)}
+                    title={formatDialectNote(dm, locale)}
+                    className={`cursor-pointer transition-colors ${
+                      active ? "bg-seal-soft/50" : "hover:bg-paper"
+                    }`}
+                  >
+                    <td className="whitespace-nowrap py-2.5 pr-4 font-medium text-ink">
+                      {formatDialectName(dm, locale)}
+                    </td>
+                    <td className="py-2.5 pr-4 font-ipa text-[15px] text-seal">
+                      {list.length > 0 ? (
+                        list
+                          .map((r) =>
+                            formatHppSequence(r, props.notation, dm.slug, {
+                              nlFuzzy: props.nlFuzzy,
+                              toneValues: dm.toneValues,
+                            }),
+                          )
+                          .join(" · ")
+                      ) : (
+                        <span className="text-ink-muted">—</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-xs text-ink-secondary">
+                      {toneDesc || <span className="text-ink-muted">—</span>}
+                    </td>
+                    {showIpaContrast && (
+                      <td className="hidden whitespace-nowrap py-2.5 font-ipa text-[13px] text-ink-muted sm:table-cell">
+                        {list.length > 0
+                          ? list
+                              .map((r) =>
+                                formatHppSequence(r, "ipa_value", dm.slug, {
+                                  nlFuzzy: props.nlFuzzy,
+                                  toneValues: dm.toneValues,
+                                }),
+                              )
+                              .join(" · ")
+                          : "—"}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {rec && missingDialects.length > 0 && (
+        <p className="mt-3 text-[11px] text-ink-muted">
+          {l(
+            `未收錄（${missingDialects.length}）：`,
+            `未收录（${missingDialects.length}）：`,
+            `Unattested (${missingDialects.length}): `,
+          )}
+          {missingDialects.map((d) => formatDialectName(d, locale)).join(" · ")}
+        </p>
+      )}
+    </section>
+  );
+
+  return (
+    <EntryLayout
+      tocItems={tocItems}
+      isBookmarked={props.isBookmarked}
+      onToggleBookmark={props.onToggleBookmark}
+      onSendToAnnotator={() => props.sendToAnnotator(rec?.ex?.hak || props.char)}
+      onCopyBibtex={() => copyText("bib", bibtex)}
+      copiedBibtex={copiedKey === "bib"}
+      reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
+      onReport={openContributeReading}
+      externalLinks={<ExternalCharLinks char={props.char} cpHex={cpHex} />}
+      mobileFooter={<ExternalCharLinks char={props.char} cpHex={cpHex} compactMobile />}
+    >
+      <EntryMasthead
+        headword={props.char}
+        size="char"
+        metaInline={metaInline}
+        activeDialectLabel={
+          activeDialectMeta ? formatDialectName(activeDialectMeta, locale) : props.activeDialect
+        }
+        readings={mastheadReadings}
+        interactiveReadings={activeReadings.length > 1}
+        selectedReading={activeReadingFilter}
+        onSelectReading={handleSelectReading}
+        primaryHppSubtitle={activeReadings.join(" · ")}
+        notation={props.notation}
+        setNotation={props.setNotation}
+        onCopyPron={() => copyText("pron", copyPronText)}
+        copiedPron={copiedKey === "pron"}
+        dialectChips={attestedChips.map((dm) => ({
+          meta: dm,
+          hpps: rec?.r?.[dm.slug] ?? [],
+        }))}
+        hideDialectStrip={dialectsFirst}
+        activeDialect={props.activeDialect}
+        onSelectDialect={props.setActiveDialect}
+        nlFuzzy={props.nlFuzzy}
+        locale={locale}
+        isBookmarked={props.isBookmarked}
+        onToggleBookmark={props.onToggleBookmark}
+        onSendToAnnotator={() => props.sendToAnnotator(rec?.ex?.hak || props.char)}
+        onCopyBibtex={() => copyText("bib", bibtex)}
+        copiedBibtex={copiedKey === "bib"}
+        reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
+        onReport={openContributeReading}
+      />
+
+      {dialectsFirst ? (
+        <>
+          {dialectsSection}
+          {compoundsSection}
+          {glossesSection}
+        </>
+      ) : (
+        <>
+          {glossesSection}
+          {compoundsSection}
+          {dialectsSection}
+        </>
+      )}
+
+      {/* Zero-cost Homophones section */}
+      {hasHomophones && (
+        <section id="homophones" className="scroll-mt-24 space-y-3 border-t border-paper-border pt-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+              {t.homophonesTitle}
+            </h2>
+            {activeDialectMeta && (
+              <span className="text-[11px] text-ink-muted">
+                {formatDialectName(activeDialectMeta, locale)}
+              </span>
+            )}
+          </div>
+          <div className="space-y-3">
+            {homophoneEntries.map(({ reading, chars }) => (
+              <div
+                key={reading}
+                className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-4"
+              >
+                <span className="w-fit shrink-0 rounded-full border border-paper-border bg-paper px-2.5 py-0.5 font-ipa text-xs font-medium text-seal">
+                  {formatHppSequence(reading, props.notation, props.activeDialect, {
+                    nlFuzzy: props.nlFuzzy,
+                    toneValues: activeDialectMeta?.toneValues,
+                  })}
+                </span>
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                  {chars.map((hch) => (
                     <button
-                      key={cw}
+                      key={hch}
                       type="button"
-                      onClick={() => props.navigate(`/word/${encodeURIComponent(cw)}`)}
+                      onClick={() => props.navigate(`/char/${encodeURIComponent(hch)}`)}
                       className="font-serif text-lg text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
                     >
-                      {cw}
+                      {hch}
                     </button>
                   ))}
                 </div>
-              )}
-            </section>
-          )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
-          {/* All CLDF Varieties — aggregated per unique point with subgroup pills & table->map link */}
-          <section className="space-y-3">
+      {/* 231-Variety Interactive Micro-Map + Reflex Distribution Bar + Folded CLDF Table */}
+      {hasCldf && (
+        <section
+          id="cldf"
+          ref={mapSectionRef}
+          className="scroll-mt-24 space-y-4 border-t border-paper-border pt-6"
+        >
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+              {t.microMapTitle}
+            </h2>
+            {t.microMapSub && <p className="mt-1 text-xs text-ink-muted">{t.microMapSub}</p>}
+          </div>
+
+          <Suspense
+            fallback={
+              <div className="flex h-[380px] items-center justify-center rounded-xl border border-paper-border bg-paper text-xs text-ink-muted sm:h-[440px]">
+                Loading map…
+              </div>
+            }
+          >
+            <DialectMicroMap
+              varieties={props.manifest.cldfVarieties}
+              forms={cldfForms}
+              dark={props.dark}
+              notation={props.notation}
+              setNotation={props.setNotation}
+              nlFuzzy={props.nlFuzzy}
+              colorMode={mapColorMode}
+              onColorModeChange={handleColorModeChange}
+              activeBucket={mapActiveBucket}
+              onActiveBucketChange={setMapActiveBucket}
+              focusRequest={focusRequest}
+              onSelectVariety={(name) => {
+                setSubgroupFilter("all");
+                setFilterText(name);
+              }}
+            />
+          </Suspense>
+
+          <div className="space-y-3 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
                 {l(
                   `${t.allVarietiesTitle} · ${filteredGroups.length} 點（${filteredReadingCount} 條讀音）`,
                   `${t.allVarietiesTitle} · ${filteredGroups.length} 点（${filteredReadingCount} 条读音）`,
                   `${t.allVarietiesTitle} · ${filteredGroups.length} points (${filteredReadingCount} readings)`,
                 )}
-              </h2>
+              </h3>
               <input
                 type="search"
                 value={filterText}
@@ -721,101 +1143,140 @@ export function CharDetailPage(props: Props) {
                     </button>
                   );
                 })}
+                {mapActiveBucket && (
+                  <button
+                    type="button"
+                    onClick={() => setMapActiveBucket(null)}
+                    className="rounded-full border border-seal/50 bg-seal-soft px-2.5 py-0.5 font-medium text-seal transition-colors hover:opacity-80"
+                  >
+                    <span className="font-ipa">{mapActiveBucket}</span> ×
+                  </button>
+                )}
               </div>
             )}
 
-            <div className="overflow-hidden rounded-lg border border-paper-border">
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-paper-border bg-paper/70 text-ink-muted">
-                      <th className="px-4 py-2.5 font-medium">{l("方言點", "方言点", "Variety")}</th>
-                      <th className="px-4 py-2.5 font-medium">{l("地區 / 支系", "地区 / 支系", "Region / Subgroup")}</th>
-                      <th className="px-4 py-2.5 font-medium">{l("讀音", "读音", "Reading")}</th>
-                      <th className="px-4 py-2.5 font-medium">{l("年份", "年份", "Year")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-paper-border/60">
-                    {visibleGroups.map((g) => {
-                      const isFocused = focusRequest?.lidx === g.lidx;
-                      return (
-                        <tr
-                          key={g.lidx}
-                          onClick={() => focusVarietyOnMap(g)}
-                          className={`${g.hasCoords ? "cursor-pointer" : ""} transition-colors ${
-                            isFocused ? "bg-seal-soft/45" : "hover:bg-paper/60"
-                          }`}
-                          title={g.hasCoords ? l("點擊在地圖上定位", "点击在地图上定位", "Click to locate on map") : undefined}
-                        >
-                          <td className="whitespace-nowrap px-4 py-2 font-medium text-ink">
-                            <span className="inline-flex items-center gap-1">
-                              {g.hasCoords && <MapPin className="h-3 w-3 shrink-0 text-ink-muted/70" />}
-                              <span>{g.v.name}</span>
+            {/* Flat hairline CLDF table (temporal snapshots folded cleanly) */}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-paper-border text-[11px] text-ink-muted">
+                    <th className="py-2.5 pr-4 font-medium">
+                      {l("方言點", "方言点", "Variety")}
+                    </th>
+                    <th className="py-2.5 pr-4 font-medium">
+                      {l("地區 / 支系", "地区 / 支系", "Region / Subgroup")}
+                    </th>
+                    <th className="py-2.5 pr-4 font-medium">
+                      {l("讀音", "读音", "Reading")}
+                    </th>
+                    <th className="py-2.5 font-medium">{l("年份", "年份", "Year")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-paper-border/60">
+                  {visibleGroups.map((g) => {
+                    const isFocused = focusRequest?.lidx === g.lidx;
+                    const foldedYears = g.foldedSnapshots
+                      .map((s) => (s.year ? String(s.year) : s.name))
+                      .join(" · ");
+                    return (
+                      <tr
+                        key={g.lidx}
+                        onClick={() => focusVarietyOnMap(g)}
+                        className={`${g.hasCoords ? "cursor-pointer" : ""} transition-colors ${
+                          isFocused ? "bg-seal-soft/45" : "hover:bg-paper"
+                        }`}
+                        title={
+                          g.hasCoords
+                            ? l(
+                                "點擊在地圖上定位",
+                                "点击在地图上定位",
+                                "Click to locate on map",
+                              )
+                            : undefined
+                        }
+                      >
+                        <td className="whitespace-nowrap py-2.5 pr-4 font-medium text-ink">
+                          <span className="inline-flex items-center gap-1">
+                            {g.hasCoords && (
+                              <MapPin className="h-3 w-3 shrink-0 text-ink-muted/70" />
+                            )}
+                            <span>{g.v.name}</span>
+                          </span>
+                          {g.v.isHist && (
+                            <span className="ml-1.5 rounded bg-ochre-soft px-1 text-[9px] text-ochre">
+                              {l("歷史", "历史", "Hist.")}
                             </span>
-                            {g.v.isHist && (
-                              <span className="ml-1.5 rounded bg-ochre-soft px-1 text-[9px] text-ochre">
-                                {l("歷史", "历史", "Hist.")}
-                              </span>
-                            )}
-                            {g.v.isShe && (
-                              <span className="ml-1.5 rounded bg-malachite-soft px-1 text-[9px] text-malachite">
-                                {l("畬", "畲", "She")}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2 text-ink-muted">{g.v.loc || g.v.subgroup}</td>
-                          <td className="px-4 py-2">
-                            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                              {g.readings.map((r, idx) => {
-                                const rawRef = !IPA_MODES.has(props.notation) ? r.val || r.ipa : r.ipa;
-                                const strippedVal = stripTone(r.val).replace(/\s+/g, "");
-                                const showRef = !IPA_MODES.has(props.notation)
-                                  ? Boolean(rawRef) && rawRef !== r.display
-                                  : Boolean(r.ipa) && r.ipa.replace(/\s+/g, "") !== strippedVal;
-                                return (
-                                  <span key={`${r.val}-${r.ipa}-${idx}`} className="inline-flex items-baseline gap-1">
-                                    <span className="font-ipa text-[13px] font-medium text-seal">
-                                      {r.display}
-                                    </span>
-                                    {showRef && (
-                                      <span className="font-ipa text-[11px] text-ink-muted">/{rawRef}/</span>
-                                    )}
-                                  </span>
-                                );
-                              })}
+                          )}
+                          {g.v.isShe && (
+                            <span className="ml-1.5 rounded bg-malachite-soft px-1 text-[9px] text-malachite">
+                              {l("畬", "畲", "She")}
+                            </span>
+                          )}
+                          {foldedYears && (
+                            <div className="mt-0.5 pl-4 text-[10px] font-normal text-ink-muted">
+                              {l(`另見 ${foldedYears}`, `另见 ${foldedYears}`, `Also ${foldedYears}`)}
                             </div>
-                          </td>
-                          <td className="px-4 py-2 font-mono text-ink-muted">{g.v.year ?? "—"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {!filterText.trim() && subgroupFilter === "all" && filteredGroups.length > INITIAL_CLDF_COUNT && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllCldf((v) => !v)}
-                  className="flex w-full items-center justify-center gap-1.5 border-t border-paper-border bg-paper/50 py-2.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-paper-warm hover:text-seal"
-                >
-                  {showAllCldf ? (
-                    <>
-                      <ChevronUp className="h-3.5 w-3.5" />
-                      {t.showLessVarieties}
-                    </>
-                  ) : (
-                    <>
-                      <ChevronDown className="h-3.5 w-3.5" />
-                      {t.showMoreVarieties(hiddenCount)}
-                    </>
-                  )}
-                </button>
-              )}
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-4 text-ink-muted">
+                          {g.v.loc || g.v.subgroup}
+                        </td>
+                        <td className="py-2.5 pr-4">
+                          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                            {g.readings.map((r, idx) => {
+                              const rawRef = !IPA_MODES.has(props.notation) ? r.val || r.ipa : r.ipa;
+                              const strippedVal = stripTone(r.val).replace(/\s+/g, "");
+                              const showRef = !IPA_MODES.has(props.notation)
+                                ? Boolean(rawRef) && rawRef !== r.display
+                                : Boolean(r.ipa) && r.ipa.replace(/\s+/g, "") !== strippedVal;
+                              return (
+                                <span
+                                  key={`${r.val}-${r.ipa}-${idx}`}
+                                  className="inline-flex items-baseline gap-1"
+                                >
+                                  <span className="font-ipa text-[13px] font-medium text-seal">
+                                    {r.display}
+                                  </span>
+                                  {showRef && (
+                                    <span className="font-ipa text-[11px] text-ink-muted">
+                                      /{rawRef}/
+                                    </span>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </td>
+                        <td className="py-2.5 font-mono text-ink-muted">{g.v.year ?? "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </section>
-        </div>
-      </article>
-    </div>
+
+            {!hasActiveListFilter && filteredGroups.length > INITIAL_CLDF_COUNT && (
+              <button
+                type="button"
+                onClick={() => setShowAllCldf((v) => !v)}
+                className="flex w-full items-center justify-center gap-1.5 border-t border-paper-border py-2.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-paper hover:text-seal"
+              >
+                {showAllCldf ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" />
+                    {t.showLessVarieties}
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                    {t.showMoreVarieties(hiddenCount)}
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+    </EntryLayout>
   );
 }
