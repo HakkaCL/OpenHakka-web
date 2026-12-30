@@ -11,6 +11,14 @@ interface Props {
   requestedHeadword?: string;
 }
 
+const CERT_SHORT_TAG: Record<string, string> = {
+  四縣: "四",
+  海陸: "海",
+  大埔: "大",
+  饒平: "平",
+  詔安: "安",
+};
+
 const CERT_EXAMPLE_RE = /(?:\r?\n\s*|\s+)例如[：:]\s*/;
 
 /**
@@ -47,6 +55,7 @@ export function HakkaCertVerbatimSection({
         </h2>
       )}
 
+      {/* Verbatim groups — aligned identically with MoeVerbatimSection & #glosses */}
       <div className="space-y-5">
         {entry.items.map((group, gIdx) => {
           const activeRow =
@@ -55,110 +64,98 @@ export function HakkaCertVerbatimSection({
           const gxParts = activeRow.gx ? splitCertGlossExample(activeRow.gx) : null;
           const glossText = activeRow.g ?? gxParts?.gloss ?? "";
           const exampleText = activeRow.e ?? gxParts?.example ?? "";
+          const metaLine = [
+            group.lv,
+            activeRow.cat,
+            activeRow.hw !== entry.title ? `原詞目：${activeRow.hw}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ");
 
           return (
             <div
               key={`${group.lv}-${group.no}-${gIdx}`}
-              className="grid grid-cols-[26px_1fr] gap-2"
+              className={
+                gIdx > 0 ? "border-t border-paper-border/60 pt-4 space-y-4" : "space-y-4"
+              }
             >
-              <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
-                {gIdx + 1}.
-              </span>
-              <div className="space-y-2.5">
-                {/* Clickable 5-dialect verbatim reading strip */}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                  {group.rows.map((row) => {
-                    const selected = row.d === activeRow.d;
-                    return (
-                      <button
-                        key={`${group.lv}-${group.no}-${row.d}`}
-                        type="button"
-                        onClick={() => setActiveDialect(row.d)}
-                        className="inline-flex items-center gap-1.5 text-left transition-opacity hover:opacity-80"
-                        title={`${row.hw} · ${row.py}`}
-                      >
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium leading-none ${
-                            selected
-                              ? "bg-seal text-white"
-                              : "bg-paper-warm text-ink-secondary"
-                          }`}
-                        >
-                          {row.d}
-                        </span>
-                        <span
-                          className={`font-ipa text-[14px] ${
-                            selected ? "font-semibold text-seal" : "text-ink"
-                          }`}
-                        >
-                          {formatHakkaCertReading(row.d, row.py, notation, nlFuzzy)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Metadata pills: level, POS, category, and verbatim source headword if different */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-secondary">
-                    {group.lv}
-                  </span>
-                  {activeRow.pos?.map((p) => (
-                    <span
-                      key={p}
-                      className="rounded border border-paper-borderStrong px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-secondary"
+              {/* Flush-left 5-dialect strip — matches MoeVerbatimSection muted badges */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                {group.rows.map((row) => {
+                  const selected = row.d === activeRow.d;
+                  return (
+                    <button
+                      key={`${group.lv}-${group.no}-${row.d}`}
+                      type="button"
+                      onClick={() => setActiveDialect(row.d)}
+                      className="inline-flex items-center gap-1.5 text-left transition-opacity hover:opacity-80"
+                      title={`${row.d} · ${row.hw} · ${row.py}`}
                     >
-                      {p}
-                    </span>
-                  ))}
-                  {activeRow.cat && (
-                    <span className="rounded border border-paper-border px-1.5 py-0.5 text-[10px] leading-none text-ink-muted">
-                      {activeRow.cat}
-                    </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] leading-none ${
+                          selected && group.rows.length > 1
+                            ? "bg-paper-border text-ink font-semibold"
+                            : "bg-paper-warm text-ink-secondary font-medium"
+                        }`}
+                      >
+                        {CERT_SHORT_TAG[row.d] ?? row.d}
+                      </span>
+                      <span className="font-ipa text-[14px] text-ink">
+                        {formatHakkaCertReading(row.d, row.py, notation, nlFuzzy)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Verbatim definition — identical 26px hanging-number rhythm */}
+              <div className="grid grid-cols-[26px_1fr] gap-2">
+                <span className="font-mono text-sm font-semibold leading-relaxed text-ink-muted">
+                  {gIdx + 1}.
+                </span>
+                <div className="space-y-2">
+                  <div className="text-[16px] leading-relaxed text-ink">
+                    {activeRow.pos?.map((p) => (
+                      <span
+                        key={p}
+                        className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary"
+                      >
+                        {p}
+                      </span>
+                    ))}
+                    {glossText && <span className="whitespace-pre-line">{glossText}</span>}
+                  </div>
+
+                  {(exampleText || activeRow.tr) && (
+                    <blockquote className="border-l-2 border-paper-border pl-3.5 space-y-0.5">
+                      {exampleText && (
+                        <p className="whitespace-pre-line font-serif text-[15px] leading-relaxed text-ink">
+                          {exampleText}
+                        </p>
+                      )}
+                      {activeRow.tr && (
+                        <p className="whitespace-pre-line text-xs leading-relaxed text-ink-secondary">
+                          {activeRow.tr}
+                        </p>
+                      )}
+                    </blockquote>
                   )}
-                  {activeRow.hw !== entry.title && (
-                    <span className="text-[11px] text-ink-muted">
-                      原詞目：{activeRow.hw}
-                    </span>
+
+                  {(metaLine || activeRow.nt) && (
+                    <p className="whitespace-pre-line text-[11px] text-ink-muted">
+                      {metaLine}
+                      {metaLine && activeRow.nt ? " · " : ""}
+                      {activeRow.nt ? `備註：${activeRow.nt}` : ""}
+                    </p>
                   )}
                 </div>
-
-                {/* Verbatim gloss */}
-                {glossText && (
-                  <p className="whitespace-pre-line text-[16px] leading-relaxed text-ink">
-                    {glossText}
-                  </p>
-                )}
-
-                {/* Verbatim example & Mandarin translation */}
-                {(exampleText || activeRow.tr) && (
-                  <blockquote className="space-y-0.5 border-l-2 border-paper-border pl-3.5">
-                    {exampleText && (
-                      <p className="whitespace-pre-line font-serif text-[15px] leading-relaxed text-ink">
-                        {exampleText}
-                      </p>
-                    )}
-                    {activeRow.tr && (
-                      <p className="whitespace-pre-line text-xs leading-relaxed text-ink-secondary">
-                        {activeRow.tr}
-                      </p>
-                    )}
-                  </blockquote>
-                )}
-
-                {/* Verbatim note */}
-                {activeRow.nt && (
-                  <p className="whitespace-pre-line text-xs leading-relaxed text-ink-muted">
-                    備註：{activeRow.nt}
-                  </p>
-                )}
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Explicit CC BY-NC-ND 3.0 TW attribution footer */}
+      {/* Single understated CC BY-NC-ND 3.0 TW attribution line */}
       <p className="pl-[34px] text-[11px] text-ink-muted">
         客家委員會《115 年度客語能力認證基本詞彙》 ·{" "}
         {requestedHeadword && requestedHeadword !== entry.title && (
