@@ -198,7 +198,7 @@ def _resolve_hist_lex_bundle(src_id: str, rel_path: str) -> Path | None:
     try:
         return download_cached(
             gh_raw_url(REPOS["hist-dicts"], rel_path),
-            f"hist_lex_{src_id}.json.gz",
+            f"hist_lex_{src_id}_v0.2.0.json.gz",
             binary=True,
         )
     except Exception as exc:

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import type { HistLexEntry, HistLexSourceId, Locale, NotationMode } from "../types";
+import type { HistLexEntry, HistLexSourceId, HistLexSubentry, Locale, NotationMode } from "../types";
 import { formatHistLexReading } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "./DictSourceBlock";
@@ -131,7 +131,70 @@ export function HistLexVerbatimSection({
           ...new Set(block.senses.map((s) => s.p).filter((p): p is number => typeof p === "number")),
         ];
         const pageStr = pages.length > 0 ? `p.${pages.join(", ")}` : "";
+        const hasZhRef = block.senses.some((s) => Boolean(s.gZh));
         const showNum = block.senses.length > 1;
+
+        const renderSubGloss = (ex: HistLexSubentry, senseLang: "fr" | "en", isLit = false) => {
+          const zh = ex.gZh?.trim();
+          const showDmgPill = Boolean(ex.dmg && zh && !/殘缺|無法辨識/.test(zh));
+          const dmgPill = showDmgPill ? (
+            <span className="ml-1.5 inline-block rounded border border-paper-border px-1 py-0.5 align-middle text-[9px] leading-none text-ink-muted">
+              {l("殘缺", "残缺", "damaged")}
+            </span>
+          ) : null;
+          if (!zh) {
+            return (
+              <p
+                lang={senseLang}
+                className={
+                  isLit
+                    ? "text-xs text-ink-secondary/90"
+                    : "text-xs leading-relaxed text-ink-secondary"
+                }
+              >
+                {ex.g}
+              </p>
+            );
+          }
+          if (locale === "en") {
+            return (
+              <div className="space-y-0.5">
+                <p
+                  lang={senseLang}
+                  className={
+                    isLit
+                      ? "text-xs text-ink-secondary/90"
+                      : "text-xs leading-relaxed text-ink-secondary"
+                  }
+                >
+                  {ex.g}
+                </p>
+                <p lang="zh-Hant" className="text-[11px] leading-relaxed text-ink-muted">
+                  {zh}
+                  {dmgPill}
+                </p>
+              </div>
+            );
+          }
+          return (
+            <div className="space-y-0.5">
+              <p
+                lang="zh-Hant"
+                className={
+                  isLit
+                    ? "text-xs text-ink-secondary/90"
+                    : "text-xs leading-relaxed text-ink-secondary"
+                }
+              >
+                {zh}
+                {dmgPill}
+              </p>
+              <p lang={senseLang} className="text-[11px] leading-relaxed text-ink-muted">
+                {ex.g}
+              </p>
+            </div>
+          );
+        };
 
         const metaNode = (
           <>
@@ -157,6 +220,20 @@ export function HistLexVerbatimSection({
                 <span aria-hidden="true">·</span>
               </>
             )}
+            {hasZhRef && (
+              <>
+                <span
+                  title={l(
+                    "繁體中文釋義據原書外文譯出，僅供參考；以原書原文為準",
+                    "繁体中文释义据原书外文译出，仅供参考；以原书原文为准",
+                    "Reference Traditional Chinese translation from the original text; original text is authoritative",
+                  )}
+                >
+                  {l("參考中譯", "参考中译", "Ref. ZH")}
+                </span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             <span>{license}</span>
           </>
         );
@@ -175,14 +252,57 @@ export function HistLexVerbatimSection({
                 const litOpen = Boolean(expandedLit[litKey]);
                 const litTotal = sense.litCount ?? sense.litEx?.length ?? 0;
 
+                const senseZh = sense.gZh?.trim();
+                const showSenseDmgPill = Boolean(
+                  sense.dmg && senseZh && !/殘缺|無法辨識/.test(senseZh),
+                );
+                const senseDmgPill = showSenseDmgPill ? (
+                  <span className="ml-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-muted">
+                    {l("原文殘缺", "原文残缺", "damaged")}
+                  </span>
+                ) : null;
+
                 const body = (
                   <div className="space-y-2">
-                    <div className="text-[16px] leading-relaxed text-ink">
-                      <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium uppercase leading-none text-ink-secondary">
-                        {sense.l}
-                      </span>
-                      <span lang={sense.l}>{sense.g}</span>
-                    </div>
+                    {senseZh ? (
+                      locale === "en" ? (
+                        <div className="space-y-1">
+                          <div className="text-[16px] leading-relaxed text-ink">
+                            <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium uppercase leading-none text-ink-secondary">
+                              {sense.l}
+                            </span>
+                            <span lang={sense.l}>{sense.g}</span>
+                          </div>
+                          <p className="text-[13px] leading-relaxed text-ink-secondary">
+                            <span className="mr-1.5 inline-block rounded border border-paper-borderStrong px-1 py-0.5 align-middle text-[9px] font-medium leading-none text-ink-muted">
+                              中
+                            </span>
+                            <span lang="zh-Hant">{senseZh}</span>
+                            {senseDmgPill}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-1">
+                          <div className="text-[16px] leading-relaxed text-ink" lang="zh-Hant">
+                            <span>{senseZh}</span>
+                            {senseDmgPill}
+                          </div>
+                          <p className="text-[13px] leading-relaxed text-ink-secondary">
+                            <span className="mr-1.5 inline-block rounded border border-paper-borderStrong px-1 py-0.5 align-middle font-mono text-[9px] font-medium uppercase leading-none text-ink-muted">
+                              {sense.l}
+                            </span>
+                            <span lang={sense.l}>{sense.g}</span>
+                          </p>
+                        </div>
+                      )
+                    ) : (
+                      <div className="text-[16px] leading-relaxed text-ink">
+                        <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium uppercase leading-none text-ink-secondary">
+                          {sense.l}
+                        </span>
+                        <span lang={sense.l}>{sense.g}</span>
+                      </div>
+                    )}
 
                     {sense.ex && sense.ex.length > 0 && (
                       <div className="space-y-2 pt-0.5">
@@ -217,12 +337,7 @@ export function HistLexVerbatimSection({
                                 )
                               )}
                             </div>
-                            <p
-                              lang={sense.l}
-                              className="text-xs leading-relaxed text-ink-secondary"
-                            >
-                              {ex.g}
-                            </p>
+                            {renderSubGloss(ex, sense.l, false)}
                           </blockquote>
                         ))}
                       </div>
@@ -287,9 +402,7 @@ export function HistLexVerbatimSection({
                                     </div>
                                   )
                                 )}
-                                <p lang={sense.l} className="text-xs text-ink-secondary/90">
-                                  {ex.g}
-                                </p>
+                                {renderSubGloss(ex, sense.l, true)}
                               </blockquote>
                             ))}
                           </div>

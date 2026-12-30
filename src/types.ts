@@ -243,6 +243,8 @@ export interface HistLexSubentry {
   r: string;
   hpp?: string;
   g: string;
+  gZh?: string;
+  dmg?: boolean;
   c?: string[];
 }
 
@@ -250,6 +252,8 @@ export interface HistLexSense {
   r: string;
   hpp?: string;
   g: string;
+  gZh?: string;
+  dmg?: boolean;
   l: "fr" | "en";
   p?: number | null;
   xr?: string[];

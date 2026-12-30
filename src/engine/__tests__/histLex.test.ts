@@ -72,4 +72,61 @@ describe("HistLex citation formatting, reading conversion, and loader", () => {
     const miss = await loadHistLexEntry("絕對不存在嘅詞");
     expect(miss).toBeNull();
   });
+
+  it("preserves gZh and dmg metadata on senses, examples, and literary citations", async () => {
+    const sample = {
+      title: "塞",
+      sources: [
+        {
+          src: "rey1926",
+          senses: [
+            {
+              r: "Sêt",
+              hpp: "sed7",
+              g: "Combler un fossé.",
+              gZh: "填平溝壑。",
+              l: "fr",
+              p: 827,
+              ex: [
+                {
+                  h: "塞溇一偶窮",
+                  r: "sêt māu ut",
+                  hpp: "sed7 mau1 ud7",
+                  g: "bé: loúng com",
+                  gZh: "（原文殘缺，無法辨識。）",
+                  dmg: true,
+                },
+              ],
+              litEx: [
+                {
+                  h: "阻塞主寵降臨其心",
+                  r: "tzè sêt",
+                  hpp: "zii3 sed7",
+                  g: "il empêche la grâce de Dieu. (I. J.)",
+                  gZh: "他阻礙天主的聖寵。",
+                  c: ["I. J."],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const b = padBucket(wordBucketIndex("塞"));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith(`/data/hist_lex/x${b}.json`)) {
+        return new Response(JSON.stringify({ 塞: sample }), { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const hit = await loadHistLexEntry("塞");
+    const sense = hit?.sources[0].senses[0];
+    expect(sense?.gZh).toBe("填平溝壑。");
+    expect(sense?.dmg).toBeUndefined();
+    expect(sense?.ex?.[0].gZh).toBe("（原文殘缺，無法辨識。）");
+    expect(sense?.ex?.[0].dmg).toBe(true);
+    expect(sense?.litEx?.[0].gZh).toBe("他阻礙天主的聖寵。");
+  });
 });
