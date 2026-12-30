@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CldfVarietyMeta, GlossSource, HakkaCertEntry, MoeEntry } from "../../types";
 import {
   collapseTemporalVarieties,
+  extractHanChars,
   extractHppOnsetToIpaBucket,
   matchHakkaCertGroup,
   matchMoeHeteronym,
@@ -38,6 +39,15 @@ const CERT_FAT: HakkaCertEntry = {
     },
   ],
 };
+
+describe("extractHanChars", () => {
+  it("keeps CJK BMP and Extension characters while dropping punctuation and brackets", () => {
+    expect(extractHanChars("鴨嫲蹄——無凹")).toEqual(["鴨", "嫲", "蹄", "無", "凹"]);
+    expect(extractHanChars("鴉鵲教烏鷯，教去腳跳跳")).toEqual(["鴉", "鵲", "教", "烏", "鷯", "教", "去", "腳", "跳", "跳"]);
+    expect(extractHanChars("緊……緊……")).toEqual(["緊", "緊"]);
+    expect(extractHanChars("【𠊎】冇")).toEqual(["𠊎", "冇"]);
+  });
+});
 
 describe("resolveGlossLayers", () => {
   it("keeps Grade-A curated senses primary and tucks lower grades into secondary", () => {

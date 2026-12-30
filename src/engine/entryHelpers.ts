@@ -262,3 +262,10 @@ export function selectMacroDialectChips<T extends { meta: { slug: string } }>(
   const visible = chips.filter((c) => chosen.has(c.meta.slug));
   return { visible, total: chips.length, hasMore: chips.length > visible.length };
 }
+
+const HAN_CHAR_RE = /^[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]$/u;
+
+/** Extract only valid CJK Han characters (ignoring punctuation, ellipses, dashes, etc.). */
+export function extractHanChars(text: string): string[] {
+  return Array.from(text).filter((ch) => HAN_CHAR_RE.test(ch));
+}

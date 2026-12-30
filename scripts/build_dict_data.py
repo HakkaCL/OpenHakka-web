@@ -851,6 +851,34 @@ def load_curated_glossary(path: Path = GLOSSARY_TSV) -> tuple[dict[str, dict[str
 
 
 ZENODO_STRUCT_TAG_RE = re.compile(r"【[^】]*】|［[^］]*］|\[[^\]]*\]")
+ZENODO_INVIS_RE = re.compile(r"[\u200b-\u200f\ufeff]")
+ZENODO_EMOJI_RE = re.compile(r"[\U00010000-\U0001ffff\u2600-\u27bf\ufe0f]+")
+ZENODO_ANCHOR_PAIR_RE = re.compile(r"【([^】]+)】([^【]*)")
+ZENODO_BAD_FORM_CHARS = ("(", ")", "（", "）", "【", "】", "［", "］", "[", "]", " ", "　", "…", "□")
+
+
+def _clean_zenodo_md_token(raw: str) -> str:
+    s = ZENODO_INVIS_RE.sub("", raw)
+    s = ZENODO_EMOJI_RE.sub("", s).strip()
+    if not s or not re.search(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323afA-Za-z0-9]", s):
+        return ""
+    return s
+
+
+def _clean_zenodo_pinyin(raw: str) -> str:
+    s = ZENODO_INVIS_RE.sub("", raw)
+    s = re.sub(r"\([^)]*\)|（[^）]*）", "", s)
+    s = re.sub(r"[——，,；;。！？!?]+", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _is_clean_zenodo_form(w: str) -> bool:
+    return bool(
+        w
+        and HAN_RE.search(w)
+        and len(w) <= 10
+        and not any(ch in w for ch in ZENODO_BAD_FORM_CHARS)
+    )
 
 
 def load_zenodo_meihui(
@@ -864,15 +892,24 @@ def load_zenodo_meihui(
     with path.open(encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             key1 = (row.get("Key1") or "").strip()
-            md_list = [x.strip() for x in (row.get("普通話") or "").split("/") if x.strip()]
+            md_list = [
+                cleaned_md
+                for x in (row.get("普通話") or "").split("/")
+                if (cleaned_md := _clean_zenodo_md_token(x))
+            ]
             forms = [x.strip() for x in (row.get("梅惠客家話") or "").split("/") if x.strip()]
-            suzi = [x.strip() for x in (row.get("俗字") or "").split("/") if x.strip()]
-            pys = [re.sub(r"\s+", " ", x.strip()) for x in (row.get("拼音") or "").split("/") if x.strip()]
+            suzi_raw = (row.get("俗字") or "").strip()
+            pys = [
+                cleaned_py
+                for x in (row.get("拼音") or "").split("/")
+                if (cleaned_py := _clean_zenodo_pinyin(x))
+            ]
             pos = (row.get("詞類") or "").strip()
             note_raw = (row.get("備註") or "").strip()
 
             examples: list[dict[str, str]] = []
-            prose_parts: list[str] = []
+            global_prose: list[str] = []
+            per_form_prose: dict[str, list[str]] = defaultdict(list)
             for ln in note_raw.splitlines():
                 s = ln.strip()
                 if not s:
@@ -886,49 +923,101 @@ def load_zenodo_meihui(
                             "src": "梅惠客家話詞表 (CC BY-SA 4.0)",
                         })
                     continue
+                if "【" in s:
+                    prefix = s.split("【", 1)[0]
+                    prefix_clean = re.sub(r"\s+", " ", ZENODO_STRUCT_TAG_RE.sub("", prefix)).strip()
+                    if prefix_clean and len(prefix_clean) <= 100:
+                        global_prose.append(prefix_clean)
+                    for target_raw, seg_raw in ZENODO_ANCHOR_PAIR_RE.findall(s):
+                        target = target_raw.strip()
+                        seg_clean = re.sub(r"\s+", " ", ZENODO_STRUCT_TAG_RE.sub("", seg_raw)).strip()
+                        if target and seg_clean and len(seg_clean) <= 100:
+                            per_form_prose[target].append(seg_clean)
+                    continue
                 cleaned = re.sub(r"\s+", " ", ZENODO_STRUCT_TAG_RE.sub("", s)).strip()
                 if cleaned and len(cleaned) <= 100:
-                    prose_parts.append(cleaned)
+                    global_prose.append(cleaned)
 
             md_str = "、".join(md_list[:4])
-            prose = " ".join(prose_parts[:2]).strip()
-            if md_str and prose and prose != md_str:
-                zh_gloss = f"{md_str}。{prose}"
-            else:
-                zh_gloss = md_str or prose
-            if len(zh_gloss) > 120:
-                zh_gloss = zh_gloss[:117].rstrip() + "…"
 
-            clean_variants: list[tuple[str, str]] = []
+            form_to_py: dict[str, str] = {}
+            clean_variants: list[tuple[str, str, str]] = []  # (form, pinyin, anchor)
             for i, w in enumerate(forms):
-                if not HAN_RE.search(w) or any(ch in w for ch in ("(", ")", "（", "）", " ", "　", "…", "□")) or len(w) > 10:
-                    continue
-                py = pys[i] if len(forms) == len(pys) else (pys[0] if pys else "")
-                clean_variants.append((w, py))
-            for w in suzi:
-                if not HAN_RE.search(w) or any(ch in w for ch in ("(", ")", "（", "）", " ", "　", "…", "□")) or len(w) > 10:
-                    continue
-                py = pys[0] if pys else ""
-                clean_variants.append((w, py))
+                if len(forms) == len(pys):
+                    py = pys[i]
+                elif len(forms) == 1 and pys:
+                    py = pys[0]
+                elif i == 0 and pys:
+                    py = pys[0]
+                else:
+                    py = ""
+                if py and w not in form_to_py:
+                    form_to_py[w] = py
+                if _is_clean_zenodo_form(w):
+                    clean_variants.append((w, py, w))
+
+            if suzi_raw:
+                if "【" in suzi_raw:
+                    lead = suzi_raw.split("【", 1)[0].strip()
+                    if lead:
+                        lead_parts = [x.strip() for x in lead.split("/") if x.strip()]
+                        for w in lead_parts:
+                            if _is_clean_zenodo_form(w):
+                                lpy = pys[0] if (len(forms) == 1 and pys) else ""
+                                clean_variants.append((w, lpy, forms[0] if len(forms) == 1 else ""))
+                    for anchor_raw, rhs_raw in ZENODO_ANCHOR_PAIR_RE.findall(suzi_raw):
+                        anchor = anchor_raw.strip()
+                        anchor_py = form_to_py.get(anchor, "")
+                        for w in (x.strip() for x in rhs_raw.split("/") if x.strip()):
+                            if _is_clean_zenodo_form(w):
+                                clean_variants.append((w, anchor_py, anchor))
+                else:
+                    suzi_parts = [x.strip() for x in suzi_raw.split("/") if x.strip()]
+                    for i, w in enumerate(suzi_parts):
+                        if not _is_clean_zenodo_form(w):
+                            continue
+                        if len(forms) == 1 and pys:
+                            spy = pys[0]
+                        elif len(suzi_parts) == len(pys):
+                            spy = pys[i]
+                        else:
+                            spy = ""
+                        clean_variants.append((w, spy, forms[0] if len(forms) == 1 else ""))
 
             if not clean_variants:
                 continue
 
             if key1:
-                for w, _ in clean_variants:
+                for w, _, _ in clean_variants:
                     if w not in synsets[key1]:
                         synsets[key1].append(w)
 
-            for w, py in clean_variants:
+            for w, py, anchor in clean_variants:
+                prose_for_w: list[str] = []
+                for p_line in (
+                    global_prose
+                    + per_form_prose.get(w, [])
+                    + (per_form_prose.get(anchor, []) if anchor and anchor != w else [])
+                ):
+                    if p_line and p_line not in prose_for_w:
+                        prose_for_w.append(p_line)
+                prose = " ".join(prose_for_w[:2]).strip()
+                if md_str and prose and prose != md_str:
+                    zh_gloss = f"{md_str}。{prose}"
+                else:
+                    zh_gloss = md_str or prose
+                if len(zh_gloss) > 120:
+                    zh_gloss = zh_gloss[:117].rstrip() + "…"
+
                 if py and w not in ref_py:
                     ref_py[w] = py
                 if w not in entries:
                     entries[w] = {
                         "zh": zh_gloss,
-                        "md": md_list,
+                        "md": list(md_list),
                         "pos": pos,
                         "key1": key1,
-                        "ex": examples,
+                        "ex": list(examples),
                         "py": py,
                     }
                 else:
@@ -1308,7 +1397,7 @@ def main(argv: list[str] | None = None) -> None:
             w_rows = read_tsv_rows(w_path)
             wk = next(iter(w_rows[0].keys()))
             for r in w_rows:
-                w = r[wk].strip()
+                w = re.sub(r"[①②③④⑤⑥⑦⑧⑨⑩]+$", "", r[wk].strip())
                 kp = re.sub(r"\s+", " ", r.get("客拼", "").strip())
                 wtype = r.get("類型", "詞").strip() or "詞"
                 src = r.get("來源", "").strip()

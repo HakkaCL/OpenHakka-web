@@ -15,7 +15,7 @@ import {
   loadMoeEntry,
   loadWordRecord,
 } from "../engine/dataLoader";
-import { resolveGlossLayers } from "../engine/entryHelpers";
+import { extractHanChars, resolveGlossLayers } from "../engine/entryHelpers";
 import { formatHppSequence } from "../engine/phonology";
 import { searchClient } from "../engine/searchClient";
 import { formatDialectName } from "../i18n/dialectName";
@@ -77,7 +77,7 @@ export function WordDetailPage(props: Props) {
     };
   }, [props.headword]);
 
-  const chars = Array.from(record?.w ?? props.headword);
+  const chars = extractHanChars(record?.w ?? props.headword);
 
   useEffect(() => {
     let alive = true;
