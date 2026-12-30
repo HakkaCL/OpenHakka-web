@@ -1,9 +1,12 @@
 import { useState } from "react";
-import type { HakkaCertEntry } from "../types";
+import type { HakkaCertEntry, NotationMode } from "../types";
+import { formatHakkaCertReading } from "../engine/phonology";
 
 interface Props {
   entry: HakkaCertEntry;
   navigate: (path: string) => void;
+  notation: NotationMode;
+  nlFuzzy: boolean;
   showHeading?: boolean;
   requestedHeadword?: string;
 }
@@ -28,6 +31,8 @@ export function splitCertGlossExample(raw: string): { gloss: string; example: st
 export function HakkaCertVerbatimSection({
   entry,
   navigate,
+  notation,
+  nlFuzzy,
   showHeading = false,
   requestedHeadword,
 }: Props) {
@@ -70,7 +75,7 @@ export function HakkaCertVerbatimSection({
                         type="button"
                         onClick={() => setActiveDialect(row.d)}
                         className="inline-flex items-center gap-1.5 text-left transition-opacity hover:opacity-80"
-                        title={row.hw}
+                        title={`${row.hw} · ${row.py}`}
                       >
                         <span
                           className={`rounded px-1.5 py-0.5 text-[10px] font-medium leading-none ${
@@ -86,7 +91,7 @@ export function HakkaCertVerbatimSection({
                             selected ? "font-semibold text-seal" : "text-ink"
                           }`}
                         >
-                          {row.py}
+                          {formatHakkaCertReading(row.d, row.py, notation, nlFuzzy)}
                         </span>
                       </button>
                     );

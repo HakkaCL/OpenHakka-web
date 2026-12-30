@@ -81,6 +81,9 @@ export function WordDetailPage(props: Props) {
                 <h1 className="font-serif text-[46px] font-semibold leading-none tracking-tight text-ink sm:text-[54px]">
                   {moeEntry?.title ?? hakkaCertEntry!.title}
                 </h1>
+                <div className="mt-4">
+                  <NotationPills notation={props.notation} setNotation={props.setNotation} />
+                </div>
               </header>
               {moeEntry && (
                 <MoeVerbatimSection
@@ -97,6 +100,8 @@ export function WordDetailPage(props: Props) {
                   <HakkaCertVerbatimSection
                     entry={hakkaCertEntry}
                     navigate={props.navigate}
+                    notation={props.notation}
+                    nlFuzzy={props.nlFuzzy}
                     requestedHeadword={props.headword}
                     showHeading
                   />
@@ -542,6 +547,8 @@ export function WordDetailPage(props: Props) {
                       <HakkaCertVerbatimSection
                         entry={hakkaCertEntry}
                         navigate={props.navigate}
+                        notation={props.notation}
+                        nlFuzzy={props.nlFuzzy}
                         requestedHeadword={record.w}
                         showHeading={primaryGlosses.length === 0 && !moeEntry}
                       />

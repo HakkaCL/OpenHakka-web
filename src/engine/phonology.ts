@@ -358,6 +358,93 @@ export function formatMoeReading(
   return matchedAny ? convertedParts.join(" / ") : rawReading;
 }
 
+const CERT_DIALECT_TO_SLUG: Record<string, string> = {
+  四縣: "tw-sixian",
+  海陸: "tw-hailu",
+  大埔: "tw-dabu",
+  饒平: "tw-raoping",
+  詔安: "tw-zhaoan",
+};
+
+const CERT_ZHUOLAN_RAOPING_OPEN: Record<string, [string, string]> = {
+  "ˇ": ["1", "11"],
+  "ˋ": ["2", "53"],
+  "^": ["3", "31"],
+  "": ["5", "55"],
+  "ˊ": ["5", "24"],
+};
+
+const CERT_ZHUOLAN_RAOPING_CHECKED: Record<string, [string, string]> = {
+  "ˋ": ["7", "2"],
+  "": ["8", "5"],
+};
+
+const CERT_FORMAT_CACHE_MAX = 2000;
+const certFormatCache = new Map<string, string>();
+
+/**
+ * Convert a 115年度 Hakka Cert verbatim diacritic reading (e.g. `ng ngiugˋ【ngˋ ngiugˋ】`)
+ * into any target notation without mutating stored data.
+ */
+export function formatHakkaCertReading(
+  dialect: string,
+  rawReading: string,
+  mode: NotationMode,
+  nlFuzzy = false,
+): string {
+  if (!rawReading) return "";
+  const cacheKey = `${mode}|${nlFuzzy ? 1 : 0}|${dialect}|${rawReading}`;
+  const cached = certFormatCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const baseSlug = CERT_DIALECT_TO_SLUG[dialect] ?? "tw-sixian";
+  const segments = rawReading.split(/(【[^】]*】)/g);
+  const converted = segments
+    .map((seg) => {
+      if (!seg) return seg;
+      const inBracket = seg.startsWith("【");
+      const slug = dialect === "四縣" && inBracket ? "tw-nansixian" : baseSlug;
+      return seg.replace(/([A-Za-z]+)([ˊˋˇ+^\u02c6]?)/g, (match, letters: string, rawMark: string) => {
+        const base = letters.toLowerCase();
+        const mark = rawMark === "\u02c6" ? "^" : rawMark;
+
+        if (dialect === "饒平" && inBracket) {
+          if (mode === "hpp_diacritic") {
+            return (nlFuzzy ? applyNlFuzzy(base) : base) + mark;
+          }
+          const isChecked = /[bd]$/.test(base) || (base.endsWith("g") && !base.endsWith("ng"));
+          const mapped = isChecked
+            ? CERT_ZHUOLAN_RAOPING_CHECKED[mark]
+            : CERT_ZHUOLAN_RAOPING_OPEN[mark];
+          if (!mapped) return match;
+          const [toneClass, pitchVal] = mapped;
+          return formatHppSyllable(base + toneClass, mode, "tw-raoping", nlFuzzy, undefined, pitchVal);
+        }
+
+        try {
+          const parsed = hakkaParseSyllable(base + mark, "hpp_diacritic", slug);
+          return formatHppSyllable(
+            parsed.hpp,
+            mode,
+            slug,
+            nlFuzzy,
+            undefined,
+            parsed.tone_value || undefined,
+          );
+        } catch {
+          return match;
+        }
+      });
+    })
+    .join("");
+
+  if (certFormatCache.size >= CERT_FORMAT_CACHE_MAX) {
+    certFormatCache.clear();
+  }
+  certFormatCache.set(cacheKey, converted);
+  return converted;
+}
+
 const TONE_CLASS_DESC: Record<string, { zhHant: string; zhHans: string; en: string }> = {
   "0": { zhHant: "輕聲", zhHans: "轻声", en: "Neutral" },
   "01": { zhHant: "超陰平", zhHans: "超阴平", en: "Extra" },

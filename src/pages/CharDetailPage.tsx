@@ -575,6 +575,8 @@ export function CharDetailPage(props: Props) {
             <HakkaCertVerbatimSection
               entry={hakkaCertEntry}
               navigate={props.navigate}
+              notation={props.notation}
+              nlFuzzy={props.nlFuzzy}
               requestedHeadword={props.char}
               showHeading
             />

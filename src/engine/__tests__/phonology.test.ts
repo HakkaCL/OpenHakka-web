@@ -3,6 +3,7 @@ import {
   applyNlFuzzy,
   describeReadingTones,
   formatCldfReading,
+  formatHakkaCertReading,
   formatHppSequence,
   formatHppSyllable,
   formatMoeReading,
@@ -53,6 +54,59 @@ describe("phonology engine", () => {
     expect(formatMoeReading("大", "liu³⁵", "hpp")).toBe("liu01");
     expect(formatMoeReading("大", "liu³⁵", "hpp_diacritic")).toBe("liuˊ");
     expect(formatMoeReading("四", "bod²mung⁵⁵", "toneless")).toBe("bod mung");
+  });
+
+  it("converts 115年度 Hakka Cert 5-dialect readings to H++ and all target notations", () => {
+    // 四縣 (incl. 南四縣 inside 【...】)
+    expect(formatHakkaCertReading("四縣", "fadˋ seuˊ", "hpp")).toBe("fad7 seu1");
+    expect(formatHakkaCertReading("四縣", "iˊ ien【iˊ ian】", "hpp")).toBe("i1 ien5【i1 ian5】");
+
+    // 海陸
+    expect(formatHakkaCertReading("海陸", "fad shauˋ (zog shauˋ)", "hpp")).toBe(
+      "fad7 shau1 (zog7 shau1)",
+    );
+    expect(formatHakkaCertReading("海陸", "li+ rhung+", "hpp")).toBe("li6 rhung6");
+
+    // 大埔 (incl. 超陰平 01)
+    expect(formatHakkaCertReading("大埔", "fo^ chogˋ (fad^ kien^)", "hpp")).toBe(
+      "fo3 chog8 (fad7 kien3)",
+    );
+    expect(formatHakkaCertReading("大埔", "pon+", "hpp")).toBe("pon1");
+    expect(formatHakkaCertReading("大埔", "nenˊ", "hpp")).toBe("nen01");
+
+    // 饒平 (新竹 outside + 卓蘭 inside 【...】)
+    expect(formatHakkaCertReading("饒平", "ng ngiugˋ【ngˋ ngiugˋ】", "hpp")).toBe(
+      "ng2 ngiug7【ng2 ngiug7】",
+    );
+    expect(formatHakkaCertReading("饒平", "ng ngiugˋ【ngˋ ngiugˋ】", "ipa_value")).toBe(
+      "ŋ̍⁵⁵ ŋiuk²【ŋ̍⁵³ ŋiuk²】",
+    );
+    expect(formatHakkaCertReading("饒平", "ng ngiugˋ【ngˋ ngiugˋ】", "hpp_diacritic")).toBe(
+      "ng ngiugˋ【ngˋ ngiugˋ】",
+    );
+    expect(formatHakkaCertReading("饒平", "liˊ rhiungˊ【li rhiung/li iung】", "hpp")).toBe(
+      "li5 rhiung5【li5 rhiung5/li5 iung5】",
+    );
+    expect(formatHakkaCertReading("饒平", "liˊ rhiungˊ【li rhiung/li iung】", "ipa_value")).toBe(
+      "li²⁴ ʒiuŋ²⁴【li⁵⁵ ʒiuŋ⁵⁵/li⁵⁵ iuŋ⁵⁵】",
+    );
+    expect(formatHakkaCertReading("饒平", "bodˋ adˋ【fadˋ kien^/bodˋ adˋ】", "hpp")).toBe(
+      "bod7 ad7【fad7 kien3/bod7 ad7】",
+    );
+
+    // 詔安 (incl. U+02C6 modifier circumflex)
+    expect(formatHakkaCertReading("詔安", "shiedˋ funˇ", "hpp")).toBe("shied8 fun1");
+    expect(formatHakkaCertReading("詔安", "piang zu^/zi^/zii^", "hpp")).toBe("piang5 zu3/zi3/zii3");
+    expect(formatHakkaCertReading("詔安", "ki\u02c6", "hpp")).toBe("ki3");
+
+    // Other notations, nlFuzzy, and ellipsis preservation
+    expect(formatHakkaCertReading("四縣", "fadˋ seuˊ", "toneless")).toBe("fad seu");
+    expect(formatHakkaCertReading("四縣", "fadˋ seuˊ", "ipa")).toBe("fat7 seu1");
+    expect(formatHakkaCertReading("四縣", "fadˋ seuˊ", "ipa_value")).toBe("fat² seu²⁴");
+    expect(formatHakkaCertReading("四縣", "fadˋ seuˊ", "ipa_chao")).toBe("fat˨ seu˨˦");
+    expect(formatHakkaCertReading("四縣", "fadˋ seuˊ", "hkilang")).toBe("f\u0103t s\u00e9u");
+    expect(formatHakkaCertReading("詔安", "nai simˇ", "hpp", true)).toBe("lai5 sim1");
+    expect(formatHakkaCertReading("四縣", "...pienˋ", "hpp")).toBe("...pien3");
   });
 
   it("handles extended H++ vowels, syllabic v, postalveolar ii, -nnh, and official diacritics", () => {
