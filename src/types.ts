@@ -9,7 +9,8 @@ export type NotationMode =
   | "ipa_value"
   | "ipa_chao"
   | "gd"
-  | "hkilang";
+  | "hkilang"
+  | "hkilang_numeric";
 
 export type Locale = "zh-Hant" | "zh-Hans" | "en";
 

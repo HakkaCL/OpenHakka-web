@@ -18,6 +18,7 @@ export function NotationPills({
 }) {
   const { locale } = useI18n();
   const isCustom = !PRIMARY_MODES.some((item) => item.mode === notation);
+  const isHkilang = notation === "hkilang" || notation === "hkilang_numeric";
 
   return (
     <div
@@ -42,10 +43,35 @@ export function NotationPills({
           </button>
         );
       })}
-      {isCustom && (
-        <span className="rounded-full border border-seal/35 bg-paper-elevated px-2.5 py-1 font-medium text-seal shadow-sheet whitespace-nowrap">
-          {formatNotationLabel(notation, locale)}
-        </span>
+      {isHkilang ? (
+        <button
+          type="button"
+          onClick={() => setNotation(notation === "hkilang" ? "hkilang_numeric" : "hkilang")}
+          title={
+            locale === "en"
+              ? "Click to toggle HKILANG diacritic / numeric 1–6"
+              : locale === "zh-Hans"
+                ? "点击切换 HKILANG 调符式／数字式 1–6"
+                : "點擊切換 HKILANG 調符式／數字式 1–6"
+          }
+          className="rounded-full border border-seal/35 bg-paper-elevated px-2.5 py-1 font-medium text-seal shadow-sheet whitespace-nowrap transition-colors hover:border-seal/60"
+        >
+          {notation === "hkilang"
+            ? locale === "en"
+              ? "HKILANG Diac. ⇄"
+              : locale === "zh-Hans"
+                ? "HKILANG 调符 ⇄"
+                : "HKILANG 調符 ⇄"
+            : locale === "en"
+              ? "HKILANG 1–6 ⇄"
+              : "HKILANG 1–6 ⇄"}
+        </button>
+      ) : (
+        isCustom && (
+          <span className="rounded-full border border-seal/35 bg-paper-elevated px-2.5 py-1 font-medium text-seal shadow-sheet whitespace-nowrap">
+            {formatNotationLabel(notation, locale)}
+          </span>
+        )
       )}
     </div>
   );

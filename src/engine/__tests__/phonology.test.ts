@@ -8,6 +8,9 @@ import {
   formatHppSyllable,
   formatMoeReading,
   fuzzyPinyinKey,
+  getNotationFamily,
+  NOTATION_FAMILIES,
+  NOTATION_LABELS,
   stripTone,
 } from "../phonology";
 
@@ -194,6 +197,23 @@ describe("phonology engine", () => {
     // Ensure breve (U+0306), never caron (U+030C)
     expect(formatHppSyllable("id7", "hkilang", hk).normalize("NFD")).toContain("\u0306");
     expect(formatHppSyllable("id7", "hkilang", hk).normalize("NFD")).not.toContain("\u030c");
+
+    // Numeric 1-6 HKILANG mode
+    expect(formatHppSequence("ngid7 teu2 ngied8 gong1 sia5", "hkilang_numeric", hk)).toBe(
+      "ngit5 teu2 ngiet6 gong1 sia4",
+    );
+    expect(formatHppSequence("bod7 mung5", "hkilang_numeric", "meixian")).toBe("bot5 mung4");
+  });
+
+  it("maps every NotationMode cleanly into NOTATION_FAMILIES without duplicates", () => {
+    const familyModes = NOTATION_FAMILIES.flatMap((f) => f.styles.map((s) => s.mode));
+    const labelModes = Object.keys(NOTATION_LABELS);
+    expect(new Set(familyModes).size).toBe(familyModes.length);
+    expect(new Set(familyModes)).toEqual(new Set(labelModes));
+    expect(getNotationFamily("hkilang").id).toBe("hkilang");
+    expect(getNotationFamily("hkilang_numeric").id).toBe("hkilang");
+    expect(getNotationFamily("ipa_chao").id).toBe("ipa");
+    expect(getNotationFamily("gd").id).toBe("gd");
   });
 
   it("memoizes formatHppSequence and fast-paths plain H++", () => {

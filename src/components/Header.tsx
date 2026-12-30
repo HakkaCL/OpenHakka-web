@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Moon, SlidersHorizontal, Sun, X } from "lucide-react";
 import type { DialectMeta, Locale, NotationMode } from "../types";
-import { formatNotationLabel, NOTATION_LABELS } from "../engine/phonology";
+import {
+  getNotationFamily,
+  NOTATION_FAMILIES,
+} from "../engine/phonology";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 
@@ -33,6 +36,7 @@ const SHORT_NOTATION: Record<NotationMode, { zh: string; zhHans: string; en: str
   ipa_chao: { zh: "趙號", zhHans: "赵号", en: "Chao" },
   gd: { zh: "廣拼", zhHans: "广拼", en: "GD60" },
   hkilang: { zh: "HKILANG", zhHans: "HKILANG", en: "HKILANG" },
+  hkilang_numeric: { zh: "HK 1–6", zhHans: "HK 1–6", en: "HK 1–6" },
 };
 
 export function Header(props: HeaderProps) {
@@ -210,25 +214,77 @@ export function Header(props: HeaderProps) {
                       {t.guideLinkLabel} ↗
                     </button>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(Object.keys(NOTATION_LABELS) as NotationMode[]).map((m) => {
-                      const active = m === props.notation;
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {NOTATION_FAMILIES.map((family) => {
+                      const activeFamily = getNotationFamily(props.notation);
+                      const isActive = family.id === activeFamily.id;
+                      const label =
+                        locale === "en" ? family.en : locale === "zh-Hans" ? family.zhHans : family.zh;
                       return (
                         <button
-                          key={m}
+                          key={family.id}
                           type="button"
-                          onClick={() => props.setNotation(m)}
-                          className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
-                            active
+                          onClick={() => {
+                            if (!isActive) props.setNotation(family.styles[0].mode);
+                          }}
+                          className={`rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                            isActive
                               ? "border-seal/50 bg-seal-soft font-medium text-seal"
                               : "border-paper-border bg-paper/60 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
                           }`}
                         >
-                          {formatNotationLabel(m, locale)}
+                          {label}
                         </button>
                       );
                     })}
                   </div>
+                  {(() => {
+                    const activeFamily = getNotationFamily(props.notation);
+                    if (activeFamily.styles.length <= 1) return null;
+                    return (
+                      <div className="mt-2.5 rounded-lg bg-paper-warm/70 p-2 space-y-1.5">
+                        <div className="text-[10px] font-medium tracking-[0.06em] text-ink-muted">
+                          {locale === "en"
+                            ? "Tone / Detail Style"
+                            : locale === "zh-Hans"
+                              ? "声调／标记样式"
+                              : "聲調／標記樣式"}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {activeFamily.styles.map((styleOpt) => {
+                            const active = props.notation === styleOpt.mode;
+                            const label =
+                              locale === "en"
+                                ? styleOpt.en
+                                : locale === "zh-Hans"
+                                  ? styleOpt.zhHans
+                                  : styleOpt.zh;
+                            return (
+                              <button
+                                key={styleOpt.mode}
+                                type="button"
+                                onClick={() => props.setNotation(styleOpt.mode)}
+                                className={`inline-flex items-baseline gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                                  active
+                                    ? "border-seal/50 bg-paper-elevated font-medium text-seal shadow-sheet"
+                                    : "border-paper-border bg-paper/70 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                                }`}
+                              >
+                                <span>{label}</span>
+                                <span
+                                  className={`font-ipa text-[10px] ${
+                                    active ? "text-seal/80" : "text-ink-muted"
+                                  }`}
+                                >
+                                  {styleOpt.sample}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="flex items-center justify-between border-t border-paper-border pt-3">

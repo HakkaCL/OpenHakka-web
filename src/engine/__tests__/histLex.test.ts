@@ -35,6 +35,7 @@ describe("HistLex citation formatting, reading conversion, and loader", () => {
     expect(formatHistLexReading("bod7 mung5 / fad7 mung5", "hpp_diacritic")).toBe("bodˋ mung^ / fadˋ mung^");
     expect(formatHistLexReading("bod7 mung5 / fad7 mung5", "ipa_value")).toBe("pɔt¹ muŋ⁵² / fat¹ muŋ⁵²");
     expect(formatHistLexReading("bod7 mung5 / fad7 mung5", "hkilang")).toBe("bŏt mùng / făt mùng");
+    expect(formatHistLexReading("bod7 mung5 / fad7 mung5", "hkilang_numeric")).toBe("bot5 mung4 / fat5 mung4");
     expect(formatHistLexReading("ngin2 ngai2", "hpp", true)).toBe("ngin2 ngai2");
     expect(formatHistLexReading("na1 li2", "hpp", true)).toBe("la1 li2");
   });

@@ -17,8 +17,79 @@ export const NOTATION_LABELS: Record<NotationMode, { zh: string; zhHans: string;
   ipa_value: { zh: "IPA 調值", zhHans: "IPA 调值", en: "IPA Values" },
   ipa_chao: { zh: "趙元任調號", zhHans: "赵元任调号", en: "Chao Letters" },
   gd: { zh: "廣東 1960", zhHans: "广东 1960", en: "GD 1960" },
-  hkilang: { zh: "HKILANG", zhHans: "HKILANG", en: "HKILANG" },
+  hkilang: { zh: "HKILANG 調符", zhHans: "HKILANG 调符", en: "HKILANG Diacritic" },
+  hkilang_numeric: { zh: "HKILANG 數字", zhHans: "HKILANG 数字", en: "HKILANG 1–6" },
 };
+
+export type NotationFamilyId = "hpp" | "ipa" | "hkilang" | "gd";
+
+export interface NotationStyleOption {
+  mode: NotationMode;
+  zh: string;
+  zhHans: string;
+  en: string;
+  sample: string;
+}
+
+export interface NotationFamily {
+  id: NotationFamilyId;
+  zh: string;
+  zhHans: string;
+  en: string;
+  styles: NotationStyleOption[];
+}
+
+export const NOTATION_FAMILIES: NotationFamily[] = [
+  {
+    id: "hpp",
+    zh: "擴展客拼 (H++)",
+    zhHans: "扩展客拼 (H++)",
+    en: "H++",
+    styles: [
+      { mode: "hpp", zh: "數字調類", zhHans: "数字调类", en: "Numeric", sample: "bod7" },
+      { mode: "hpp_diacritic", zh: "調符", zhHans: "调符", en: "Diacritic", sample: "bodˋ" },
+      { mode: "toneless", zh: "無調", zhHans: "无调", en: "Toneless", sample: "bod" },
+    ],
+  },
+  {
+    id: "ipa",
+    zh: "國際音標 (IPA)",
+    zhHans: "国际音标 (IPA)",
+    en: "IPA",
+    styles: [
+      { mode: "ipa", zh: "寬式調類", zhHans: "宽式调类", en: "Broad", sample: "pɔt7" },
+      { mode: "ipa_value", zh: "五度調值", zhHans: "五度调值", en: "Values", sample: "pɔt¹" },
+      { mode: "ipa_chao", zh: "趙元任調號", zhHans: "赵元任调号", en: "Chao", sample: "pɔt˩" },
+      { mode: "ipa_narrow", zh: "嚴式", zhHans: "严式", en: "Narrow", sample: "pɔt̚¹" },
+    ],
+  },
+  {
+    id: "hkilang",
+    zh: "香港客拼 (HKILANG)",
+    zhHans: "香港客拼 (HKILANG)",
+    en: "HKILANG",
+    styles: [
+      { mode: "hkilang", zh: "調符式", zhHans: "调符式", en: "Diacritic", sample: "bŏt" },
+      { mode: "hkilang_numeric", zh: "數字式 1–6", zhHans: "数字式 1–6", en: "Numeric 1–6", sample: "bot5" },
+    ],
+  },
+  {
+    id: "gd",
+    zh: "廣東 1960",
+    zhHans: "广东 1960",
+    en: "GD 1960",
+    styles: [
+      { mode: "gd", zh: "廣東 1960", zhHans: "广东 1960", en: "GD 1960", sample: "bod5" },
+    ],
+  },
+];
+
+export function getNotationFamily(mode: NotationMode): NotationFamily {
+  return (
+    NOTATION_FAMILIES.find((f) => f.styles.some((s) => s.mode === mode)) ??
+    NOTATION_FAMILIES[0]
+  );
+}
 
 export function formatNotationLabel(mode: NotationMode, locale: Locale): string {
   const entry = NOTATION_LABELS[mode];
@@ -181,7 +252,8 @@ export function formatHppSyllable(
     mode === "ipa_value" ||
     mode === "ipa_chao" ||
     mode === "gd" ||
-    mode === "hkilang"
+    mode === "hkilang" ||
+    mode === "hkilang_numeric"
   ) {
     return hakkaFormatSyllable(parsed, mode, resolved);
   }
