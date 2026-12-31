@@ -56,6 +56,14 @@ export interface FeaturedCharPreview {
   mc?: string;
 }
 
+export interface RecommendPool {
+  words: string[];
+  chars: string[];
+  mandarin: [string, string][];
+  english: string[];
+  pinyin: string[];
+}
+
 export interface Manifest {
   version: string;
   builtAt: string;
@@ -77,6 +85,9 @@ export interface Manifest {
     hakkaCertNcndEntries?: number;
     hakkaCertNcndWordMatches?: number;
     hakkaCertNcndCharMatches?: number;
+    histLexEntries?: number;
+    histLexWordMatches?: number;
+    histLexCharMatches?: number;
     zenodoEntries?: number;
   };
   dialects: DialectMeta[];
@@ -85,6 +96,7 @@ export interface Manifest {
   featuredChars: string[];
   featuredWordItems?: FeaturedWordPreview[];
   featuredCharItems?: FeaturedCharPreview[];
+  recommendPool?: RecommendPool;
   simpTradCount: number;
 }
 

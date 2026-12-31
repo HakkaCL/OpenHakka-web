@@ -34,7 +34,9 @@ export function GradeBadge({
 
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium tracking-wide ${styles[grade]}`}
+      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium tracking-wide ${
+        compact ? "min-w-[24px] justify-center" : ""
+      } ${styles[grade]}`}
       title={grade === "A" ? t.gradeA : grade === "B" ? t.gradeB : grade === "C" ? t.gradeC : t.gradeU}
     >
       {label}

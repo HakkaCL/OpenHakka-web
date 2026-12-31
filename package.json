@@ -1,7 +1,7 @@
 {
   "name": "hakka-dict-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "OpenHakka — HakkaCL Open Dictionary & Article/Subtitle Ruby Annotator (openhakka.com) — 10+1 curated Hakka dialects, 231 CLDF varieties, open-licensed glosses, and zero-backend EPUB/SRT/PDF ruby typesetting.",
   "scripts": {

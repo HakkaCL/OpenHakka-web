@@ -1,5 +1,5 @@
 import type { NotationMode } from "../types";
-import { formatNotationLabel } from "../engine/phonology";
+import { formatNotationLabel, getNotationFamily } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
 
 const PRIMARY_MODES: Array<{ mode: NotationMode; zh: string; zhHans: string; en: string }> = [
@@ -18,7 +18,13 @@ export function NotationPills({
 }) {
   const { locale } = useI18n();
   const isCustom = !PRIMARY_MODES.some((item) => item.mode === notation);
-  const isHkilang = notation === "hkilang" || notation === "hkilang_numeric";
+  const family = getNotationFamily(notation);
+  const canCycleFamily = isCustom && family.styles.length > 1;
+  const currentIdx = family.styles.findIndex((s) => s.mode === notation);
+  const nextStyle = canCycleFamily
+    ? family.styles[(currentIdx + 1) % family.styles.length]
+    : null;
+  const activeLabel = formatNotationLabel(notation, locale);
 
   return (
     <div
@@ -44,34 +50,35 @@ export function NotationPills({
           </button>
         );
       })}
-      {isHkilang ? (
+      {canCycleFamily && nextStyle ? (
         <button
           type="button"
           aria-pressed={true}
-          onClick={() => setNotation(notation === "hkilang" ? "hkilang_numeric" : "hkilang")}
+          onClick={() => setNotation(nextStyle.mode)}
           title={
             locale === "en"
-              ? "Click to toggle HKILANG diacritic / numeric 1–6"
+              ? `Click to switch to ${nextStyle.en}`
               : locale === "zh-Hans"
-                ? "点击切换 HKILANG 调符式／数字式 1–6"
-                : "點擊切換 HKILANG 調符式／數字式 1–6"
+                ? `点击切换为 ${nextStyle.zhHans}`
+                : `點擊切換為 ${nextStyle.zh}`
           }
           className="rounded-full border border-seal/35 bg-paper-elevated px-2.5 py-1 font-medium text-seal shadow-sheet whitespace-nowrap transition-colors hover:border-seal/60"
         >
-          {notation === "hkilang"
-            ? locale === "en"
-              ? "HKILANG Diac. ⇄"
-              : locale === "zh-Hans"
-                ? "HKILANG 调符 ⇄"
-                : "HKILANG 調符 ⇄"
-            : locale === "en"
-              ? "HKILANG 1–6 ⇄"
-              : "HKILANG 1–6 ⇄"}
+          {activeLabel} ⇄
         </button>
       ) : (
         isCustom && (
-          <span className="rounded-full border border-seal/35 bg-paper-elevated px-2.5 py-1 font-medium text-seal shadow-sheet whitespace-nowrap">
-            {formatNotationLabel(notation, locale)}
+          <span
+            title={
+              locale === "en"
+                ? "Current notation (change in header settings)"
+                : locale === "zh-Hans"
+                  ? "当前记音方案（可在顶栏设置中更改）"
+                  : "目前記音方案（可於頂欄設定更改）"
+            }
+            className="px-2 py-1 font-medium text-seal whitespace-nowrap"
+          >
+            {activeLabel}
           </span>
         )
       )}

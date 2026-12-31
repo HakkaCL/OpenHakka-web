@@ -1,6 +1,6 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Locale, Manifest, NotationMode, ThemeMode } from "./types";
-import { LiveAnnouncerProvider } from "./engine/a11y";
+import { LiveAnnouncerProvider, useAnnounce } from "./engine/a11y";
 import { loadManifest } from "./engine/dataLoader";
 import { searchClient, type SearchIndexStatus } from "./engine/searchClient";
 import { cycleThemeMode, resolveIsDark } from "./engine/theme";
@@ -24,6 +24,7 @@ import { I18nContext, MESSAGES } from "./i18n/messages";
 import { Header, type RouteName } from "./components/Header";
 import { SearchStrip, type SearchStripTab } from "./components/SearchStrip";
 import { ContributionDrawer } from "./components/ContributionDrawer";
+import { AppLink } from "./components/AppLink";
 import { DictionaryPage } from "./pages/DictionaryPage";
 
 const WordDetailPage = lazy(() =>
@@ -41,6 +42,9 @@ const ReviewQueuePage = lazy(() =>
 const PhonologyGuidePage = lazy(() =>
   import("./pages/PhonologyGuidePage").then((m) => ({ default: m.PhonologyGuidePage })),
 );
+const AboutPage = lazy(() =>
+  import("./pages/AboutPage").then((m) => ({ default: m.AboutPage })),
+);
 
 const CJK_FONTS_TC =
   "https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap";
@@ -53,6 +57,33 @@ function safeDecodeURIComponent(raw: string): string | null {
   } catch {
     return null;
   }
+}
+
+function RouteFocusAnnouncer({
+  routeKey,
+  title,
+  mainRef,
+}: {
+  routeKey: string;
+  title: string;
+  mainRef: RefObject<HTMLElement | null>;
+}) {
+  const announce = useAnnounce();
+  const lastKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (lastKeyRef.current === null) {
+      lastKeyRef.current = routeKey;
+      return;
+    }
+    if (lastKeyRef.current !== routeKey) {
+      lastKeyRef.current = routeKey;
+      mainRef.current?.focus({ preventScroll: true });
+      announce(title);
+    }
+  }, [routeKey, title, mainRef, announce]);
+
+  return null;
 }
 
 class AppErrorBoundary extends Component<
@@ -86,16 +117,16 @@ class AppErrorBoundary extends Component<
           >
             {this.props.reloadLabel}
           </button>
-          <button
-            type="button"
-            onClick={() => {
+          <AppLink
+            to="/"
+            onNavigate={() => {
               this.setState({ hasError: false });
               this.props.onBack();
             }}
             className="inline-flex items-center rounded-full border border-paper-control bg-paper-elevated px-5 py-2 text-sm font-medium text-ink transition-colors hover:border-seal"
           >
             {this.props.backLabel}
-          </button>
+          </AppLink>
         </div>
       </div>
     );
@@ -109,6 +140,7 @@ function parseLocation(pathname: string, search: string): { route: RouteName; pa
   if (clean === "/guide") return { route: "guide", param: "", fromWord: "" };
   if (clean === "/annotate") return { route: "annotate", param: "", fromWord: "" };
   if (clean === "/review") return { route: "review", param: "", fromWord: "" };
+  if (clean === "/about") return { route: "about", param: "", fromWord: "" };
   if (clean.startsWith("/word/")) {
     const decoded = safeDecodeURIComponent(clean.slice(6));
     if (decoded === null || !decoded) return { route: "notfound", param: clean, fromWord: "" };
@@ -131,7 +163,9 @@ export function App() {
     if (typeof window === "undefined") return "";
     return new URLSearchParams(window.location.search).get("q") || "";
   });
+  const [homeResetSeq, setHomeResetSeq] = useState(0);
   const [annotatorDraft, setAnnotatorDraft] = useState("");
+  const mainRef = useRef<HTMLElement>(null);
 
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [searchStatus, setSearchStatus] = useState<SearchIndexStatus>(() => searchClient.getStatus());
@@ -196,7 +230,9 @@ export function App() {
       setLoc({ pathname: window.location.pathname, search: nextSearch });
       const clean = window.location.pathname.replace(/\/+$/, "") || "/";
       if (clean === "/") {
-        setQuery(new URLSearchParams(nextSearch).get("q") || "");
+        const nextQ = new URLSearchParams(nextSearch).get("q") || "";
+        setQuery(nextQ);
+        if (!nextQ) setHomeResetSeq((n) => n + 1);
       }
     };
     window.addEventListener("popstate", onPop);
@@ -243,6 +279,7 @@ export function App() {
       setLoc({ pathname: nextPath, search: "" });
       if (nextPath === "/") {
         setQuery("");
+        setHomeResetSeq((n) => n + 1);
       }
     }
     if (window.scrollY > 110) {
@@ -253,25 +290,22 @@ export function App() {
   const { route, param, fromWord } = parseLocation(loc.pathname, loc.search);
   const t = MESSAGES[locale];
 
+  const pageTitle = useMemo(() => {
+    const base = `${t.siteTitle}｜OpenHakka`;
+    if (route === "word" && param) return `${param} — ${base}`;
+    if (route === "char" && param) return `${param} — ${base}`;
+    if (route === "guide") return `${t.navGuide} — ${base}`;
+    if (route === "annotate") return `${t.annTitle} — ${base}`;
+    if (route === "review") return `${t.reviewTitle} — ${base}`;
+    if (route === "about") return `${t.aboutTitle} — ${base}`;
+    if (route === "notfound") return `${t.notFoundTitle} — ${base}`;
+    return base;
+  }, [route, param, t]);
+
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const base = `${t.siteTitle}｜OpenHakka`;
-    if (route === "word" && param) {
-      document.title = `${param} — ${base}`;
-    } else if (route === "char" && param) {
-      document.title = `${param} — ${base}`;
-    } else if (route === "guide") {
-      document.title = `${t.navGuide} — ${base}`;
-    } else if (route === "annotate") {
-      document.title = `${t.annTitle} — ${base}`;
-    } else if (route === "review") {
-      document.title = `${t.reviewTitle} — ${base}`;
-    } else if (route === "notfound") {
-      document.title = `${t.notFoundTitle} — ${base}`;
-    } else {
-      document.title = base;
-    }
-  }, [route, param, t]);
+    document.title = pageTitle;
+  }, [pageTitle]);
 
   useEffect(() => {
     if (route === "word" && param) {
@@ -345,6 +379,11 @@ export function App() {
   return (
     <I18nContext.Provider value={{ locale, t }}>
       <LiveAnnouncerProvider>
+        <RouteFocusAnnouncer
+          routeKey={`${route}:${param}`}
+          title={pageTitle}
+          mainRef={mainRef}
+        />
         <div className="flex min-h-screen flex-col">
         <a
           href="#main"
@@ -401,7 +440,7 @@ export function App() {
           />
         )}
 
-        <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+        <main id="main" ref={mainRef} tabIndex={-1} className="flex-1 focus:outline-none">
           <AppErrorBoundary
             title={t.unexpectedErrorTitle}
             desc={t.unexpectedErrorDesc}
@@ -439,13 +478,13 @@ export function App() {
               <h1 className="font-serif text-2xl font-semibold text-ink">{t.notFoundTitle}</h1>
               <p className="text-sm text-ink-secondary">{t.notFoundDesc}</p>
               <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => navigate("/")}
+                <AppLink
+                  to="/"
+                  onNavigate={navigate}
                   className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-sm font-medium text-seal-on transition-colors hover:bg-seal-hover"
                 >
                   {t.backToDict}
-                </button>
+                </AppLink>
               </div>
             </div>
           ) : (
@@ -517,6 +556,8 @@ export function App() {
                   openContribute={setContributionTrigger}
                   submittedMap={submittedMap}
                 />
+              ) : route === "about" ? (
+                <AboutPage manifest={manifest} navigate={navigate} />
               ) : (
                 <DictionaryPage
                   manifest={manifest}
@@ -526,6 +567,7 @@ export function App() {
                   nlFuzzy={nlFuzzy}
                   dark={dark}
                   initialQuery={query}
+                  homeResetSeq={homeResetSeq}
                   recent={recent}
                   onClearRecent={handleClearRecent}
                   bookmarks={bookmarks}
@@ -541,7 +583,15 @@ export function App() {
         <footer className="no-print border-t border-paper-border bg-paper py-5 text-[11px] text-ink-muted">
           <div className="mx-auto flex max-w-[1160px] flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <p>{t.footerNote}</p>
-            <div className="flex items-center gap-4 shrink-0">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 shrink-0">
+              <AppLink
+                to="/about"
+                onNavigate={navigate}
+                aria-current={route === "about" ? "page" : undefined}
+                className={`transition-colors ${route === "about" ? "font-medium text-seal" : "hover:text-ink"}`}
+              >
+                {t.navAbout}
+              </AppLink>
               <a href="https://ime.hakkacl.org" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">
                 {t.fleetIme} ↗
               </a>

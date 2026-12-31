@@ -74,8 +74,22 @@ export function formatDialectNote(
   return dm.note;
 }
 
+const SHORT_TAGS_EN: Record<string, string> = {
+  huiyang: "HY",
+  "huiyang-1987": "HY87",
+  "huiyang-danshui": "DS",
+  "hongkong-newterritories": "HK",
+  "shenzhen-baoan": "BA",
+  "huidong-daling": "HD",
+  meixian: "MX",
+  "dabu-baihou": "DB",
+  xingning: "XN",
+  wuhua: "WH",
+  changting: "CT",
+};
+
 export function formatShortDialectTag(slug: string, fallbackName: string, locale: Locale): string {
-  if (locale === "en") return fallbackName.slice(0, 3);
+  if (locale === "en") return SHORT_TAGS_EN[slug] ?? fallbackName.slice(0, 3);
   if (locale === "zh-Hans") return SHORT_TAGS_HANS[slug] ?? fallbackName.slice(0, 2);
   return SHORT_TAGS_HANT[slug] ?? fallbackName.slice(0, 2);
 }

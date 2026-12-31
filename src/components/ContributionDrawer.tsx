@@ -123,6 +123,7 @@ export function ContributionDrawer(props: Props) {
   const [copyFailed, setCopyFailed] = useState(false);
 
   const openedAtRef = useRef<number>(Date.now());
+  const hydratedKeyRef = useRef<string | null>(null);
   const turnstileBoxRef = useRef<HTMLDivElement>(null);
   const drawerPanelRef = useRef<HTMLDivElement>(null);
   const keepEditingBtnRef = useRef<HTMLButtonElement>(null);
@@ -405,6 +406,7 @@ export function ContributionDrawer(props: Props) {
         // ignore
       }
     }
+    hydratedKeyRef.current = key;
   }, [trigger, props.activeDialect]);
 
   const isDirty = Boolean(
@@ -423,6 +425,7 @@ export function ContributionDrawer(props: Props) {
 
   useEffect(() => {
     if (!trigger || submitted || !draftKey) return;
+    if (hydratedKeyRef.current !== draftKey) return;
     if (isDirty) {
       saveContributionDraft(draftKey, {
         headword,
@@ -440,6 +443,8 @@ export function ContributionDrawer(props: Props) {
         ccByConsent,
         showOptional,
       });
+    } else {
+      clearContributionDraft(draftKey);
     }
   }, [
     trigger,
@@ -659,7 +664,26 @@ export function ContributionDrawer(props: Props) {
         error?: string;
       };
       if (!res.ok || !data.issueNumber || !data.issueUrl) {
-        setErrorMsg(data.error || `HTTP ${res.status}`);
+        const friendlyError =
+          res.status === 429
+            ? locale === "en"
+              ? "Too many submissions in a short time. Please wait a moment and retry, or use the GitHub link below."
+              : locale === "zh-Hans"
+                ? "提交过于频繁，请稍后重试，或直接使用下方 GitHub 链接提交。"
+                : "提交過於頻繁，請稍後重試，或直接使用下方 GitHub 連結提交。"
+            : res.status >= 500
+              ? locale === "en"
+                ? "The submission service is temporarily unavailable. Please retry or use the GitHub link below."
+                : locale === "zh-Hans"
+                  ? "投稿服务暂时不可用，请重试或使用下方 GitHub 链接提交。"
+                  : "投稿服務暫時無法使用，請重試或使用下方 GitHub 連結提交。"
+              : data.error ||
+                (locale === "en"
+                  ? `Submission failed (${res.status}). Please check your entries or use the GitHub link below.`
+                  : locale === "zh-Hans"
+                    ? `提交未成功（${res.status}），请检查内容或改用下方 GitHub 链接提交。`
+                    : `提交未成功（${res.status}），請檢查內容或改用下方 GitHub 連結提交。`);
+        setErrorMsg(friendlyError);
         const api = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
         if (api && widgetIdRef.current) {
           try {
@@ -684,8 +708,14 @@ export function ContributionDrawer(props: Props) {
         issueUrl: result.issueUrl,
         submittedAt: new Date().toISOString(),
       });
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } catch {
+      setErrorMsg(
+        locale === "en"
+          ? "Network error while submitting. Check your connection and retry, or use the GitHub link below."
+          : locale === "zh-Hans"
+            ? "网络异常导致提交失败，请检查网络后重试，或使用下方 GitHub 链接提交。"
+            : "網路異常導致提交失敗，請檢查連線後重試，或使用下方 GitHub 連結提交。",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -825,6 +855,11 @@ export function ContributionDrawer(props: Props) {
                       {copiedFallback ? copy.copied : copy.copyDraft}
                     </button>
                   </div>
+                  {copyFailed && (
+                    <p role="alert" className="text-[11px] text-seal">
+                      {msgs.copyFailed}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -894,7 +929,7 @@ export function ContributionDrawer(props: Props) {
                     value={headword}
                     onChange={(e) => setHeadword(e.target.value)}
                     placeholder={copy.headwordPlaceholder}
-                    className="w-full rounded-lg border border-paper-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                    className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                   />
                 </label>
               )}
@@ -932,7 +967,7 @@ export function ContributionDrawer(props: Props) {
                 <select
                   value={dialect}
                   onChange={(e) => setDialect(e.target.value)}
-                  className="w-full rounded-lg border border-paper-border bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none"
+                  className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                 >
                   {props.manifest.dialects.map((dm) => (
                     <option key={dm.slug} value={dm.slug}>
@@ -949,7 +984,7 @@ export function ContributionDrawer(props: Props) {
                   value={customDialect}
                   onChange={(e) => setCustomDialect(e.target.value)}
                   placeholder={copy.customDialectPlaceholder}
-                  className="w-full rounded-lg border border-paper-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                  className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                 />
               )}
 
@@ -1025,7 +1060,7 @@ export function ContributionDrawer(props: Props) {
                       value={mandarin}
                       onChange={(e) => setMandarin(e.target.value)}
                       placeholder={copy.mandarinPlaceholder}
-                      className="w-full rounded-lg border border-paper-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                      className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1035,7 +1070,7 @@ export function ContributionDrawer(props: Props) {
                       value={zhGloss}
                       onChange={(e) => setZhGloss(e.target.value)}
                       placeholder={copy.zhGlossPlaceholder}
-                      className="w-full rounded-lg border border-paper-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                      className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                 </>
@@ -1067,7 +1102,7 @@ export function ContributionDrawer(props: Props) {
                         value={suggestedReading}
                         onChange={(e) => setSuggestedReading(e.target.value)}
                         placeholder={copy.suggestedReadingPlaceholder}
-                        className="w-full rounded-lg border border-paper-border bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                        className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                       />
                     </label>
                   )}
@@ -1079,7 +1114,7 @@ export function ContributionDrawer(props: Props) {
                         value={mandarin}
                         onChange={(e) => setMandarin(e.target.value)}
                         placeholder={copy.mandarinPlaceholder}
-                        className="w-full rounded-lg border border-paper-border bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                        className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                       />
                     </label>
                   )}
@@ -1111,7 +1146,7 @@ export function ContributionDrawer(props: Props) {
                       type="text"
                       value={enGloss}
                       onChange={(e) => setEnGloss(e.target.value)}
-                      className="w-full rounded-lg border border-paper-border bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none"
+                      className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1120,7 +1155,7 @@ export function ContributionDrawer(props: Props) {
                       rows={2}
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
-                      className="w-full rounded-lg border border-paper-border bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none"
+                      className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1132,7 +1167,7 @@ export function ContributionDrawer(props: Props) {
                       value={contributor}
                       onChange={(e) => setContributor(e.target.value)}
                       placeholder={copy.contributorPlaceholder}
-                      className="w-full rounded-lg border border-paper-border bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                      className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                 </div>
@@ -1209,11 +1244,15 @@ export function ContributionDrawer(props: Props) {
             <button
               type="submit"
               form="contribution-form"
-              disabled={submitting || Boolean(config && !config.enabled)}
+              disabled={submitting || config === null || Boolean(config && !config.enabled)}
               className="inline-flex items-center gap-1.5 rounded-full bg-seal px-5 py-1.5 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover disabled:border disabled:border-paper-control disabled:bg-paper-warm disabled:text-ink-muted disabled:opacity-100 disabled:cursor-not-allowed"
             >
               <Send className="h-3.5 w-3.5" />
-              {submitting ? copy.submitting : copy.submit}
+              {submitting
+                ? copy.submitting
+                : config === null
+                  ? msgs.loadingGeneric
+                  : copy.submit}
             </button>
           </div>
         )}

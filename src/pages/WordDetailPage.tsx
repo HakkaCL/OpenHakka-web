@@ -10,6 +10,7 @@ import type {
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
 import { useAnnounce } from "../engine/a11y";
+import { buildEntryBibtex } from "../engine/citation";
 import { copyToClipboard } from "../engine/clipboard";
 import {
   loadHakkaCertEntry,
@@ -23,6 +24,7 @@ import { searchClient } from "../engine/searchClient";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "../components/DictSourceBlock";
+import { AppLink } from "../components/AppLink";
 import { EntryLayout, EntryMasthead, type EntryTocItem } from "../components/EntryShell";
 import { HakkaCertVerbatimSection } from "../components/HakkaCertVerbatimSection";
 import { HistLexVerbatimSection } from "../components/HistLexVerbatimSection";
@@ -239,7 +241,12 @@ export function WordDetailPage(props: Props) {
   if (!record) {
     const fallbackTitle = moeEntry?.title ?? hakkaCertEntry?.title ?? histLexEntry?.title ?? props.headword;
     const hasVerbatim = Boolean(moeEntry || hakkaCertEntry || histLexEntry);
-    const fbBibtex = `@misc{openhakka_dict_${encodeURIComponent(fallbackTitle).replace(/%/g, "")},\n  author = {{OpenHakka / HakkaCL Contributors}},\n  title = {${fallbackTitle} — OpenHakka Open Dictionary},\n  year = {2026},\n  url = {https://openhakka.com/word/${encodeURIComponent(fallbackTitle)}}\n}`;
+    const fbBibtex = buildEntryBibtex({
+      key: `openhakka_dict_${encodeURIComponent(fallbackTitle).replace(/%/g, "")}`,
+      title: fallbackTitle,
+      path: `/word/${encodeURIComponent(fallbackTitle)}`,
+      builtAt: props.manifest.builtAt,
+    });
     const fbToc: EntryTocItem[] = hasVerbatim
       ? [
           ...(moeEntry ? [{ id: "moe", label: t.moeRefTitle }] : []),
@@ -256,6 +263,7 @@ export function WordDetailPage(props: Props) {
         imeHref="https://ime.hakkacl.org"
         onCopyBibtex={() => copyText("bib", fbBibtex)}
         copiedBibtex={copiedKey === "bib"}
+        copyBibtexFailed={copyFailedKey === "bib"}
         reportLabel={hasVerbatim ? t.reportEntry : locale === "en" ? "Contribute word" : locale === "zh-Hans" ? "贡献新词" : "貢獻新詞"}
         onReport={() =>
           props.openContribute({
@@ -274,13 +282,13 @@ export function WordDetailPage(props: Props) {
                 </h1>
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <NotationPills notation={props.notation} setNotation={props.setNotation} />
-                  <button
-                    type="button"
-                    onClick={() => props.navigate("/")}
+                  <AppLink
+                    to="/"
+                    onNavigate={props.navigate}
                     className="text-xs text-ink-muted underline decoration-paper-borderStrong underline-offset-4 hover:text-seal"
                   >
                     {t.backToDict}
-                  </button>
+                  </AppLink>
                 </div>
               </header>
               {moeEntry && (
@@ -392,12 +400,12 @@ export function WordDetailPage(props: Props) {
       currentReading: primaryHpp,
     });
 
-  const bibtex = `@misc{openhakka_dict_${encodeURIComponent(record.w).replace(/%/g, "")},
-  author = {{OpenHakka / HakkaCL Contributors}},
-  title = {${record.w} — OpenHakka Open Dictionary},
-  year = {2026},
-  url = {https://openhakka.com/word/${encodeURIComponent(record.w)}}
-}`;
+  const bibtex = buildEntryBibtex({
+    key: `openhakka_dict_${encodeURIComponent(record.w).replace(/%/g, "")}`,
+    title: record.w,
+    path: `/word/${encodeURIComponent(record.w)}`,
+    builtAt: props.manifest.builtAt,
+  });
 
   const attestedDialects = props.manifest.dialects.filter((dm) => (record.d[dm.slug]?.length ?? 0) > 0);
   const displayExamples = (() => {
@@ -961,6 +969,7 @@ export function WordDetailPage(props: Props) {
       imeHref="https://ime.hakkacl.org"
       onCopyBibtex={() => copyText("bib", bibtex)}
       copiedBibtex={copiedKey === "bib"}
+      copyBibtexFailed={copyFailedKey === "bib"}
       reportLabel={t.reportEntry}
       onReport={openCorrection}
       externalLinks={externalLinksContent}
@@ -1013,6 +1022,7 @@ export function WordDetailPage(props: Props) {
         imeHref="https://ime.hakkacl.org"
         onCopyBibtex={() => copyText("bib", bibtex)}
         copiedBibtex={copiedKey === "bib"}
+        copyBibtexFailed={copyFailedKey === "bib"}
         reportLabel={t.reportEntry}
         onReport={openCorrection}
       />
@@ -1073,14 +1083,14 @@ export function WordDetailPage(props: Props) {
               </h2>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {record.var.map((vr) => (
-                  <button
+                  <AppLink
                     key={vr}
-                    type="button"
-                    onClick={() => props.navigate(`/word/${encodeURIComponent(vr)}`)}
+                    to={`/word/${encodeURIComponent(vr)}`}
+                    onNavigate={props.navigate}
                     className="font-serif text-xl text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
                   >
                     {vr}
-                  </button>
+                  </AppLink>
                 ))}
               </div>
             </div>
@@ -1093,14 +1103,14 @@ export function WordDetailPage(props: Props) {
               </h2>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {record.syn.map((sib) => (
-                  <button
+                  <AppLink
                     key={sib}
-                    type="button"
-                    onClick={() => props.navigate(`/word/${encodeURIComponent(sib)}`)}
+                    to={`/word/${encodeURIComponent(sib)}`}
+                    onNavigate={props.navigate}
                     className="font-serif text-xl text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
                   >
                     {sib}
-                  </button>
+                  </AppLink>
                 ))}
               </div>
             </div>
@@ -1121,14 +1131,10 @@ export function WordDetailPage(props: Props) {
                       })
                     : "";
                 return (
-                  <button
+                  <AppLink
                     key={`${ch}-${idx}`}
-                    type="button"
-                    onClick={() =>
-                      props.navigate(
-                        `/char/${encodeURIComponent(ch)}?from=${encodeURIComponent(record.w)}`,
-                      )
-                    }
+                    to={`/char/${encodeURIComponent(ch)}?from=${encodeURIComponent(record.w)}`}
+                    onNavigate={props.navigate}
                     className="group flex flex-col items-center rounded-lg border border-paper-border bg-paper px-4 py-2.5 transition-colors hover:border-seal/50"
                   >
                     <span className="font-serif text-2xl text-ink transition-colors group-hover:text-seal">
@@ -1140,7 +1146,7 @@ export function WordDetailPage(props: Props) {
                     <span className="mt-0.5 font-mono text-[11px] text-ink-muted">
                       U+{ch.codePointAt(0)?.toString(16).toUpperCase()}
                     </span>
-                  </button>
+                  </AppLink>
                 );
               })}
             </div>

@@ -20,6 +20,7 @@ export interface EntryLayoutProps {
   imeHref?: string;
   onCopyBibtex: () => void;
   copiedBibtex: boolean;
+  copyBibtexFailed?: boolean;
   reportLabel: string;
   onReport: () => void;
   externalLinks?: ReactNode;
@@ -38,7 +39,7 @@ export function EntryLayout(props: EntryLayoutProps) {
     <div className="min-h-[calc(100vh-150px)] bg-paper-elevated">
       <article className="mx-auto grid max-w-[1140px] items-start gap-10 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[210px_1fr]">
         {/* Unified OED-style Left Rail */}
-        <aside className="hidden lg:block lg:sticky lg:top-[116px] lg:max-h-[calc(100vh-132px)] lg:overflow-y-auto self-start space-y-6">
+        <aside className="hidden lg:block lg:sticky lg:top-[164px] lg:max-h-[calc(100vh-180px)] lg:overflow-y-auto self-start space-y-6">
           {props.tocItems.length > 0 && (
             <div>
               <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-seal">
@@ -109,6 +110,11 @@ export function EntryLayout(props: EntryLayoutProps) {
               )}
               {props.copiedBibtex ? t.copied : t.copyBibtex}
             </button>
+            {props.copyBibtexFailed && (
+              <span role="alert" className="text-[11px] text-seal">
+                {t.copyFailed}
+              </span>
+            )}
 
             <button
               type="button"
@@ -175,6 +181,7 @@ export interface EntryMastheadProps {
   imeHref?: string;
   onCopyBibtex: () => void;
   copiedBibtex: boolean;
+  copyBibtexFailed?: boolean;
   reportLabel: string;
   onReport: () => void;
 }
@@ -251,7 +258,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
             <button
               type="button"
               onClick={props.onCopyPron}
-              className="rounded-full p-2 -m-1 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+              className="inline-flex min-h-[40px] min-w-[40px] sm:min-h-[32px] sm:min-w-[32px] items-center justify-center rounded-full p-2 -m-1 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
               aria-label={t.copyPronAria}
               title={t.copyPronAria}
             >
@@ -355,7 +362,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
         <button
           type="button"
           onClick={props.onToggleBookmark}
-          className={`inline-flex min-h-[38px] items-center gap-1 ${
+          className={`inline-flex min-h-[44px] items-center gap-1 ${
             props.isBookmarked ? "font-medium text-seal" : "hover:text-ink"
           }`}
         >
@@ -366,7 +373,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
           <button
             type="button"
             onClick={props.onSendToAnnotator}
-            className="inline-flex min-h-[38px] items-center gap-1 hover:text-ink"
+            className="inline-flex min-h-[44px] items-center gap-1 hover:text-ink"
           >
             <Type className="h-3.5 w-3.5" />
             {t.openInAnnotator}
@@ -377,7 +384,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
             href={props.imeHref}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-[38px] items-center gap-1 hover:text-ink"
+            className="inline-flex min-h-[44px] items-center gap-1 hover:text-ink"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             {t.tryInIme}
@@ -386,15 +393,20 @@ export function EntryMasthead(props: EntryMastheadProps) {
         <button
           type="button"
           onClick={props.onCopyBibtex}
-          className="inline-flex min-h-[38px] items-center gap-1 hover:text-ink"
+          className="inline-flex min-h-[44px] items-center gap-1 hover:text-ink"
         >
           <BookMarked className="h-3.5 w-3.5" />
           {props.copiedBibtex ? t.copied : t.copyBibtex}
         </button>
+        {props.copyBibtexFailed && (
+          <span role="alert" className="inline-flex min-h-[44px] items-center text-[11px] text-seal">
+            {t.copyFailed}
+          </span>
+        )}
         <button
           type="button"
           onClick={props.onReport}
-          className="inline-flex min-h-[38px] items-center gap-1 text-seal"
+          className="inline-flex min-h-[44px] items-center gap-1 text-seal"
         >
           <Flag className="h-3.5 w-3.5" />
           {props.reportLabel}

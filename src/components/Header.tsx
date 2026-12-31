@@ -5,11 +5,12 @@ import {
   getNotationFamily,
   NOTATION_FAMILIES,
 } from "../engine/phonology";
-import { formatDialectName } from "../i18n/dialectName";
+import { formatDialectName, formatShortDialectTag } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { useDialogFocus } from "../engine/a11y";
+import { AppLink } from "./AppLink";
 
-export type RouteName = "dict" | "word" | "char" | "guide" | "annotate" | "review" | "notfound";
+export type RouteName = "dict" | "word" | "char" | "guide" | "annotate" | "review" | "about" | "notfound";
 
 interface HeaderProps {
   route: RouteName;
@@ -47,6 +48,11 @@ export function Header(props: HeaderProps) {
   const [prefsOpen, setPrefsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const themeRadioRefs = useRef<Record<ThemeMode, HTMLButtonElement | null>>({
+    system: null,
+    light: null,
+    dark: null,
+  });
 
   useDialogFocus(prefsOpen, panelRef, () => setPrefsOpen(false));
 
@@ -67,6 +73,9 @@ export function Header(props: HeaderProps) {
   const dialectSummary = activeDialectMeta
     ? formatDialectName(activeDialectMeta, locale)
     : props.activeDialect;
+  const dialectShortSummary = activeDialectMeta
+    ? formatShortDialectTag(activeDialectMeta.slug, activeDialectMeta.nameEn, locale)
+    : props.activeDialect.slice(0, 2);
   const notationSummary =
     locale === "en"
       ? SHORT_NOTATION[props.notation].en
@@ -77,7 +86,7 @@ export function Header(props: HeaderProps) {
   const isDictActive = props.route === "dict" || props.route === "word" || props.route === "char";
 
   const pillClass = (active: boolean) =>
-    `rounded-full px-3.5 py-1 text-[13px] transition-all whitespace-nowrap border ${
+    `inline-flex items-center rounded-full px-3.5 py-1 text-[13px] transition-all whitespace-nowrap border ${
       active
         ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
         : "border-transparent text-ink-secondary hover:text-ink"
@@ -85,62 +94,62 @@ export function Header(props: HeaderProps) {
 
   return (
     <header className="no-print sticky top-0 z-30 border-b border-paper-border bg-paper/95 backdrop-blur-md">
-      <div className="relative mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-1.5 px-2.5 sm:gap-3 sm:px-6">
+      <div className="relative mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
         {/* Left: Brand Lockup */}
-        <button
-          type="button"
-          onClick={() => props.navigate("/")}
+        <AppLink
+          to="/"
+          onNavigate={props.navigate}
           className="flex min-w-0 items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60 group sm:shrink-0 sm:gap-2.5"
         >
           <img
             src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
-            alt="HakkaCL"
+            alt=""
             width={30}
             height={30}
             className="h-7 w-7 shrink-0 sm:h-[30px] sm:w-[30px]"
           />
-          <span className="truncate font-serif text-[14px] font-semibold tracking-tight text-ink group-hover:text-seal transition-colors sm:text-[16px]">
+          <span className="truncate font-serif text-[13px] font-semibold tracking-tight text-ink group-hover:text-seal transition-colors sm:text-[16px]">
             {t.navTitle}
           </span>
-        </button>
+        </AppLink>
 
         {/* Center: HakkaAtlas Recessed Segmented Capsule Nav */}
         <nav
           aria-label={t.primaryNavAria}
           className="hidden lg:flex items-center gap-0.5 rounded-full border border-paper-border/80 bg-paper-warm p-1"
         >
-          <button
-            type="button"
+          <AppLink
+            to="/"
+            onNavigate={props.navigate}
             aria-current={isDictActive ? "page" : undefined}
             className={pillClass(isDictActive)}
-            onClick={() => props.navigate("/")}
           >
             {t.navDict}
-          </button>
-          <button
-            type="button"
+          </AppLink>
+          <AppLink
+            to="/guide"
+            onNavigate={props.navigate}
             aria-current={props.route === "guide" ? "page" : undefined}
             className={pillClass(props.route === "guide")}
-            onClick={() => props.navigate("/guide")}
           >
             {t.navGuide}
-          </button>
-          <button
-            type="button"
+          </AppLink>
+          <AppLink
+            to="/annotate"
+            onNavigate={props.navigate}
             aria-current={props.route === "annotate" ? "page" : undefined}
             className={pillClass(props.route === "annotate")}
-            onClick={() => props.navigate("/annotate")}
           >
             {t.navAnnotate}
-          </button>
-          <button
-            type="button"
+          </AppLink>
+          <AppLink
+            to="/review"
+            onNavigate={props.navigate}
             aria-current={props.route === "review" ? "page" : undefined}
             className={pillClass(props.route === "review")}
-            onClick={() => props.navigate("/review")}
           >
             {t.navReview}
-          </button>
+          </AppLink>
         </nav>
 
         {/* Right: Utilities & Phonology Preferences Popover */}
@@ -154,7 +163,7 @@ export function Header(props: HeaderProps) {
               aria-haspopup="dialog"
               aria-controls="header-prefs-dialog"
               aria-label={`${t.settingsLabel}: ${dialectSummary} · ${notationSummary}`}
-              className={`inline-flex min-h-[36px] sm:min-h-[32px] items-center gap-1.5 rounded-full border px-2 py-1 text-xs transition-colors whitespace-nowrap sm:px-3 sm:py-1.5 ${
+              className={`inline-flex min-h-[40px] sm:min-h-[32px] items-center gap-1 rounded-full border px-2 py-1 text-xs transition-colors whitespace-nowrap sm:gap-1.5 sm:px-3 sm:py-1.5 ${
                 prefsOpen
                   ? "border-seal/50 bg-seal-soft text-seal"
                   : "border-paper-border bg-paper-elevated text-ink-secondary hover:border-seal/40 hover:text-ink"
@@ -162,8 +171,9 @@ export function Header(props: HeaderProps) {
               title={t.settingsLabel}
             >
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden font-medium">{dialectShortSummary}</span>
               <span className="hidden sm:inline font-medium">{dialectSummary}</span>
-              <span className="hidden sm:inline text-ink-muted">·</span>
+              <span className="text-ink-muted">·</span>
               <span className="font-mono text-[11px]">{notationSummary}</span>
             </button>
 
@@ -188,7 +198,7 @@ export function Header(props: HeaderProps) {
                     type="button"
                     onClick={() => setPrefsOpen(false)}
                     aria-label={t.closeLabel}
-                    className="rounded-full p-2 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -224,16 +234,16 @@ export function Header(props: HeaderProps) {
                     <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
                       {t.notationLabel}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
+                    <AppLink
+                      to="/guide"
+                      onNavigate={(p) => {
                         setPrefsOpen(false);
-                        props.navigate("/guide");
+                        props.navigate(p);
                       }}
                       className="text-[11px] text-seal hover:text-seal-hover transition-colors"
                     >
                       {t.guideLinkLabel} ↗
-                    </button>
+                    </AppLink>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {NOTATION_FAMILIES.map((family) => {
@@ -334,42 +344,63 @@ export function Header(props: HeaderProps) {
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 border-t border-paper-border pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-paper-border pt-3">
                   <span className="text-xs text-ink-secondary shrink-0">
                     {locale === "en" ? "Theme" : locale === "zh-Hans" ? "外观" : "外觀"}
                   </span>
-                  <div
-                    role="radiogroup"
-                    aria-label={locale === "en" ? "Theme" : locale === "zh-Hans" ? "外观" : "外觀"}
-                    className="inline-flex items-center rounded-full border border-paper-border/80 bg-paper-warm p-0.5 text-[11px]"
-                  >
-                    {(
-                      [
-                        { mode: "system" as ThemeMode, zh: "跟隨設備", zhHans: "跟随设备", en: "System", Icon: Monitor },
-                        { mode: "light" as ThemeMode, zh: "淺色", zhHans: "浅色", en: "Light", Icon: Sun },
-                        { mode: "dark" as ThemeMode, zh: "深色", zhHans: "深色", en: "Dark", Icon: Moon },
-                      ] as const
-                    ).map(({ mode, zh, zhHans, en, Icon }) => {
-                      const active = props.themeMode === mode;
-                      return (
-                        <button
-                          key={mode}
-                          type="button"
-                          role="radio"
-                          aria-checked={active}
-                          onClick={() => props.setThemeMode(mode)}
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition-all whitespace-nowrap ${
-                            active
-                              ? "bg-paper-elevated font-medium text-seal shadow-sheet"
-                              : "text-ink-muted hover:text-ink"
-                          }`}
-                        >
-                          <Icon className="h-3 w-3 shrink-0" />
-                          <span>{locale === "en" ? en : locale === "zh-Hans" ? zhHans : zh}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {(() => {
+                    const options = [
+                      { mode: "system" as ThemeMode, zh: "跟隨設備", zhHans: "跟随设备", en: "System", Icon: Monitor },
+                      { mode: "light" as ThemeMode, zh: "淺色", zhHans: "浅色", en: "Light", Icon: Sun },
+                      { mode: "dark" as ThemeMode, zh: "深色", zhHans: "深色", en: "Dark", Icon: Moon },
+                    ] as const;
+                    return (
+                      <div
+                        role="radiogroup"
+                        aria-label={locale === "en" ? "Theme" : locale === "zh-Hans" ? "外观" : "外觀"}
+                        className="inline-flex items-center rounded-full border border-paper-border/80 bg-paper-warm p-0.5 text-[11px]"
+                      >
+                        {options.map(({ mode, zh, zhHans, en, Icon }, idx) => {
+                          const active = props.themeMode === mode;
+                          return (
+                            <button
+                              key={mode}
+                              ref={(el) => {
+                                themeRadioRefs.current[mode] = el;
+                              }}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              tabIndex={active ? 0 : -1}
+                              onClick={() => props.setThemeMode(mode)}
+                              onKeyDown={(e) => {
+                                let nextIdx = -1;
+                                if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                                  nextIdx = (idx + 1) % options.length;
+                                } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                                  nextIdx = (idx - 1 + options.length) % options.length;
+                                }
+                                if (nextIdx >= 0) {
+                                  e.preventDefault();
+                                  const nextMode = options[nextIdx].mode;
+                                  props.setThemeMode(nextMode);
+                                  themeRadioRefs.current[nextMode]?.focus();
+                                }
+                              }}
+                              className={`inline-flex min-h-[32px] sm:min-h-[26px] items-center gap-1 rounded-full px-2 py-0.5 transition-all whitespace-nowrap ${
+                                active
+                                  ? "bg-paper-elevated font-medium text-seal shadow-sheet"
+                                  : "text-ink-muted hover:text-ink"
+                              }`}
+                            >
+                              <Icon className="h-3 w-3 shrink-0" />
+                              <span>{locale === "en" ? en : locale === "zh-Hans" ? zhHans : zh}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
               </>
@@ -388,7 +419,7 @@ export function Header(props: HeaderProps) {
                 type="button"
                 aria-pressed={props.locale === loc}
                 onClick={() => props.setLocale(loc)}
-                className={`inline-flex min-h-[34px] min-w-[28px] sm:min-h-[28px] items-center justify-center rounded-full px-1.5 sm:px-2 py-1 transition-all ${
+                className={`inline-flex min-h-[38px] min-w-[30px] sm:min-h-[28px] sm:min-w-[28px] items-center justify-center rounded-full px-1.5 sm:px-2 py-1 transition-all ${
                   props.locale === loc
                     ? "bg-paper-elevated font-medium text-ink shadow-sheet"
                     : "text-ink-muted hover:text-ink"
@@ -425,7 +456,7 @@ export function Header(props: HeaderProps) {
                 onClick={props.cycleTheme}
                 aria-label={themeLabel}
                 title={themeLabel}
-                className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors"
+                className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors"
               >
                 {props.themeMode === "system" ? (
                   <Monitor className="h-3.5 w-3.5" />
@@ -443,56 +474,56 @@ export function Header(props: HeaderProps) {
       {/* Slim Mobile-only Route Tabs */}
       <nav
         aria-label={t.mobileNavAria}
-        className="flex lg:hidden items-center gap-1 overflow-x-auto border-t border-paper-border/70 px-3 py-1.5"
+        className="flex lg:hidden items-center gap-1 overflow-x-auto border-t border-paper-border/70 px-4 py-1.5"
       >
-        <button
-          type="button"
+        <AppLink
+          to="/"
+          onNavigate={props.navigate}
           aria-current={isDictActive ? "page" : undefined}
-          className={`shrink-0 min-h-[36px] rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
+          className={`inline-flex shrink-0 min-h-[40px] items-center rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
             isDictActive
               ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
               : "border-transparent text-ink-secondary hover:text-ink"
           }`}
-          onClick={() => props.navigate("/")}
         >
           {t.navDict}
-        </button>
-        <button
-          type="button"
+        </AppLink>
+        <AppLink
+          to="/guide"
+          onNavigate={props.navigate}
           aria-current={props.route === "guide" ? "page" : undefined}
-          className={`shrink-0 min-h-[36px] rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
+          className={`inline-flex shrink-0 min-h-[40px] items-center rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
             props.route === "guide"
               ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
               : "border-transparent text-ink-secondary hover:text-ink"
           }`}
-          onClick={() => props.navigate("/guide")}
         >
           {t.navGuide}
-        </button>
-        <button
-          type="button"
+        </AppLink>
+        <AppLink
+          to="/annotate"
+          onNavigate={props.navigate}
           aria-current={props.route === "annotate" ? "page" : undefined}
-          className={`shrink-0 min-h-[36px] rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
+          className={`inline-flex shrink-0 min-h-[40px] items-center rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
             props.route === "annotate"
               ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
               : "border-transparent text-ink-secondary hover:text-ink"
           }`}
-          onClick={() => props.navigate("/annotate")}
         >
           {t.navAnnotate}
-        </button>
-        <button
-          type="button"
+        </AppLink>
+        <AppLink
+          to="/review"
+          onNavigate={props.navigate}
           aria-current={props.route === "review" ? "page" : undefined}
-          className={`shrink-0 min-h-[36px] rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
+          className={`inline-flex shrink-0 min-h-[40px] items-center rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
             props.route === "review"
               ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
               : "border-transparent text-ink-secondary hover:text-ink"
           }`}
-          onClick={() => props.navigate("/review")}
         >
           {t.navReview}
-        </button>
+        </AppLink>
       </nav>
     </header>
   );

@@ -12,6 +12,8 @@ export interface SearchIndexStatus {
   searchCoreReady: boolean;
   coreCharsReady: boolean;
   extendedReady: boolean;
+  wordIndexError?: boolean;
+  charIndexError?: boolean;
 }
 
 export interface SearchResponse {
@@ -52,6 +54,7 @@ class SearchClient {
   private worker: Worker | null = null;
   private fallbackIndex: SearchIndex | null = null;
   private initialized = false;
+  private builtAt = "";
   private nextId = 1;
 
   private status: SearchIndexStatus = {
@@ -59,6 +62,8 @@ class SearchClient {
     searchCoreReady: false,
     coreCharsReady: false,
     extendedReady: false,
+    wordIndexError: false,
+    charIndexError: false,
   };
   private statusListeners = new Set<(status: SearchIndexStatus) => void>();
   private pendingSearch = new Map<
@@ -145,6 +150,7 @@ class SearchClient {
   init(builtAt: string): void {
     if (this.initialized) return;
     this.initialized = true;
+    this.builtAt = builtAt;
 
     if (typeof Worker !== "undefined") {
       try {
@@ -158,6 +164,8 @@ class SearchClient {
               searchCoreReady: msg.searchCoreReady,
               coreCharsReady: msg.coreCharsReady,
               extendedReady: msg.extendedReady,
+              wordIndexError: Boolean(msg.wordIndexError),
+              charIndexError: Boolean(msg.charIndexError),
             });
           } else if (msg.type === "searchResult") {
             const pending = this.pendingSearch.get(msg.id);
@@ -211,41 +219,65 @@ class SearchClient {
     this.initFallback();
   }
 
+  retry(): void {
+    if (this.worker) {
+      this.emitStatus({
+        ...this.status,
+        wordIndexError: false,
+        charIndexError: false,
+      });
+      this.worker.postMessage({ type: "retry", builtAt: this.builtAt });
+      return;
+    }
+    this.loadFallbackTracks();
+  }
+
   private initFallback(): void {
     if (this.fallbackIndex) return;
-    const index = new SearchIndex();
-    this.fallbackIndex = index;
+    this.fallbackIndex = new SearchIndex();
+    this.loadFallbackTracks();
+  }
 
-    loadSearchCore()
-      .then((rows) => {
-        index.appendRows(rows);
-        this.emitStatus({ ...this.status, hotReady: true, searchCoreReady: true });
-        loadSearchExtended()
-          .then((ext) => {
-            index.appendRows(ext);
-            this.emitStatus({ ...this.status, extendedReady: true });
-          })
-          .catch(() => {
-            this.emitStatus({ ...this.status, extendedReady: true });
+  private loadFallbackTracks(): void {
+    const index = this.fallbackIndex;
+    if (!index) return;
+
+    if (!this.status.searchCoreReady) {
+      this.emitStatus({ ...this.status, wordIndexError: false });
+      loadSearchCore()
+        .then((rows) => {
+          index.appendRows(rows);
+          this.emitStatus({
+            ...this.status,
+            hotReady: true,
+            searchCoreReady: true,
+            wordIndexError: false,
           });
-      })
-      .catch(() => {
-        this.emitStatus({
-          ...this.status,
-          hotReady: true,
-          searchCoreReady: true,
-          extendedReady: true,
+          loadSearchExtended()
+            .then((ext) => {
+              index.appendRows(ext);
+              this.emitStatus({ ...this.status, extendedReady: true });
+            })
+            .catch(() => {
+              this.emitStatus({ ...this.status, extendedReady: true });
+            });
+        })
+        .catch(() => {
+          this.emitStatus({ ...this.status, wordIndexError: true });
         });
-      });
+    }
 
-    loadCoreChars()
-      .then((cc) => {
-        index.setCoreChars(cc);
-        this.emitStatus({ ...this.status, coreCharsReady: true });
-      })
-      .catch(() => {
-        this.emitStatus({ ...this.status, coreCharsReady: true });
-      });
+    if (!this.status.coreCharsReady) {
+      this.emitStatus({ ...this.status, charIndexError: false });
+      loadCoreChars()
+        .then((cc) => {
+          index.setCoreChars(cc);
+          this.emitStatus({ ...this.status, coreCharsReady: true, charIndexError: false });
+        })
+        .catch(() => {
+          this.emitStatus({ ...this.status, charIndexError: true });
+        });
+    }
   }
 
   search(

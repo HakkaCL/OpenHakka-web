@@ -6,6 +6,7 @@ import { formatHppSequence } from "../engine/phonology";
 import type { SearchResultItem } from "../engine/search";
 import { searchClient, type SearchIndexStatus } from "../engine/searchClient";
 import { useI18n } from "../i18n/messages";
+import { AppLink } from "./AppLink";
 
 export interface SearchStripTab {
   label: string;
@@ -68,11 +69,23 @@ export function SearchStrip(props: SearchStripProps) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
+    const onFocusOut = (e: FocusEvent) => {
+      if (
+        wrapRef.current &&
+        e.relatedTarget instanceof Node &&
+        !wrapRef.current.contains(e.relatedTarget)
+      ) {
+        setOpen(false);
+      }
+    };
+    const wrapEl = wrapRef.current;
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
+    wrapEl?.addEventListener("focusout", onFocusOut);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
+      wrapEl?.removeEventListener("focusout", onFocusOut);
     };
   }, [open]);
 
@@ -133,15 +146,18 @@ export function SearchStrip(props: SearchStripProps) {
     props.onQuerySubmit(q);
   };
 
-  const showDropdown =
-    !composing &&
-    open &&
-    searchDraft.trim().length > 0 &&
-    (suggestions.length > 0 || !props.searchStatus.searchCoreReady);
+  const hasDropdownContent =
+    !composing && open && searchDraft.trim().length > 0;
+  const showListbox = hasDropdownContent && suggestions.length > 0;
+  const showStatus =
+    hasDropdownContent &&
+    suggestions.length === 0 &&
+    !props.searchStatus.wordIndexError;
+  const showDropdown = showListbox;
 
   return (
-    <div className="no-print">
-      <div className="border-b border-paper-border bg-paper-elevated transition-[border-color,box-shadow] focus-within:border-seal focus-within:shadow-[inset_0_-1px_0_0_var(--accent-seal)]">
+    <div className="no-print lg:sticky lg:top-14 lg:z-20">
+      <div className="flush-search-bar border-b border-paper-border bg-paper-elevated transition-[border-color,box-shadow] focus-within:border-seal focus-within:shadow-[inset_0_-1px_0_0_var(--accent-seal)]">
         <div ref={wrapRef} className="relative mx-auto max-w-[1160px] px-4 sm:px-6">
           <form
             onSubmit={handleSubmit}
@@ -224,15 +240,26 @@ export function SearchStrip(props: SearchStripProps) {
           </form>
 
           {/* Instant-lookup dropdown */}
-          {showDropdown && (
+          {showStatus && (
+            <div
+              role="status"
+              className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-xl border border-t-0 border-paper-borderStrong bg-paper-elevated px-4 py-3 text-xs text-ink-muted shadow-card sm:left-6 sm:right-auto sm:w-full"
+            >
+              {!props.searchStatus.searchCoreReady
+                ? t.loadingIndex
+                : locale === "en"
+                  ? "No instant matches — press Enter for full search."
+                  : locale === "zh-Hans"
+                    ? "无即时命中，按 Enter 检索全部结果。"
+                    : "無即時命中，按 Enter 檢索全部結果。"}
+            </div>
+          )}
+          {showListbox && (
             <div
               id="ss-listbox"
               role="listbox"
               className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-xl border border-t-0 border-paper-borderStrong bg-paper-elevated shadow-card sm:left-6 sm:right-auto sm:w-full"
             >
-              {suggestions.length === 0 && !props.searchStatus.searchCoreReady ? (
-                <div className="px-4 py-3 text-xs text-ink-muted">{t.loadingIndex}</div>
-              ) : (
               <div className="divide-y divide-paper-border/70">
                 {suggestions.map((item, idx) => {
                   const pron = formatHppSequence(item.primaryHpp, props.notation, "huiyang", {
@@ -245,21 +272,21 @@ export function SearchStrip(props: SearchStripProps) {
                       : `/word/${encodeURIComponent(item.headword)}`;
                   const isActive = idx === activeIdx;
                   return (
-                    <button
+                    <AppLink
                       id={`ss-opt-${idx}`}
                       role="option"
                       aria-selected={isActive}
                       key={`${item.kind}:${item.headword}`}
-                      type="button"
+                      to={target}
+                      onNavigate={(p) => {
+                        setOpen(false);
+                        setActiveIdx(-1);
+                        props.navigate(p);
+                      }}
                       onMouseEnter={() => {
                         setActiveIdx(idx);
                         if (item.kind === "char") prefetchChar(item.headword);
                         else prefetchWord(item.headword);
-                      }}
-                      onClick={() => {
-                        setOpen(false);
-                        setActiveIdx(-1);
-                        props.navigate(target);
                       }}
                       className={`flex w-full items-baseline justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
                         isActive ? "bg-paper" : "hover:bg-paper"
@@ -293,11 +320,10 @@ export function SearchStrip(props: SearchStripProps) {
                       <span className="shrink-0 text-[11px] font-medium text-ink-muted">
                         {item.kind === "char" ? t.typeChar : t.typeWord}
                       </span>
-                    </button>
+                    </AppLink>
                   );
                 })}
               </div>
-              )}
             </div>
           )}
         </div>
@@ -305,22 +331,22 @@ export function SearchStrip(props: SearchStripProps) {
 
       {/* Multi-character / entry tab strip (jyut.net style) */}
       {props.tabs && props.tabs.length > 0 && (
-        <div className="border-b border-paper-border bg-paper/70">
+        <div className="border-b border-paper-border bg-paper/95 backdrop-blur-sm">
           <div className="mx-auto flex max-w-[1160px] items-center gap-1 overflow-x-auto px-4 sm:px-6">
             {props.tabs.map((tab) => (
-              <button
+              <AppLink
                 key={tab.path}
-                type="button"
+                to={tab.path}
+                onNavigate={props.navigate}
                 aria-current={tab.active ? "page" : undefined}
-                onClick={() => props.navigate(tab.path)}
-                className={`h-[42px] shrink-0 border-b-2 px-4 font-serif text-[15px] transition-colors ${
+                className={`inline-flex h-[42px] shrink-0 items-center border-b-2 px-4 font-serif text-[15px] transition-colors ${
                   tab.active
                     ? "border-seal font-semibold text-ink"
                     : "border-transparent text-ink-muted hover:text-ink"
                 }`}
               >
                 {tab.label}
-              </button>
+              </AppLink>
             ))}
           </div>
         </div>

@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Bookmark, ChevronRight, Search, X } from "lucide-react";
+import { ArrowRight, Bookmark, ChevronRight, RefreshCw, Search, X } from "lucide-react";
 import type {
   DialectMeta,
-  FeaturedCharPreview,
-  FeaturedWordPreview,
   Manifest,
   NotationMode,
 } from "../types";
@@ -11,6 +9,13 @@ import type { ContributionTrigger } from "../engine/contribution";
 import { useAnnounce } from "../engine/a11y";
 import { prefetchChar, prefetchWord } from "../engine/dataLoader";
 import { formatHppSequence } from "../engine/phonology";
+import {
+  drawRecommendationBatch,
+  formatRecommendationItems,
+  recordRecommendationBatch,
+  type RecommendationItem,
+} from "../engine/recommendations";
+import { getHeroAutoSearchDelay } from "../engine/searchTriggers";
 import type { MatchKind, SearchResultItem } from "../engine/search";
 import { searchClient, type SearchIndexStatus } from "../engine/searchClient";
 import type { SidebarCharPreview } from "../engine/searchIndex";
@@ -18,6 +23,7 @@ import type { SavedEntry } from "../engine/userStorage";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { GradeBadge } from "../components/GradeBadge";
+import { AppLink } from "../components/AppLink";
 
 interface Props {
   manifest: Manifest;
@@ -27,6 +33,7 @@ interface Props {
   nlFuzzy: boolean;
   dark: boolean;
   initialQuery: string;
+  homeResetSeq?: number;
   recent: SavedEntry[];
   onClearRecent: () => void;
   bookmarks: SavedEntry[];
@@ -34,7 +41,6 @@ interface Props {
   openContribute: (trigger: ContributionTrigger) => void;
 }
 
-const QUICK_QUERIES = ["發夢", "回家", "thumb", "ngai2", "𠊎兜", "㓾豬", "手指公", "lit"];
 const INITIAL_VISIBLE_COUNT = 25;
 
 export function DictionaryPage(props: Props) {
@@ -44,11 +50,46 @@ export function DictionaryPage(props: Props) {
   const [dialectFilter, setDialectFilter] = useState<string>("ALL");
   const [draft, setDraft] = useState(props.initialQuery);
   const [activeQuery, setActiveQuery] = useState(props.initialQuery);
+  const [inWorkspace, setInWorkspace] = useState(() => Boolean(props.initialQuery.trim()));
+  const inWorkspaceRef = useRef(inWorkspace);
+  inWorkspaceRef.current = inWorkspace;
+  const prevHomeResetSeqRef = useRef(props.homeResetSeq ?? 0);
   const [results, setResults] = useState<SearchResultItem[]>([]);
   const [totalMatches, setTotalMatches] = useState(0);
   const [capped, setCapped] = useState(false);
   const [sidebarChars, setSidebarChars] = useState<SidebarCharPreview[]>([]);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
+  const [recDraw, setRecDraw] = useState(() =>
+    drawRecommendationBatch(props.manifest.recommendPool, { commit: false }),
+  );
+  const recCommittedRef = useRef(false);
+  useEffect(() => {
+    if (recCommittedRef.current) return;
+    recCommittedRef.current = true;
+    recordRecommendationBatch(recDraw);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const quickItems = useMemo(() => formatRecommendationItems(recDraw, locale), [recDraw, locale]);
+  const handleShuffleRecs = () => {
+    setRecDraw(drawRecommendationBatch(props.manifest.recommendPool));
+    announce(
+      locale === "en"
+        ? "Updated suggested entries"
+        : locale === "zh-Hans"
+          ? "已换一批推荐词条"
+          : "已換一批推薦詞條",
+    );
+  };
+  const handleQuickItemClick = (item: RecommendationItem) => {
+    if (item.kind === "word") {
+      props.navigate(`/word/${encodeURIComponent(item.value)}`);
+    } else if (item.kind === "char") {
+      props.navigate(`/char/${encodeURIComponent(item.value)}`);
+    } else {
+      setDraft(item.value);
+      commitQueryNow(item.value);
+    }
+  };
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isComposingRef = useRef(false);
   const urlTimerRef = useRef<number | null>(null);
@@ -69,11 +110,12 @@ export function DictionaryPage(props: Props) {
     }
   };
 
-  const syncUrlNow = (nextQuery: string) => {
+  const syncUrlNow = (nextQuery: string, push = false) => {
     clearUrlTimer();
     const url = nextQuery.trim() ? `/?q=${encodeURIComponent(nextQuery)}` : "/";
     if (window.location.pathname + window.location.search !== url) {
-      window.history.replaceState({}, "", url);
+      if (push) window.history.pushState({}, "", url);
+      else window.history.replaceState({}, "", url);
     }
   };
 
@@ -82,31 +124,80 @@ export function DictionaryPage(props: Props) {
     urlTimerRef.current = window.setTimeout(() => {
       urlTimerRef.current = null;
       if (!isComposingRef.current) {
-        syncUrlNow(nextQuery);
+        syncUrlNow(nextQuery, false);
       }
     }, delayMs);
   };
 
-  const scheduleSearchQuery = (nextQuery: string, delayMs = 100) => {
+  const enterWorkspaceWithQuery = (nextQuery: string, pushIfEntering = true) => {
+    const trimmed = nextQuery.trim();
+    const wasInWorkspace = inWorkspaceRef.current;
+    if (!trimmed) {
+      setActiveQuery("");
+      syncUrlNow("", false);
+      return;
+    }
+    inWorkspaceRef.current = true;
+    setInWorkspace(true);
+    setActiveQuery(nextQuery);
+    syncUrlNow(nextQuery, pushIfEntering && !wasInWorkspace);
+  };
+
+  const exitWorkspace = () => {
+    clearSearchTimer();
+    clearUrlTimer();
+    inWorkspaceRef.current = false;
+    setInWorkspace(false);
+    setDraft("");
+    setActiveQuery("");
+    setTypeFilter("all");
+    setDialectFilter("ALL");
+    syncUrlNow("", false);
+  };
+
+  const scheduleSearchQuery = (nextQuery: string) => {
     clearSearchTimer();
     if (!nextQuery.trim()) {
-      setActiveQuery("");
-      syncUrlNow("");
+      if (inWorkspaceRef.current) {
+        setActiveQuery("");
+        syncUrlNow("", false);
+      } else {
+        clearUrlTimer();
+        setActiveQuery("");
+      }
+      return;
+    }
+    if (inWorkspaceRef.current) {
+      searchTimerRef.current = window.setTimeout(() => {
+        searchTimerRef.current = null;
+        if (!isComposingRef.current) {
+          setActiveQuery(nextQuery);
+        }
+      }, 100);
+      scheduleUrlSync(nextQuery, 300);
+      return;
+    }
+    const delay = getHeroAutoSearchDelay(nextQuery);
+    if (delay === null) {
+      clearUrlTimer();
       return;
     }
     searchTimerRef.current = window.setTimeout(() => {
       searchTimerRef.current = null;
       if (!isComposingRef.current) {
-        setActiveQuery(nextQuery);
+        enterWorkspaceWithQuery(nextQuery, true);
       }
-    }, delayMs);
-    scheduleUrlSync(nextQuery, 300);
+    }, delay);
   };
 
   const commitQueryNow = (nextQuery: string) => {
     clearSearchTimer();
-    setActiveQuery(nextQuery);
-    syncUrlNow(nextQuery);
+    if (!nextQuery.trim()) {
+      setActiveQuery("");
+      syncUrlNow("", false);
+      return;
+    }
+    enterWorkspaceWithQuery(nextQuery, true);
   };
 
   useEffect(() => {
@@ -114,8 +205,21 @@ export function DictionaryPage(props: Props) {
       clearSearchTimer();
       setDraft(props.initialQuery);
       setActiveQuery(props.initialQuery);
+      if (props.initialQuery.trim()) {
+        inWorkspaceRef.current = true;
+        setInWorkspace(true);
+      }
     }
   }, [props.initialQuery]);
+
+  useEffect(() => {
+    const seq = props.homeResetSeq ?? 0;
+    if (seq !== prevHomeResetSeqRef.current) {
+      prevHomeResetSeqRef.current = seq;
+      exitWorkspace();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.homeResetSeq]);
 
   useEffect(
     () => () => {
@@ -156,6 +260,22 @@ export function DictionaryPage(props: Props) {
     setVisibleCount(INITIAL_VISIBLE_COUNT);
   }, [activeQuery, dialectBit, typeFilter]);
 
+  const hasActiveFilters = typeFilter !== "all" || dialectFilter !== "ALL";
+  const isReadyForCurrentType =
+    typeFilter === "char" ? props.searchStatus.coreCharsReady : props.searchStatus.searchCoreReady;
+  const currentIndexError =
+    typeFilter === "char" ? Boolean(props.searchStatus.charIndexError) : Boolean(props.searchStatus.wordIndexError);
+  const resetFilters = () => {
+    setTypeFilter("all");
+    setDialectFilter("ALL");
+  };
+  const resetFiltersLabel =
+    locale === "en" ? "Reset filters" : locale === "zh-Hans" ? "重置筛选" : "重置篩選";
+  const activeFilterDialectMeta =
+    dialectFilter !== "ALL"
+      ? props.manifest.dialects.find((d) => d.slug === dialectFilter)
+      : undefined;
+
   useEffect(() => {
     const q = activeQuery.trim();
     if (!q) {
@@ -179,11 +299,13 @@ export function DictionaryPage(props: Props) {
           setTotalMatches(resp.totalMatches);
           setCapped(resp.capped);
           setSidebarChars(resp.sidebarChars);
-          announce(
-            resp.capped
-              ? t.resultsCountCapped(resp.results.length, resp.totalMatches)
-              : t.resultsCount(resp.results.length),
-          );
+          if (isReadyForCurrentType) {
+            announce(
+              resp.capped
+                ? t.resultsCountCapped(resp.results.length, resp.totalMatches)
+                : t.resultsCount(resp.results.length),
+            );
+          }
         }
       });
   }, [
@@ -195,6 +317,7 @@ export function DictionaryPage(props: Props) {
     props.searchStatus.searchCoreReady,
     props.searchStatus.coreCharsReady,
     props.searchStatus.extendedReady,
+    isReadyForCurrentType,
     announce,
     t,
   ]);
@@ -237,11 +360,6 @@ export function DictionaryPage(props: Props) {
       toneValues: dm?.toneValues,
     });
   };
-  const formatHuiyangRef = (hpp: string) =>
-    formatHppSequence(hpp, props.notation, "huiyang", {
-      nlFuzzy: props.nlFuzzy,
-      toneValues: huiyangMeta?.toneValues,
-    });
   const formatResultPron = (item: SearchResultItem) => {
     const matchedDialect =
       dialectFilter !== "ALL" && (item.dialectMask & (dialectBit ?? 0)) !== 0
@@ -250,66 +368,123 @@ export function DictionaryPage(props: Props) {
     return formatPronForDialect(item.primaryHpp, matchedDialect);
   };
 
-  const featuredWordItems = useMemo<FeaturedWordPreview[]>(
-    () => props.manifest.featuredWordItems ?? [],
-    [props.manifest.featuredWordItems],
-  );
-
-  const featuredCharMap = useMemo(() => {
-    const map = new Map<string, FeaturedCharPreview>();
-    for (const item of props.manifest.featuredCharItems ?? []) {
-      map.set(item.c, item);
-    }
-    return map;
-  }, [props.manifest.featuredCharItems]);
-
-  const isSearching = activeQuery.trim().length > 0;
+  const hasActiveQuery = activeQuery.trim().length > 0;
   const primaryList = typeFilter === "char" ? [] : wordResults;
-  const isReadyForCurrentType =
-    typeFilter === "char" ? props.searchStatus.coreCharsReady : props.searchStatus.searchCoreReady;
   const visiblePrimaryList = primaryList.slice(0, visibleCount);
   const visibleCharResults = results.slice(0, visibleCount);
 
-  return (
-    <div className={isSearching ? "min-h-[calc(100vh-120px)] bg-paper-elevated" : "animate-rise"}>
-      {/* Shared search header container so <input> stays mounted across hero/results transitions */}
-      <div
-        className={
-          isSearching
-            ? "border-b border-paper-border bg-paper-elevated transition-[border-color,box-shadow] focus-within:border-seal focus-within:shadow-[inset_0_-1px_0_0_var(--accent-seal)]"
-            : ""
+  const renderQuickItem = (item: RecommendationItem, keyPrefix: string, idx: number, isWorkspace: boolean) => {
+    const baseCls = `underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal ${
+      item.kind === "query"
+        ? "inline-flex items-center text-ink-secondary"
+        : isWorkspace
+          ? "font-serif text-[15px] text-ink-secondary"
+          : "font-serif text-[14px] text-ink-secondary"
+    }`;
+    if (item.kind === "query") {
+      return (
+        <button
+          key={`${keyPrefix}:${item.kind}:${item.value}:${idx}`}
+          type="button"
+          onClick={() => handleQuickItemClick(item)}
+          aria-label={
+            locale === "en"
+              ? `Search ${item.label}`
+              : locale === "zh-Hans"
+                ? `搜索 ${item.label}`
+                : `搜尋 ${item.label}`
+          }
+          className={baseCls}
+        >
+          <Search className="mr-1 h-3 w-3 shrink-0 opacity-65" />
+          <span>{item.label}</span>
+        </button>
+      );
+    }
+    const href =
+      item.kind === "char"
+        ? `/char/${encodeURIComponent(item.value)}`
+        : `/word/${encodeURIComponent(item.value)}`;
+    return (
+      <AppLink
+        key={`${keyPrefix}:${item.kind}:${item.value}:${idx}`}
+        to={href}
+        onNavigate={props.navigate}
+        onMouseEnter={() => {
+          if (item.kind === "word") prefetchWord(item.value);
+          else prefetchChar(item.value);
+        }}
+        onFocus={() => {
+          if (item.kind === "word") prefetchWord(item.value);
+          else prefetchChar(item.value);
+        }}
+        aria-label={
+          locale === "en"
+            ? `Open entry ${item.label}`
+            : locale === "zh-Hans"
+              ? `查看词条 ${item.label}`
+              : `檢視詞條 ${item.label}`
         }
+        className={baseCls}
+      >
+        {item.label}
+      </AppLink>
+    );
+  };
+
+  return (
+    <div
+      className={
+        inWorkspace
+          ? "min-h-[calc(100dvh-140px)] bg-paper-elevated transition-colors duration-300 motion-reduce:duration-0"
+          : "animate-rise min-h-[calc(100dvh-140px)] transition-colors duration-300 motion-reduce:duration-0"
+      }
+    >
+      {/* Shared search header container so <input> stays mounted across hero/workspace transitions */}
+      <div
+        className={`transition-[background-color,border-color,box-shadow] duration-300 motion-reduce:duration-0 ${
+          inWorkspace
+            ? "flush-search-bar lg:sticky lg:top-14 lg:z-20 border-b border-paper-border bg-paper-elevated focus-within:border-seal focus-within:shadow-[inset_0_-1px_0_0_var(--accent-seal)]"
+            : "border-b border-transparent bg-transparent"
+        }`}
       >
         <div
-          className={
-            isSearching
-              ? "mx-auto max-w-[1140px] px-4 sm:px-6"
-              : "mx-auto max-w-[740px] px-4 pb-12 pt-14 text-center sm:px-6 sm:pb-16 sm:pt-20"
-          }
+          className={`mx-auto w-full px-4 sm:px-6 transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
+            inWorkspace ? "max-w-[1140px]" : "max-w-[740px]"
+          }`}
         >
-          {!isSearching && (
-            <>
-              <img
-                src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
-                alt="HakkaCL"
-                width={48}
-                height={48}
-                className="mx-auto h-12 w-12"
-              />
-              <h1 className="mt-4 font-serif text-3xl font-semibold leading-[1.15] tracking-tight text-ink text-balance sm:text-[42px]">
-                {t.siteTitle}
-              </h1>
-              <p className="mt-2.5 font-mono text-[13px] text-ink-muted">
-                {locale === "en"
-                  ? `${props.manifest.counts.words.toLocaleString()} words · ${props.manifest.counts.chars.toLocaleString()} chars · ${props.manifest.counts.cldfVarieties} varieties`
-                  : locale === "zh-Hans"
-                    ? `${props.manifest.counts.words.toLocaleString()} 词条 · ${props.manifest.counts.chars.toLocaleString()} 单字 · ${props.manifest.counts.cldfVarieties} 方言点`
-                    : `${props.manifest.counts.words.toLocaleString()} 詞條 · ${props.manifest.counts.chars.toLocaleString()} 單字 · ${props.manifest.counts.cldfVarieties} 方言點`}
-              </p>
-            </>
-          )}
+          {/* Collapsible Hero Upper Region (Logo + H1 + counts) */}
+          <div
+            inert={inWorkspace}
+            aria-hidden={inWorkspace}
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
+              inWorkspace ? "grid-rows-[0fr] opacity-0 pointer-events-none" : "grid-rows-[1fr] opacity-100"
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="pt-[11vh] pb-7 text-center sm:pt-[15vh]">
+                <img
+                  src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
+                  alt="HakkaCL"
+                  width={48}
+                  height={48}
+                  className="mx-auto h-12 w-12"
+                />
+                <h1 className="mt-4 font-serif text-3xl font-semibold leading-[1.15] tracking-tight text-ink text-balance sm:text-[42px]">
+                  {t.siteTitle}
+                </h1>
+                <p className="mt-2.5 font-mono text-[13px] text-ink-muted">
+                  {locale === "en"
+                    ? `${props.manifest.counts.words.toLocaleString()} words · ${props.manifest.counts.chars.toLocaleString()} chars · ${props.manifest.counts.cldfVarieties} varieties`
+                    : locale === "zh-Hans"
+                      ? `${props.manifest.counts.words.toLocaleString()} 词条 · ${props.manifest.counts.chars.toLocaleString()} 单字 · ${props.manifest.counts.cldfVarieties} 方言点`
+                      : `${props.manifest.counts.words.toLocaleString()} 詞條 · ${props.manifest.counts.chars.toLocaleString()} 單字 · ${props.manifest.counts.cldfVarieties} 方言點`}
+                </p>
+              </div>
+            </div>
+          </div>
 
-          {/* Persistent omnibox / results-bar form (exact same tree slot in both states) */}
+          {/* Persistent omnibox / docked workspace search form */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -318,13 +493,25 @@ export function DictionaryPage(props: Props) {
               }
             }}
             className={
-              isSearching
-                ? "group flex h-[54px] items-center gap-3"
-                : "group mt-7 rounded-2xl border border-paper-control bg-paper-elevated shadow-sheet transition-all focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10"
+              inWorkspace
+                ? "group flex h-[54px] items-center gap-3 rounded-none border border-transparent bg-transparent px-0 shadow-none transition-[height,border-color,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+                : "group rounded-2xl border border-paper-control bg-paper-elevated shadow-sheet transition-[border-color,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10 motion-reduce:duration-0"
             }
           >
-            <div className={isSearching ? "flex w-full items-center gap-3" : "flex h-[56px] items-center gap-3 px-4 sm:px-5"}>
-              <Search className={isSearching ? "h-4 w-4 shrink-0 text-ink-muted transition-colors group-focus-within:text-seal" : "h-5 w-5 shrink-0 text-ink-muted transition-colors group-focus-within:text-seal"} />
+            <div
+              className={
+                inWorkspace
+                  ? "flex w-full items-center gap-3"
+                  : "flex h-[56px] w-full items-center gap-3 px-4 sm:px-5"
+              }
+            >
+              <Search
+                className={
+                  inWorkspace
+                    ? "h-4 w-4 shrink-0 text-ink-muted transition-colors group-focus-within:text-seal"
+                    : "h-5 w-5 shrink-0 text-ink-muted transition-colors group-focus-within:text-seal"
+                }
+              />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -338,7 +525,7 @@ export function DictionaryPage(props: Props) {
                   isComposingRef.current = false;
                   const val = e.currentTarget.value;
                   setDraft(val);
-                  scheduleSearchQuery(val, 100);
+                  scheduleSearchQuery(val);
                 }}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -348,31 +535,58 @@ export function DictionaryPage(props: Props) {
                     clearSearchTimer();
                     return;
                   }
-                  scheduleSearchQuery(val, 100);
+                  scheduleSearchQuery(val);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    if (draft.trim()) {
+                      e.preventDefault();
+                      setDraft("");
+                      clearSearchTimer();
+                      clearUrlTimer();
+                      setActiveQuery("");
+                      if (inWorkspaceRef.current) syncUrlNow("", false);
+                    } else if (inWorkspace) {
+                      e.preventDefault();
+                      exitWorkspace();
+                    }
+                  }
                 }}
                 placeholder={t.searchPlaceholder}
                 className={
-                  isSearching
+                  inWorkspace
                     ? "w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted focus:outline-none"
                     : "w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted focus:outline-none sm:text-[17px]"
                 }
                 aria-label={t.searchAriaLabel}
               />
-              {(draft || isSearching) && (
+              {draft.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
                     setDraft("");
-                    commitQueryNow("");
+                    clearSearchTimer();
+                    clearUrlTimer();
+                    setActiveQuery("");
+                    if (inWorkspaceRef.current) syncUrlNow("", false);
                     searchInputRef.current?.focus();
                   }}
                   aria-label={t.clearSearchAria}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full p-1.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full p-1.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
-              {!isSearching && (
+              {draft.trim().length > 0 && (
+                <button
+                  type="submit"
+                  aria-label={t.submitSearchAria}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              )}
+              {!inWorkspace && !draft.trim() && (
                 <span className="hidden sm:inline-block shrink-0 rounded-full bg-paper-warm px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
                   {activeDialectLabel}
                 </span>
@@ -380,189 +594,197 @@ export function DictionaryPage(props: Props) {
             </div>
           </form>
 
-          {!isSearching && (
-            <>
-              {/* Quiet text quick-try links */}
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-[13px] text-ink-muted">
-                <span>{t.quickTryLabel}</span>
-                {QUICK_QUERIES.map((q, idx) => (
-                  <span key={q} className="inline-flex items-center gap-2.5">
-                    {idx > 0 && <span className="text-paper-borderStrong">·</span>}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDraft(q);
-                        commitQueryNow(q);
-                      }}
-                      className="text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                    >
-                      {q}
-                    </button>
-                  </span>
-                ))}
-              </div>
+          {/* Collapsible Hero Lower Region (Quick-try + bookmarks/recent) */}
+          <div
+            inert={inWorkspace}
+            aria-hidden={inWorkspace}
+            className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
+              inWorkspace ? "grid-rows-[0fr] opacity-0 pointer-events-none" : "grid-rows-[1fr] opacity-100"
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="pb-16 pt-4 text-center sm:pb-24">
+                {/* Rotating quality-scored quick-try links (clean gap spacing — zero orphan wrap dots) */}
+                <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 text-[13px] text-ink-muted">
+                  <span>{t.quickTryLabel}</span>
+                  {quickItems.map((item, idx) => renderQuickItem(item, "hero", idx, false))}
+                  <button
+                    type="button"
+                    onClick={handleShuffleRecs}
+                    aria-label={t.shuffleQuickTryAria}
+                    title={t.shuffleQuickTryAria}
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>{t.shuffleLabel}</span>
+                  </button>
+                </div>
 
-              {/* Quiet saved bookmarks & recent history strip (hidden on first visit) */}
-              {(props.bookmarks.length > 0 || props.recent.length > 0) && (
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] text-ink-muted">
-                  {props.bookmarks.length > 0 && (
-                    <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-                      <span className="inline-flex items-center gap-1">
-                        <Bookmark className="h-3 w-3 text-seal" />
-                        {t.bookmarksLabel}
-                      </span>
-                      {props.bookmarks.slice(0, 6).map((b) => (
-                        <button
-                          key={`bm-${b.kind}-${b.text}`}
-                          type="button"
-                          onClick={() =>
-                            props.navigate(
+                {/* Quiet saved bookmarks & recent history strip (hidden on first visit) */}
+                {(props.bookmarks.length > 0 || props.recent.length > 0) && (
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] text-ink-muted">
+                    {props.bookmarks.length > 0 && (
+                      <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                        <span className="inline-flex items-center gap-1">
+                          <Bookmark className="h-3 w-3 text-seal" />
+                          {t.bookmarksLabel}
+                        </span>
+                        {props.bookmarks.slice(0, 6).map((b) => (
+                          <AppLink
+                            key={`bm-${b.kind}-${b.text}`}
+                            to={
                               b.kind === "char"
                                 ? `/char/${encodeURIComponent(b.text)}`
-                                : `/word/${encodeURIComponent(b.text)}`,
-                            )
-                          }
-                          className="font-serif text-[13px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                        >
-                          {b.text}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {props.recent.length > 0 && (
-                    <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-                      <span>{t.recentLabel}</span>
-                      {props.recent.slice(0, 6).map((r) => (
-                        <button
-                          key={`rc-${r.kind}-${r.text}`}
-                          type="button"
-                          onClick={() =>
-                            props.navigate(
+                                : `/word/${encodeURIComponent(b.text)}`
+                            }
+                            onNavigate={props.navigate}
+                            className="font-serif text-[13px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                          >
+                            {b.text}
+                          </AppLink>
+                        ))}
+                      </div>
+                    )}
+                    {props.recent.length > 0 && (
+                      <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                        <span>{t.recentLabel}</span>
+                        {props.recent.slice(0, 6).map((r) => (
+                          <AppLink
+                            key={`rc-${r.kind}-${r.text}`}
+                            to={
                               r.kind === "char"
                                 ? `/char/${encodeURIComponent(r.text)}`
-                                : `/word/${encodeURIComponent(r.text)}`,
-                            )
-                          }
-                          className="font-serif text-[13px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                                : `/word/${encodeURIComponent(r.text)}`
+                            }
+                            onNavigate={props.navigate}
+                            className="font-serif text-[13px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                          >
+                            {r.text}
+                          </AppLink>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={props.onClearRecent}
+                          className="ml-1 text-[11px] text-ink-muted hover:text-seal transition-colors"
                         >
-                          {r.text}
+                          {t.clearLabel}
                         </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={props.onClearRecent}
-                        className="ml-1 text-[11px] text-ink-muted hover:text-seal transition-colors"
-                      >
-                        {t.clearLabel}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
-          )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      {!isSearching ? (
-        /* Editorial Specimen Section */
-        <section className="border-t border-paper-border bg-paper-elevated/60">
-          <div className="mx-auto grid max-w-[1040px] gap-12 px-4 py-10 sm:px-6 lg:grid-cols-[1.55fr_1fr]">
-            {/* Left: borderless 2-column hairline list of featured A-grade words */}
-            <div>
-              <div className="flex items-baseline justify-between border-b border-paper-border pb-2.5">
-                <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                  {t.featuredTitle}
-                </h2>
-                {props.activeDialect !== "huiyang" && (
-                  <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-muted">
-                    {t.huiyangRefTag}
+      {inWorkspace && !hasActiveQuery && (
+        /* Calm Sticky Empty Search Workspace (when user clears the search box) */
+        <section className="mx-auto max-w-[1140px] px-4 py-10 sm:px-6 animate-rise space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-border pb-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <p className="text-sm text-ink-secondary">{t.searchWorkspacePrompt}</p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1 rounded-full border border-seal/35 bg-seal-soft px-2.5 py-0.5 text-[11px] font-medium text-seal hover:bg-seal hover:text-seal-on transition-colors"
+                >
+                  <span>
+                    {[
+                      typeFilter !== "all" ? (typeFilter === "word" ? t.typeWord : t.typeChar) : "",
+                      activeFilterDialectMeta ? formatDialectName(activeFilterDialectMeta, locale) : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
-                )}
-              </div>
-              <div className="grid gap-x-8 sm:grid-cols-2">
-                {featuredWordItems.map((item) => (
-                  <button
-                    key={item.w}
-                    type="button"
-                    onMouseEnter={() => prefetchWord(item.w)}
-                    onFocus={() => prefetchWord(item.w)}
-                    onClick={() => props.navigate(`/word/${encodeURIComponent(item.w)}`)}
-                    className="group border-b border-paper-border/80 py-3.5 text-left transition-colors hover:border-seal/40"
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-serif text-[21px] font-medium text-ink transition-colors group-hover:text-seal">
-                        {item.w}
-                      </span>
-                      <span className="truncate font-ipa text-[13px] text-seal">
-                        {formatHuiyangRef(item.p)}
-                      </span>
-                    </div>
-                    <p className="mt-1 line-clamp-1 text-xs text-ink-secondary">
-                      {locale === "en" ? item.en : item.zh || item.en}
-                    </p>
-                  </button>
-                ))}
-              </div>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
             </div>
-
-            {/* Right: HakkaAtlas-style 4x2 glyph tile grid */}
-            <div className="flex flex-col">
-              <h2 className="border-b border-paper-border pb-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                {t.featuredCharsTitle}
-              </h2>
-              <div className="mt-4 grid grid-cols-4 gap-2">
-                {props.manifest.featuredChars.map((ch) => {
-                  const rec = featuredCharMap.get(ch);
-                  const activeReading = rec?.r?.[props.activeDialect]?.[0];
-                  const hy = activeReading ?? rec?.r?.huiyang?.[0] ?? "";
-                  const readingDialect = activeReading ? props.activeDialect : "huiyang";
-                  return (
-                    <button
-                      key={ch}
-                      type="button"
-                      onMouseEnter={() => prefetchChar(ch)}
-                      onFocus={() => prefetchChar(ch)}
-                      onClick={() => props.navigate(`/char/${encodeURIComponent(ch)}`)}
-                      className="group flex min-h-[96px] flex-col items-center justify-center rounded-lg border border-paper-border bg-paper-elevated px-1.5 py-3 transition-colors hover:border-seal/50"
-                    >
-                      <span className="font-serif text-[30px] leading-none text-ink transition-colors group-hover:text-seal">
-                        {ch}
-                      </span>
-                      <span className="mt-1.5 truncate max-w-full font-ipa text-[11px] text-seal">
-                        {hy ? formatPronForDialect(hy, readingDialect) : "—"}
-                      </span>
-                      <span
-                        className="mt-0.5 truncate max-w-full text-[11px] text-ink-muted"
-                        title={rec?.mc || undefined}
-                      >
-                        {rec?.mc
-                          ? rec.mc.replace(/([三四])[A-C]/g, "$1")
-                          : locale === "en"
-                            ? "Colloquial"
-                            : locale === "zh-Hans"
-                              ? "口语本字"
-                              : "口語本字"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => props.navigate("/annotate")}
-                className="group mt-6 flex items-center justify-between border-t border-paper-border pt-4 text-left text-sm text-ink-secondary transition-colors hover:text-seal"
-              >
-                <span className="font-serif font-medium">{t.annTitle}</span>
-                <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={exitWorkspace}
+              className="shrink-0 text-xs text-ink-muted underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+            >
+              {t.backToHomeLabel}
+            </button>
           </div>
+
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[14px] text-ink-muted">
+            <span>{t.quickTryLabel}</span>
+            {quickItems.map((item, idx) => renderQuickItem(item, "ws", idx, true))}
+            <button
+              type="button"
+              onClick={handleShuffleRecs}
+              aria-label={t.shuffleQuickTryAria}
+              title={t.shuffleQuickTryAria}
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>{t.shuffleLabel}</span>
+            </button>
+          </div>
+
+          {(props.bookmarks.length > 0 || props.recent.length > 0) && (
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-paper-border/70 pt-5 text-[13px] text-ink-muted">
+              {props.bookmarks.length > 0 && (
+                <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span className="inline-flex items-center gap-1">
+                    <Bookmark className="h-3.5 w-3.5 text-seal" />
+                    {t.bookmarksLabel}
+                  </span>
+                  {props.bookmarks.slice(0, 8).map((b) => (
+                    <AppLink
+                      key={`ws-bm-${b.kind}-${b.text}`}
+                      to={
+                        b.kind === "char"
+                          ? `/char/${encodeURIComponent(b.text)}`
+                          : `/word/${encodeURIComponent(b.text)}`
+                      }
+                      onNavigate={props.navigate}
+                      className="font-serif text-[14px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                    >
+                      {b.text}
+                    </AppLink>
+                  ))}
+                </div>
+              )}
+              {props.recent.length > 0 && (
+                <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span>{t.recentLabel}</span>
+                  {props.recent.slice(0, 8).map((r) => (
+                    <AppLink
+                      key={`ws-rc-${r.kind}-${r.text}`}
+                      to={
+                        r.kind === "char"
+                          ? `/char/${encodeURIComponent(r.text)}`
+                          : `/word/${encodeURIComponent(r.text)}`
+                      }
+                      onNavigate={props.navigate}
+                      className="font-serif text-[14px] text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                    >
+                      {r.text}
+                    </AppLink>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={props.onClearRecent}
+                    className="ml-1 text-[11px] text-ink-muted hover:text-seal transition-colors"
+                  >
+                    {t.clearLabel}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </section>
-      ) : (
+      )}
+
+      {inWorkspace && hasActiveQuery && (
         /* Search Results View — Jisho.org 2:1 Borderless Split */
-        <>
+        <div className="animate-rise">
           {/* Single clean facet bar */}
           <div className="border-b border-paper-border bg-paper/65">
         <div className="mx-auto flex max-w-[1140px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs sm:px-6">
@@ -595,7 +817,7 @@ export function DictionaryPage(props: Props) {
               value={dialectFilter}
               onChange={(e) => setDialectFilter(e.target.value)}
               aria-label={t.filterDialectAria}
-              className="rounded-full border border-paper-border bg-paper-elevated px-2.5 py-1 text-ink-secondary focus:border-seal focus:outline-none"
+              className="rounded-full border border-paper-control bg-paper-elevated px-2.5 py-1 text-ink-secondary focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
             >
               <option value="ALL">
                 {locale === "en" ? "All dialects" : locale === "zh-Hans" ? "全部方言" : "全部方言"}
@@ -631,8 +853,14 @@ export function DictionaryPage(props: Props) {
         </div>
       </div>
 
-      {/* Jisho-style 2:1 Borderless Split */}
-      <div className="mx-auto grid max-w-[1140px] items-start gap-10 px-4 py-8 sm:px-6 lg:grid-cols-[2fr_1fr]">
+      {/* Jisho-style 2:1 Borderless Split (single centered column for char-only filter) */}
+      <div
+        className={`mx-auto grid items-start gap-10 px-4 py-8 sm:px-6 ${
+          typeFilter === "char"
+            ? "max-w-[820px]"
+            : "max-w-[1140px] lg:grid-cols-[2fr_1fr]"
+        }`}
+      >
         {/* Left column: Words (2/3) */}
         <section className="min-w-0">
           <div className="flex items-baseline justify-between border-b border-paper-border pb-2">
@@ -656,9 +884,58 @@ export function DictionaryPage(props: Props) {
           </div>
 
           {results.length === 0 ? (
-            !isReadyForCurrentType || (typeFilter !== "char" && !props.searchStatus.extendedReady) ? (
+            currentIndexError ? (
+              <div role="alert" className="my-10 space-y-3 rounded-xl border border-seal/30 bg-seal-soft p-6 text-center text-sm text-seal">
+                <p className="font-medium">{t.loadErrorLabel}</p>
+                <button
+                  type="button"
+                  onClick={() => searchClient.retry()}
+                  className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                >
+                  {t.retryLabel}
+                </button>
+              </div>
+            ) : !isReadyForCurrentType || (typeFilter !== "char" && !props.searchStatus.extendedReady) ? (
               <div className="py-16 text-center text-sm text-ink-muted">
                 {!isReadyForCurrentType ? t.loadingIndex : t.loadingExtended}
+              </div>
+            ) : hasActiveFilters ? (
+              <div className="py-16 text-center space-y-4">
+                <p className="text-sm text-ink-secondary">
+                  {locale === "en"
+                    ? "No matches under the selected dialect or entry-type filter."
+                    : locale === "zh-Hans"
+                      ? "当前方言或词类筛选下无匹配结果。"
+                      : "目前方言或詞類篩選下無匹配結果。"}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                  >
+                    {resetFiltersLabel}
+                  </button>
+                  {activeQuery.trim() && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        props.openContribute({
+                          mode: "new-word",
+                          headword: activeQuery.trim(),
+                          dialect: props.activeDialect,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full border border-paper-borderStrong bg-paper px-4 py-2 text-xs font-medium text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
+                    >
+                      {locale === "en"
+                        ? `Contribute "${activeQuery.trim()}"`
+                        : locale === "zh-Hans"
+                          ? `贡献新词「${activeQuery.trim()}」`
+                          : `貢獻新詞「${activeQuery.trim()}」`}
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="py-16 text-center space-y-4">
@@ -684,20 +961,8 @@ export function DictionaryPage(props: Props) {
                     </button>
                   </div>
                 )}
-                <div className="flex flex-wrap justify-center gap-2 text-xs text-ink-muted">
-                  {QUICK_QUERIES.slice(0, 5).map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      onClick={() => {
-                        setDraft(q);
-                        commitQueryNow(q);
-                      }}
-                      className="underline decoration-paper-borderStrong underline-offset-4 hover:text-seal"
-                    >
-                      {q}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap justify-center gap-3 text-xs text-ink-muted">
+                  {quickItems.slice(0, 5).map((item, idx) => renderQuickItem(item, "empty", idx, false))}
                 </div>
               </div>
             )
@@ -705,12 +970,12 @@ export function DictionaryPage(props: Props) {
             <div>
               <div className="divide-y divide-paper-border">
                 {visibleCharResults.map((item) => (
-                  <button
+                  <AppLink
                     key={`char:${item.headword}`}
-                    type="button"
+                    to={`/char/${encodeURIComponent(item.headword)}`}
+                    onNavigate={props.navigate}
                     onMouseEnter={() => prefetchChar(item.headword)}
                     onFocus={() => prefetchChar(item.headword)}
-                    onClick={() => props.navigate(`/char/${encodeURIComponent(item.headword)}`)}
                     className="group -mx-3 grid w-[calc(100%+24px)] gap-3 rounded-lg px-3 py-4 text-left transition-colors hover:bg-paper sm:grid-cols-[150px_1fr]"
                   >
                     <div className="flex items-baseline gap-3">
@@ -732,7 +997,7 @@ export function DictionaryPage(props: Props) {
                         {locale === "en" ? item.enSnippet || item.zhSnippet : item.zhSnippet || item.enSnippet}
                       </p>
                     </div>
-                  </button>
+                  </AppLink>
                 ))}
               </div>
               {results.length > visibleCount && (
@@ -761,14 +1026,14 @@ export function DictionaryPage(props: Props) {
             <div>
               <div className="divide-y divide-paper-border">
                 {visiblePrimaryList.map((item) => (
-                  <button
+                  <AppLink
                     key={`word:${item.headword}`}
-                    type="button"
+                    to={`/word/${encodeURIComponent(item.headword)}`}
+                    onNavigate={props.navigate}
                     onMouseEnter={() => prefetchWord(item.headword)}
                     onFocus={() => prefetchWord(item.headword)}
-                    onClick={() => props.navigate(`/word/${encodeURIComponent(item.headword)}`)}
-                  className="group -mx-3 grid w-[calc(100%+24px)] gap-3 rounded-lg px-3 py-4 text-left transition-colors hover:bg-paper sm:grid-cols-[190px_1fr]"
-                >
+                    className="group -mx-3 grid w-[calc(100%+24px)] gap-3 rounded-lg px-3 py-4 text-left transition-colors hover:bg-paper sm:grid-cols-[190px_1fr]"
+                  >
                   {/* Left rail: reading above headword (Jisho ruby-aligned stack) */}
                   <div className="min-w-0 space-y-0.5">
                     {item.primaryHpp && (
@@ -825,7 +1090,7 @@ export function DictionaryPage(props: Props) {
                       </span>
                     </div>
                   </div>
-                </button>
+                </AppLink>
               ))}
               </div>
               {primaryList.length > visibleCount && (
@@ -848,13 +1113,22 @@ export function DictionaryPage(props: Props) {
         {/* Right column: Characters (1/3) */}
         {typeFilter !== "char" && (
           <aside className="min-w-0">
-            <div className="flex items-baseline justify-between border-b border-paper-border pb-2">
+            <div className="flex items-baseline justify-between gap-2 border-b border-paper-border pb-2">
               <h2 className="font-serif text-[17px] font-semibold text-ink">
-                {t.charsSidebarTitle}
+                {locale === "en"
+                  ? "Character preview"
+                  : locale === "zh-Hans"
+                    ? "相关字预览"
+                    : "相關字預覽"}
                 <span className="ml-2 font-sans text-xs font-normal text-ink-muted">
                   — {sidebarChars.length}
                 </span>
               </h2>
+              {props.activeDialect !== "huiyang" && (
+                <span className="shrink-0 rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-muted">
+                  {activeDialectLabel}
+                </span>
+              )}
             </div>
 
             {sidebarChars.length === 0 ? (
@@ -868,12 +1142,12 @@ export function DictionaryPage(props: Props) {
             ) : (
               <div className="divide-y divide-paper-border">
                 {sidebarChars.map((c) => (
-                  <button
+                  <AppLink
                     key={c.ch}
-                    type="button"
+                    to={`/char/${encodeURIComponent(c.ch)}`}
+                    onNavigate={props.navigate}
                     onMouseEnter={() => prefetchChar(c.ch)}
                     onFocus={() => prefetchChar(c.ch)}
-                    onClick={() => props.navigate(`/char/${encodeURIComponent(c.ch)}`)}
                     className="group -mx-2 flex w-[calc(100%+16px)] items-start gap-3.5 rounded-lg px-2 py-3.5 text-left transition-colors hover:bg-paper"
                   >
                     <span className="w-[46px] shrink-0 text-center font-serif text-[42px] font-normal leading-none text-ink transition-colors group-hover:text-seal">
@@ -903,14 +1177,14 @@ export function DictionaryPage(props: Props) {
                             : "單字詳情 ▸"}
                       </div>
                     </div>
-                  </button>
+                  </AppLink>
                 ))}
               </div>
             )}
           </aside>
         )}
       </div>
-        </>
+        </div>
       )}
     </div>
   );

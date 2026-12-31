@@ -99,8 +99,8 @@ html.dark {
   --border-line-rgb: 51 47 42;
   --border-strong: #464038;
   --border-strong-rgb: 70 64 56;
-  --border-control: #736b60;
-  --border-control-rgb: 115 107 96;
+  --border-control: #857c70;
+  --border-control-rgb: 133 124 112;
 
   --text-ink: #f2ece1;
   --text-ink-rgb: 242 236 225;
@@ -156,6 +156,10 @@ html[lang="zh-Hans"],
   --font-sans-cjk: "Inter", "Noto Sans TC", "Noto Sans SC", "Source Han Sans TC", "Source Han Sans SC", "OpenHakka Sans Rare", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Microsoft YaHei", "Hiragino Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+html {
+  scrollbar-color: var(--border-strong) transparent;
+}
+
 html,
 body {
   background-color: var(--bg-paper);
@@ -166,6 +170,16 @@ body {
   text-rendering: optimizeLegibility;
   font-feature-settings: "palt" 1;
   text-autospace: normal;
+}
+
+::selection {
+  background: rgb(var(--accent-seal-rgb) / 0.18);
+  color: var(--text-ink);
+}
+
+input,
+textarea {
+  caret-color: var(--accent-seal);
 }
 
 p {
@@ -297,6 +311,13 @@ input[type="search"]::-webkit-search-decoration {
   color: #f7f4ee;
   padding: 0.5rem 1.05rem;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+@media (forced-colors: active) {
+  .flush-search-bar:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

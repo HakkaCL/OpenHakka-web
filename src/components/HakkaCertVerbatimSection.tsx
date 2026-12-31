@@ -175,8 +175,17 @@ export function HakkaCertVerbatimSection({
               key={`${group.lv}-${group.no}-${gIdx}`}
               className={`${
                 gIdx > 0 ? "border-t border-paper-border/50 pt-4 space-y-3" : "space-y-3"
-              } transition-opacity ${dimmed ? "opacity-40" : ""}`}
+              } ${
+                dimmed
+                  ? "rounded-lg border border-paper-border/70 bg-paper/55 p-3"
+                  : ""
+              }`}
             >
+              {dimmed && (
+                <div className="text-[11px] font-medium text-ink-muted">
+                  {l("其他讀音", "其他读音", "Other reading")}
+                </div>
+              )}
               {/* Flush-left 5-dialect strip */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                 {group.rows.map((row) => {

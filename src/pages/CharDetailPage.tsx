@@ -13,7 +13,9 @@ import type {
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
 import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
+import { buildEntryBibtex } from "../engine/citation";
 import { copyToClipboard } from "../engine/clipboard";
+import { AppLink } from "../components/AppLink";
 import { loadCldfCharForms, loadHakkaCertEntry, loadHistLexEntry, loadMoeEntry } from "../engine/dataLoader";
 import {
   collapseTemporalVarieties,
@@ -528,12 +530,12 @@ export function CharDetailPage(props: Props) {
       currentReading: rec?.r?.[props.activeDialect]?.[0] ?? rec?.r?.huiyang?.[0] ?? "",
     });
 
-  const bibtex = `@misc{openhakka_char_${cpHex},
-  author = {{OpenHakka / HakkaCL Contributors}},
-  title = {${props.char} (U+${cpHex}) — OpenHakka Open Dictionary},
-  year = {2026},
-  url = {https://openhakka.com/char/${encodeURIComponent(props.char)}}
-}`;
+  const bibtex = buildEntryBibtex({
+    key: `openhakka_char_${cpHex}`,
+    title: `${props.char} (U+${cpHex})`,
+    path: `/char/${encodeURIComponent(props.char)}`,
+    builtAt: props.manifest.builtAt,
+  });
 
   const homophoneEntries = useMemo(
     () =>
@@ -1009,14 +1011,14 @@ export function CharDetailPage(props: Props) {
                   </span>
                   <div className="flex flex-wrap gap-x-5 gap-y-1.5">
                     {grp.words.map((cw) => (
-                      <button
+                      <AppLink
                         key={cw}
-                        type="button"
-                        onClick={() => props.navigate(`/word/${encodeURIComponent(cw)}`)}
+                        to={`/word/${encodeURIComponent(cw)}`}
+                        onNavigate={props.navigate}
                         className="font-serif text-lg text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
                       >
                         {cw}
-                      </button>
+                      </AppLink>
                     ))}
                   </div>
                 </div>
@@ -1026,14 +1028,14 @@ export function CharDetailPage(props: Props) {
       ) : (
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
           {rec!.cw!.map((cw) => (
-            <button
+            <AppLink
               key={cw}
-              type="button"
-              onClick={() => props.navigate(`/word/${encodeURIComponent(cw)}`)}
+              to={`/word/${encodeURIComponent(cw)}`}
+              onNavigate={props.navigate}
               className="font-serif text-lg text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
             >
               {cw}
-            </button>
+            </AppLink>
           ))}
         </div>
       )}
@@ -1219,6 +1221,7 @@ export function CharDetailPage(props: Props) {
         imeHref="https://ime.hakkacl.org"
         onCopyBibtex={() => copyText("bib", bibtex)}
         copiedBibtex={copiedKey === "bib"}
+        copyBibtexFailed={copyFailedKey === "bib"}
         reportLabel={l("貢獻讀音", "贡献读音", "Contribute reading")}
         onReport={openContributeReading}
         externalLinks={<ExternalCharLinks char={props.char} cpHex={cpHex} />}
@@ -1228,13 +1231,13 @@ export function CharDetailPage(props: Props) {
           <h1 className="font-serif text-[52px] font-semibold leading-none text-ink">{props.char}</h1>
           <p className="text-sm text-ink-secondary">{t.noResults}</p>
           <div className="flex flex-wrap gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => props.navigate("/")}
+            <AppLink
+              to="/"
+              onNavigate={props.navigate}
               className="inline-flex items-center rounded-full border border-paper-control bg-paper px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-seal"
             >
               {t.backToDict}
-            </button>
+            </AppLink>
             <button
               type="button"
               onClick={openContributeReading}
@@ -1257,6 +1260,7 @@ export function CharDetailPage(props: Props) {
       imeHref="https://ime.hakkacl.org"
       onCopyBibtex={() => copyText("bib", bibtex)}
       copiedBibtex={copiedKey === "bib"}
+      copyBibtexFailed={copyFailedKey === "bib"}
       reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
       onReport={openContributeReading}
       externalLinks={<ExternalCharLinks char={props.char} cpHex={cpHex} />}
@@ -1294,6 +1298,7 @@ export function CharDetailPage(props: Props) {
         imeHref="https://ime.hakkacl.org"
         onCopyBibtex={() => copyText("bib", bibtex)}
         copiedBibtex={copiedKey === "bib"}
+        copyBibtexFailed={copyFailedKey === "bib"}
         reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
         onReport={openContributeReading}
       />
@@ -1409,7 +1414,8 @@ export function CharDetailPage(props: Props) {
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
                 placeholder={t.filterVarietiesPlaceholder}
-                className="w-full max-w-xs rounded-full border border-paper-border bg-paper px-3.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                aria-label={t.filterVarietiesPlaceholder}
+                className="w-full max-w-xs rounded-full border border-paper-control bg-paper px-3.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
               />
             </div>
 
@@ -1465,7 +1471,33 @@ export function CharDetailPage(props: Props) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-paper-border/60">
-                  {visibleGroups.map((g) => {
+                  {visibleGroups.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-8 text-center text-xs text-ink-muted">
+                        <div className="space-y-2.5">
+                          <p>
+                            {l(
+                              "目前篩選條件下沒有符合的方言點。",
+                              "当前筛选条件下没有符合的方言点。",
+                              "No varieties match the current filters.",
+                            )}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFilterText("");
+                              setSubgroupFilter("all");
+                              setMapActiveBucket(null);
+                            }}
+                            className="inline-flex items-center rounded-full border border-paper-control bg-paper px-3.5 py-1 text-xs font-medium text-ink transition-colors hover:border-seal hover:text-seal"
+                          >
+                            {l("重置篩選", "重置筛选", "Reset filters")}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    visibleGroups.map((g) => {
                     const isFocused = focusRequest?.lidx === g.lidx;
                     const foldedYears = g.foldedSnapshots
                       .map((s) => (s.year ? String(s.year) : s.name))
@@ -1561,7 +1593,8 @@ export function CharDetailPage(props: Props) {
                         <td className="py-2.5 font-mono text-ink-muted">{g.v.year ?? "—"}</td>
                       </tr>
                     );
-                  })}
+                  })
+                  )}
                 </tbody>
               </table>
             </div>

@@ -76,7 +76,7 @@ function main() {
       fs.writeFileSync(path.join(DIST, "index.html"), baseHtml, "utf-8");
     }
   }
-  const urls = [`${BASE_URL}/`, `${BASE_URL}/guide`, `${BASE_URL}/annotate`, `${BASE_URL}/review`];
+  const urls = [`${BASE_URL}/`, `${BASE_URL}/guide`, `${BASE_URL}/annotate`, `${BASE_URL}/review`, `${BASE_URL}/about`];
 
   // Static app routes + 404 SPA fallback for GitHub Pages
   writeRoute(
@@ -104,6 +104,15 @@ function main() {
       description: "按獨立田野點共見數排序的客家話核心空白詞彙審校佇列，開放社群貢獻原創 CC BY 4.0 釋義。",
       canonical: `${BASE_URL}/review`,
       bodyFallback: "<h1>泛客語核心空白詞審校佇列</h1>",
+    }),
+  );
+  writeRoute(
+    "about",
+    replaceMeta(baseHtml, {
+      title: "關於客家話開放詞典｜OpenHakka",
+      description: "OpenHakka 客家話開放詞典的離線架構、核心方言涵蓋、A/B/C/U 釋義分級、資料來源與授權隔離說明。",
+      canonical: `${BASE_URL}/about`,
+      bodyFallback: "<h1>關於客家話開放詞典</h1>",
     }),
   );
   // Scoped 404 handlers so missing JSON shards or JS chunks return HTTP 404,

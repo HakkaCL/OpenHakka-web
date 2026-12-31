@@ -9,6 +9,8 @@ export interface Messages {
   navGuide: string;
   navAnnotate: string;
   navReview: string;
+  navAbout: string;
+  aboutTitle: string;
   guideLinkLabel: string;
   fleetIme: string;
   fleetAtlas: string;
@@ -17,6 +19,8 @@ export interface Messages {
   heroDesc: string;
   searchPlaceholder: string;
   quickTryLabel: string;
+  shuffleLabel: string;
+  shuffleQuickTryAria: string;
   statsWords: string;
   statsChars: string;
   statsVarieties: string;
@@ -78,6 +82,8 @@ export interface Messages {
   matchPinyin: string;
   matchFuzzy: string;
   backToDict: string;
+  backToHomeLabel: string;
+  searchWorkspacePrompt: string;
   glossTitle: string;
   noGlossYet: string;
   variantsTitle: string;
@@ -145,6 +151,8 @@ const ZH_HANT: Messages = {
   navGuide: "擴展客拼",
   navAnnotate: "注音排版",
   navReview: "貢獻詞條",
+  navAbout: "關於詞典",
+  aboutTitle: "關於客家話開放詞典",
   guideLinkLabel: "方案說明",
   fleetIme: "客語輸入法",
   fleetAtlas: "方言地圖集",
@@ -154,6 +162,8 @@ const ZH_HANT: Messages = {
     "整合十一個核心精校方言腔、231 個 CLDF 歷史與現代比較點（215 客家話＋16 畬話）、A/B/C 透明分級釋義與兩部 1926 年公有領域歷史辭書；支援繁簡英三語反查與零後端文章／字幕注音排版。",
   searchPlaceholder: "搜尋漢字、普通話、英文或客家話拼音…",
   quickTryLabel: "試搜：",
+  shuffleLabel: "換一批",
+  shuffleQuickTryAria: "換一批推薦詞條",
   statsWords: "詞條",
   statsChars: "單字",
   statsVarieties: "方言點",
@@ -215,6 +225,8 @@ const ZH_HANT: Messages = {
   matchPinyin: "客拼",
   matchFuzzy: "模糊音",
   backToDict: "返回詞典",
+  backToHomeLabel: "返回首頁",
+  searchWorkspacePrompt: "輸入漢字、普通話、英文或客拼繼續檢索，或從下方挑選詞條",
   glossTitle: "釋義",
   noGlossYet: "暫無釋義",
   variantsTitle: "異形寫法",
@@ -271,7 +283,7 @@ const ZH_HANT: Messages = {
   enOnlyNote: "補充中文釋義",
   externalRefsTitle: "外部辭書",
   moeRefTitle: "臺灣客語辭典",
-  footerNote: "OpenHakka 客家話開放詞典 · HakkaCL · MIT / CC BY 4.0 / CC BY-SA 4.0 · 臺灣客語辭典 CC BY-ND 3.0 臺灣 · 客語能力認證詞彙 CC BY-NC-ND 3.0 臺灣",
+  footerNote: "OpenHakka 客家話開放詞典 · HakkaCL · 開放資料與分級授權",
 };
 
 const ZH_HANS: Messages = {
@@ -282,6 +294,8 @@ const ZH_HANS: Messages = {
   navGuide: "扩展客拼",
   navAnnotate: "注音排版",
   navReview: "贡献词条",
+  navAbout: "关于词典",
+  aboutTitle: "关于客家话开放词典",
   guideLinkLabel: "方案说明",
   fleetIme: "客语输入法",
   fleetAtlas: "方言地图集",
@@ -291,6 +305,8 @@ const ZH_HANS: Messages = {
     "整合十一个核心精校方言腔、231 个 CLDF 历史与现代比较点（215 客家话＋16 畲话）、A/B/C 透明分级释义与两部 1926 年公有领域历史辞书；支持繁简英三语反查与零后端文章／字幕注音排版。",
   searchPlaceholder: "搜索汉字、普通话、英文或客家话拼音…",
   quickTryLabel: "试搜：",
+  shuffleLabel: "换一批",
+  shuffleQuickTryAria: "换一批推荐词条",
   statsWords: "词条",
   statsChars: "单字",
   statsVarieties: "方言点",
@@ -351,6 +367,8 @@ const ZH_HANS: Messages = {
   matchPinyin: "客拼",
   matchFuzzy: "模糊音",
   backToDict: "返回词典",
+  backToHomeLabel: "返回首页",
+  searchWorkspacePrompt: "输入汉字、普通话、英文或客拼继续检索，或从下方挑选词条",
   glossTitle: "释义",
   noGlossYet: "暂无释义",
   variantsTitle: "异形写法",
@@ -407,7 +425,7 @@ const ZH_HANS: Messages = {
   enOnlyNote: "补充中文释义",
   externalRefsTitle: "外部辞书",
   moeRefTitle: "台湾客语辞典",
-  footerNote: "OpenHakka 客家话开放词典 · HakkaCL · MIT / CC BY 4.0 / CC BY-SA 4.0 · 台湾客语辞典 CC BY-ND 3.0 台湾 · 客语能力认证词汇 CC BY-NC-ND 3.0 台湾",
+  footerNote: "OpenHakka 客家话开放词典 · HakkaCL · 开放数据与分级授权",
 };
 
 const EN: Messages = {
@@ -418,6 +436,8 @@ const EN: Messages = {
   navGuide: "H++ Guide",
   navAnnotate: "Ruby Typesetter",
   navReview: "Contribute",
+  navAbout: "About",
+  aboutTitle: "About OpenHakka",
   guideLinkLabel: "Guide",
   fleetIme: "HakkaIME",
   fleetAtlas: "HakkaAtlas",
@@ -427,6 +447,8 @@ const EN: Messages = {
     "Uniting 10+1 curated core dialects, 231 CLDF historical and modern varieties (215 Hakka + 16 She), transparent A/B/C graded glosses, and two 1926 public-domain historical lexica — with Mandarin, English, and fuzzy-pinyin reverse lookup plus client-side EPUB/SRT/PDF ruby export.",
   searchPlaceholder: "Search Hanzi, Mandarin, English, or Hakka pinyin…",
   quickTryLabel: "Try:",
+  shuffleLabel: "Shuffle",
+  shuffleQuickTryAria: "Shuffle suggested entries",
   statsWords: "Headwords",
   statsChars: "Characters",
   statsVarieties: "Varieties",
@@ -488,6 +510,8 @@ const EN: Messages = {
   matchPinyin: "Pinyin",
   matchFuzzy: "Fuzzy",
   backToDict: "Back to Dictionary",
+  backToHomeLabel: "Back to home",
+  searchWorkspacePrompt: "Type Hanzi, Mandarin, English, or pinyin to search, or pick an entry below",
   glossTitle: "Definitions",
   noGlossYet: "No definition yet.",
   variantsTitle: "Variants",
@@ -544,7 +568,7 @@ const EN: Messages = {
   enOnlyNote: "",
   externalRefsTitle: "External",
   moeRefTitle: "Taiwan Hakka Dict",
-  footerNote: "OpenHakka Open Dictionary · HakkaCL · MIT / CC BY 4.0 / CC BY-SA 4.0 · Taiwan Hakka Dictionary CC BY-ND 3.0 TW · Hakka Cert Vocab CC BY-NC-ND 3.0 TW",
+  footerNote: "OpenHakka Open Dictionary · HakkaCL · Open Data & Provenanced Licensing",
 };
 
 export const MESSAGES: Record<Locale, Messages> = {

@@ -159,8 +159,17 @@ export function MoeVerbatimSection({
               key={`${het.audio_id ?? hIdx}`}
               className={`${
                 hIdx > 0 ? "border-t border-paper-border/50 pt-4 space-y-3" : "space-y-3"
-              } transition-opacity ${dimmed ? "opacity-40" : ""}`}
+              } ${
+                dimmed
+                  ? "rounded-lg border border-paper-border/70 bg-paper/55 p-3"
+                  : ""
+              }`}
             >
+              {dimmed && (
+                <div className="text-[11px] font-medium text-ink-muted">
+                  {l("其他讀音", "其他读音", "Other reading")}
+                </div>
+              )}
               {/* Taiwan 6-dialect verbatim strip */}
               {het.pinyin && (
                 <div>

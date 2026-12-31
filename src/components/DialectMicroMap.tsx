@@ -483,6 +483,18 @@ export function DialectMicroMap({
     }
   }, [pinned, announce]);
 
+  // Dismiss pinned inspector card on Escape (when no modal/dialog is open above it)
+  useEffect(() => {
+    if (pinnedLidx === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (document.querySelector('[role="dialog"]')) return;
+      setPinnedLidx(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pinnedLidx]);
+
   // Clear pinned/filter when char forms change
   useEffect(() => {
     setPinnedLidx(null);
@@ -867,7 +879,7 @@ export function DialectMicroMap({
                   onClick={() => setActiveBucket((cur) => (cur === item.label ? null : item.label))}
                   title={`${item.label} · ${item.count} (${pct.toFixed(1)}%)`}
                   style={{ width: `${pct}%` }}
-                  className={`group flex min-h-[24px] items-center border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60`}
+                  className="group flex min-h-[32px] min-w-[16px] sm:min-h-[24px] sm:min-w-[10px] items-center border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
                 >
                   <span
                     style={{ backgroundColor: item.color }}
@@ -1022,7 +1034,7 @@ export function DialectMicroMap({
                 type="button"
                 aria-pressed={active}
                 onClick={() => flyToPreset(p)}
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] backdrop-blur-sm transition-colors ${
+                className={`inline-flex min-h-[36px] sm:min-h-[28px] shrink-0 items-center rounded-full border px-2.5 py-1 text-[11px] backdrop-blur-sm transition-colors ${
                   active
                     ? "border-seal/50 bg-paper-elevated font-medium text-seal shadow-sheet"
                     : "border-paper-border/90 bg-paper-elevated/85 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
@@ -1040,7 +1052,7 @@ export function DialectMicroMap({
             type="button"
             onClick={() => mapRef.current?.zoomIn({ duration: prefersReducedMotion() ? 0 : 250 })}
             aria-label={msgs.zoomInAria}
-            className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+            className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -1048,7 +1060,7 @@ export function DialectMicroMap({
             type="button"
             onClick={() => mapRef.current?.zoomOut({ duration: prefersReducedMotion() ? 0 : 250 })}
             aria-label={msgs.zoomOutAria}
-            className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+            className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
@@ -1064,7 +1076,7 @@ export function DialectMicroMap({
             }}
             aria-label={msgs.resetViewAria}
             title={msgs.resetViewAria}
-            className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+            className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
           >
             <Compass className="h-3.5 w-3.5" />
           </button>
@@ -1074,7 +1086,7 @@ export function DialectMicroMap({
             aria-label={msgs.toggleLabelsAria}
             aria-pressed={showLabels}
             title={msgs.toggleLabelsAria}
-            className={`flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center transition-colors ${
+            className={`flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center transition-colors ${
               showLabels
                 ? "bg-seal-soft text-seal"
                 : "text-ink-secondary hover:bg-paper-warm hover:text-ink"

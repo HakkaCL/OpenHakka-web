@@ -5,7 +5,7 @@ Data sources (all openly licensed — zero copyrighted modern dictionary glosses
 - HakkaCL/to-hakka (CC BY 4.0): Standard Huiyang chars/words + simp/trad bridge
 - HakkaCL/Hakka-Char-Tables (CC BY 4.0 / HKILANG MIT): 10 core character tables
 - HakkaCL/Hakka-Word-Tables (CC BY 4.0 / HKILANG MIT): 9 core fieldwork word tables
-- HakkaCL/Hakka-CLDF (CC BY 4.0): 229 Hakka & She varieties + Middle Chinese positions
+- HakkaCL/Hakka-CLDF (CC BY 4.0): 231 Hakka & She varieties + Middle Chinese positions
 - CC-CEDICT (CC BY-SA 4.0): general Chinese-English glosses (Grade C)
 - English Wiktionary via kaikki.org (CC BY-SA 4.0): Hakka-tagged senses (Grade B)
   and general Chinese/dialect senses (Grade C)
@@ -1431,7 +1431,7 @@ def main(argv: list[str] | None = None) -> None:
         if len(hw) >= 2 and hw not in words_readings:
             words_readings[hw]  # register without fabricating single-point fieldwork readings
 
-    # 4. Load Hakka-CLDF (229 varieties, parameters w/ Middle Chinese, 714k forms)
+    # 4. Load Hakka-CLDF (231 varieties, parameters w/ Middle Chinese, 714k forms)
     cldf_langs_p = download_cached(
         gh_raw_url(REPOS["cldf"], "cldf/wordlist/languages.csv"), "cldf_languages.csv"
     )
@@ -2237,28 +2237,159 @@ def main(argv: list[str] | None = None) -> None:
         "𠊎兜", "轉屋下", "發夢", "上堂", "手指公", "唔使", "下晝", "㓾豬",
     ]
     featured_chars = ["𠊎", "佢", "係", "唔", "食", "轉", "細", "月"]
-    search_core_by_hw = {str(r[0]): r for r in search_core}
-    featured_word_items = [
-        {
-            "w": hw,
-            "p": str(row[2]),
-            "zh": str(row[6]),
-            "en": str(row[7]),
-        }
-        for hw in featured_words
-        if (row := search_core_by_hw.get(hw)) is not None
-    ]
-    featured_char_items = []
-    for ch in featured_chars:
-        if (cr := core_chars_out.get(ch)) is None:
+
+    # Quality-scored recommendation pool (strictly open-licensed core data; ZERO moe_nd/hakka_cert_ncnd)
+    rec_cjk_re = re.compile(r"^[\u3400-\u4dbf\u4e00-\u9fff\U00020000-\U000323af]+$")
+    rec_en_re = re.compile(r"^[a-z]{3,14}$")
+    rec_en_stop = {
+        "very", "also", "used", "only", "that", "this", "what", "when", "with", "from",
+        "generic", "literal", "colloquial", "formal", "informal", "term", "word", "abba",
+        "son", "old", "big", "new", "one", "two", "man", "men", "way", "day", "get",
+    }
+
+    word_scored: list[tuple[int, int, str]] = []
+    grade_a_multi: list[tuple[int, str, dict[str, object]]] = []
+    for bucket in word_buckets:
+        for hw, rec in bucket.items():
+            if not (2 <= len(hw) <= 4) or not rec_cjk_re.match(hw):
+                continue
+            g = str(rec.get("g", "U"))  # type: ignore[union-attr]
+            if g not in ("A", "B"):
+                continue
+            dialects = rec.get("d") or {}  # type: ignore[union-attr]
+            dc = len(dialects)  # type: ignore[arg-type]
+            if g == "A" and dc >= 5:
+                grade_a_multi.append((dc, hw, rec))  # type: ignore[arg-type]
+            if dc < 4:
+                continue
+            gls = rec.get("gl") or []  # type: ignore[union-attr]
+            has_zh = any(isinstance(x, dict) and x.get("zh") for x in gls)  # type: ignore[union-attr]
+            if not has_zh:
+                continue
+            has_en = any(isinstance(x, dict) and x.get("en") for x in gls)  # type: ignore[union-attr]
+            score = (
+                (40 if g == "A" else 15)
+                + dc * 10
+                + (15 if has_en else 0)
+                + min(len(gls), 4) * 8  # type: ignore[arg-type]
+                + (12 if rec.get("syn") else 0)  # type: ignore[union-attr]
+                + (10 if rec.get("ex") else 0)  # type: ignore[union-attr]
+                + (4 if len(hw) in (2, 3) else 0)
+            )
+            word_scored.append((score, dc, hw))
+
+    word_scored.sort(key=lambda x: (-x[0], -x[1], x[2]))
+    recommend_words: list[str] = []
+    lead_counts: Counter[str] = Counter()
+    for _, _, hw in word_scored:
+        fc = hw[0]
+        if lead_counts[fc] >= 2:
             continue
-        item: dict[str, object] = {"c": ch, "r": cr.get("r", {})}
-        if cr.get("mc"):
-            item["mc"] = cr["mc"]
-        featured_char_items.append(item)
+        lead_counts[fc] += 1
+        recommend_words.append(hw)
+        if len(recommend_words) >= 120:
+            break
+
+    cldf_variety_counts: dict[str, int] = {}
+    for bucket in cldf_buckets:
+        for ch, tuples in bucket.items():
+            cldf_variety_counts[ch] = len({t[0] for t in tuples})  # type: ignore[index,union-attr]
+
+    char_scored: list[tuple[float, int, str]] = []
+    for ch, rec in core_chars_out.items():
+        if len(ch) != 1 or not rec_cjk_re.match(ch):
+            continue
+        has_zh = bool(rec.get("zh"))  # type: ignore[union-attr]
+        has_en = bool(rec.get("en"))  # type: ignore[union-attr]
+        has_mc = bool(rec.get("mc"))  # type: ignore[union-attr]
+        dc = len(rec.get("r") or {})  # type: ignore[arg-type,union-attr]
+        cw_n = len(rec.get("cw") or [])  # type: ignore[arg-type,union-attr]
+        cldf_n = cldf_variety_counts.get(ch, 0)
+        g = str(rec.get("g", "U"))  # type: ignore[union-attr]
+        eligible = (
+            (g == "A" and has_zh and dc >= 5 and cw_n >= 4)
+            or (g == "B" and has_zh and has_en and dc >= 8 and cldf_n >= 100 and cw_n >= 6)
+            or (g == "C" and has_zh and has_en and has_mc and dc >= 10 and cldf_n >= 180 and cw_n >= 12)
+        )
+        if not eligible:
+            continue
+        score = (
+            (60 if g == "A" else 25 if g == "B" else 0)
+            + dc * 6
+            + min(cldf_n, 231) * 0.4
+            + min(cw_n, 20) * 1.5
+            + (15 if has_mc else 0)
+        )
+        char_scored.append((score, cldf_n, ch))
+
+    char_scored.sort(key=lambda x: (-x[0], -x[1], x[2]))
+    recommend_chars = [ch for _, _, ch in char_scored[:80]]
+
+    grade_a_multi.sort(key=lambda x: (-x[0], x[1]))
+    recommend_mandarin: list[list[str]] = []
+    seen_md: set[str] = set()
+    for _, hw, rec in grade_a_multi:
+        hw_simp = to_simp(hw)
+        for raw_m in rec.get("md") or []:  # type: ignore[union-attr]
+            m = str(raw_m).strip()
+            if not (2 <= len(m) <= 3) or not rec_cjk_re.match(m):
+                continue
+            m_simp = to_simp(m)
+            if m == hw or m_simp == hw_simp or m in seen_md:
+                continue
+            seen_md.add(m)
+            recommend_mandarin.append([m, m_simp])
+            break
+        if len(recommend_mandarin) >= 32:
+            break
+
+    recommend_english: list[str] = []
+    seen_en: set[str] = set()
+    for _, _, rec in grade_a_multi:
+        gls = rec.get("gl") or []  # type: ignore[union-attr]
+        en_raw = ""
+        for gl in gls:
+            if isinstance(gl, dict) and gl.get("grade") == "A" and gl.get("en"):
+                en_raw = str(gl["en"])
+                break
+        if not en_raw:
+            continue
+        cleaned = re.sub(r"\([^)]*\)", "", en_raw).lower()
+        for part in re.split(r"[;,.]", cleaned):
+            cand = re.sub(r"^(?:to|the|a|an)\s+", "", part.strip())
+            if rec_en_re.match(cand) and cand not in rec_en_stop and cand not in seen_en:
+                seen_en.add(cand)
+                recommend_english.append(cand)
+                break
+        if len(recommend_english) >= 32:
+            break
+
+    recommend_pinyin: list[str] = ["ngai2"]
+    seen_py: set[str] = {"ngai2"}
+    for _, _, rec in grade_a_multi:
+        hpp = str(rec.get("p") or "").strip()
+        if hpp and 1 <= len(hpp.split()) <= 2 and hpp not in seen_py:
+            seen_py.add(hpp)
+            recommend_pinyin.append(hpp)
+        if len(recommend_pinyin) >= 28:
+            break
+
+    recommend_pool = {
+        "words": recommend_words,
+        "chars": recommend_chars,
+        "mandarin": recommend_mandarin,
+        "english": recommend_english,
+        "pinyin": recommend_pinyin,
+    }
+    print(
+        f"  [recommendPool] {len(recommend_words)} words, {len(recommend_chars)} chars, "
+        f"{len(recommend_mandarin)} mandarin, {len(recommend_english)} english, "
+        f"{len(recommend_pinyin)} pinyin",
+        flush=True,
+    )
 
     manifest = {
-        "version": "0.1.0",
+        "version": "1.0.0",
         "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "counts": {
             "words": len(words_readings),
@@ -2302,8 +2433,7 @@ def main(argv: list[str] | None = None) -> None:
         "cldfVarieties": cldf_langs,
         "featuredWords": featured_words,
         "featuredChars": featured_chars,
-        "featuredWordItems": featured_word_items,
-        "featuredCharItems": featured_char_items,
+        "recommendPool": recommend_pool,
         "simpTradCount": len(simp_trad),
     }
     (OUT_DIR / "manifest.json").write_text(

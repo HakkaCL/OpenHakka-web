@@ -40,12 +40,13 @@ OpenHakka-web/
   src/
     App.tsx                      # 路由、全域狀態、詞典預取與貢獻抽屜協調
     pages/
-      DictionaryPage.tsx         # 首頁搜尋、精選詞字與即時檢索結果
+      DictionaryPage.tsx         # 首頁搜尋、動態品質輪換「試搜」與黏性檢索工作台
       WordDetailPage.tsx         # 詞條頁：跨腔讀音、分級釋義、同義詞與隔離辭書參考
       CharDetailPage.tsx         # 單字頁：中古音、各腔讀音與 231 點分佈微地圖
       PhonologyGuidePage.tsx     # 擴展客拼（H++）速查與 10 方案換算
       AnnotatorPage.tsx          # 文章／字幕 Viterbi 注音排版與多格式匯出
       ReviewQueuePage.tsx        # 待補釋義清單與社群貢獻入口
+      AboutPage.tsx              # 關於詞典：離線架構、方言涵蓋、分級授權與學術引用
     components/                  # Header、ContributionDrawer、DialectMicroMap、VowelTrapezoid 等
     engine/                      # OHB2 倒排檢索 Worker、Viterbi 切分、匯出器、投稿校驗與 Vitest 測試
     i18n/                        # 繁體中文／簡體中文／English 介面與方言名本地化

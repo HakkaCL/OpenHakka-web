@@ -7,6 +7,7 @@ import { formatHppSequence } from "../engine/phonology";
 import type { SubmittedContribution } from "../engine/userStorage";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
+import { AppLink } from "../components/AppLink";
 
 interface Props {
   manifest: Manifest;
@@ -289,13 +290,13 @@ export function ReviewQueuePage(props: Props) {
                     className="flex flex-col justify-start gap-2 border-b border-paper-border py-4"
                   >
                     <div className="flex items-baseline justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => props.navigate(`/word/${encodeURIComponent(it.w)}`)}
+                      <AppLink
+                        to={`/word/${encodeURIComponent(it.w)}`}
+                        onNavigate={props.navigate}
                         className="font-serif text-[22px] font-medium text-ink transition-colors hover:text-seal"
                       >
                         {it.w}
-                      </button>
+                      </AppLink>
                       <div className="flex items-center gap-3 shrink-0">
                         <span className="font-mono text-[11px] text-ink-muted">
                           {it.pts} {locale === "en" ? "dialects" : locale === "zh-Hans" ? "点共见" : "點共見"}

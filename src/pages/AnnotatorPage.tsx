@@ -101,9 +101,18 @@ export function AnnotatorPage(props: Props) {
   const [copiedInline, setCopiedInline] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportedKind, setExportedKind] = useState<"html" | "srt" | "epub" | null>(null);
+  const [pendingLargeFile, setPendingLargeFile] = useState<{
+    content: string;
+    len: number;
+    isSrt: boolean;
+  } | null>(null);
+  const [focusedTokPos, setFocusedTokPos] = useState(0);
   const [isSrtMode, setIsSrtMode] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
 
   useDialogFocus(Boolean(selectedToken), modalRef, () => setSelectedToken(null));
 
@@ -205,18 +214,14 @@ export function AnnotatorPage(props: Props) {
         }
         const len = Array.from(content).length;
         if (len > 50_000) {
-          const msg =
-            locale === "en"
-              ? `This file has ${len.toLocaleString()} characters and may briefly slow down annotation. Continue?`
-              : locale === "zh-Hans"
-                ? `文本共有 ${len.toLocaleString()} 字，注音排版可能短暂耗时，是否继续载入？`
-                : `文字共有 ${len.toLocaleString()} 字，注音排版可能短暫耗時，是否繼續載入？`;
-          if (!window.confirm(msg)) return;
+          setPendingLargeFile({ content, len, isSrt: lower.endsWith(".srt") });
+          return;
         }
         setText(content);
         setActiveSample("");
         setIsSrtMode(lower.endsWith(".srt"));
         setIndexOverrides({});
+        setPendingLargeFile(null);
       })
       .catch(() => {
         setFileError(
@@ -293,62 +298,113 @@ export function AnnotatorPage(props: Props) {
     }
   };
 
+  const markExportOk = (kind: "html" | "srt" | "epub", label: string) => {
+    setExportError(null);
+    setExportedKind(kind);
+    announce(label);
+    window.setTimeout(() => {
+      setExportedKind((cur) => (cur === kind ? null : cur));
+    }, 2000);
+  };
+
   const handleDownloadHtml = () => {
-    const html = exportStandaloneHtml(
-      effectiveTitle,
-      activeDialectLabel,
-      tokens,
-      props.notation,
-      props.activeDialect,
-      props.nlFuzzy,
-      activeMeta?.toneValues,
-      locale,
-    );
-    downloadBlob(html, `hakka-ruby-${props.activeDialect}.html`, "text/html;charset=utf-8");
+    try {
+      const html = exportStandaloneHtml(
+        effectiveTitle,
+        activeDialectLabel,
+        tokens,
+        props.notation,
+        props.activeDialect,
+        props.nlFuzzy,
+        activeMeta?.toneValues,
+        locale,
+      );
+      downloadBlob(html, `hakka-ruby-${props.activeDialect}.html`, "text/html;charset=utf-8");
+      markExportOk(
+        "html",
+        locale === "en" ? "HTML downloaded" : locale === "zh-Hans" ? "HTML 已导出" : "HTML 已匯出",
+      );
+    } catch {
+      setExportError(
+        locale === "en"
+          ? "Failed to export HTML. Please try again."
+          : locale === "zh-Hans"
+            ? "HTML 导出失败，请重试。"
+            : "HTML 匯出失敗，請重試。",
+      );
+    }
   };
 
   const handleDownloadSrt = () => {
     if (!lexicon) return;
-    const cues = parseSrt(text);
-    const out = exportAnnotatedSrt(
-      cues,
-      (line, lineOffset) => {
-        const lineLen = Array.from(line).length;
-        const localIndexOverrides: Record<number, string> = {};
-        for (const [kStr, v] of Object.entries(indexOverrides)) {
-          const k = Number(kStr);
-          if (k >= lineOffset && k < lineOffset + lineLen) {
-            localIndexOverrides[k - lineOffset] = v;
+    try {
+      const cues = parseSrt(text);
+      const out = exportAnnotatedSrt(
+        cues,
+        (line, lineOffset) => {
+          const lineLen = Array.from(line).length;
+          const localIndexOverrides: Record<number, string> = {};
+          for (const [kStr, v] of Object.entries(indexOverrides)) {
+            const k = Number(kStr);
+            if (k >= lineOffset && k < lineOffset + lineLen) {
+              localIndexOverrides[k - lineOffset] = v;
+            }
           }
-        }
-        return annotateText(line, lexicon, {
-          nlFuzzy: props.nlFuzzy,
-          sandhi: useSandhi,
-          globalOverrides,
-          indexOverrides: localIndexOverrides,
-        });
-      },
-      props.notation,
-      props.activeDialect,
-      props.nlFuzzy,
-      activeMeta?.toneValues,
-    );
-    downloadBlob(out, `hakka-ruby-${props.activeDialect}.srt`, "text/plain;charset=utf-8");
+          return annotateText(line, lexicon, {
+            nlFuzzy: props.nlFuzzy,
+            sandhi: useSandhi,
+            globalOverrides,
+            indexOverrides: localIndexOverrides,
+          });
+        },
+        props.notation,
+        props.activeDialect,
+        props.nlFuzzy,
+        activeMeta?.toneValues,
+      );
+      downloadBlob(out, `hakka-ruby-${props.activeDialect}.srt`, "text/plain;charset=utf-8");
+      markExportOk(
+        "srt",
+        locale === "en" ? "SRT exported" : locale === "zh-Hans" ? "SRT 已导出" : "SRT 已匯出",
+      );
+    } catch {
+      setExportError(
+        locale === "en"
+          ? "Failed to export SRT. Please check subtitle formatting and try again."
+          : locale === "zh-Hans"
+            ? "SRT 导出失败，请检查字幕格式后重试。"
+            : "SRT 匯出失敗，請檢查字幕格式後重試。",
+      );
+    }
   };
 
   const handleDownloadEpub = () => {
-    const bytes = buildEpub3Bytes(
-      effectiveTitle,
-      activeDialectLabel,
-      tokens,
-      props.notation,
-      props.activeDialect,
-      props.nlFuzzy,
-      activeMeta?.toneValues,
-      locale,
-    );
-    const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-    downloadBlob(buf, `hakka-ruby-${props.activeDialect}.epub`, "application/epub+zip");
+    try {
+      const bytes = buildEpub3Bytes(
+        effectiveTitle,
+        activeDialectLabel,
+        tokens,
+        props.notation,
+        props.activeDialect,
+        props.nlFuzzy,
+        activeMeta?.toneValues,
+        locale,
+      );
+      const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      downloadBlob(buf, `hakka-ruby-${props.activeDialect}.epub`, "application/epub+zip");
+      markExportOk(
+        "epub",
+        locale === "en" ? "EPUB downloaded" : locale === "zh-Hans" ? "EPUB 已导出" : "EPUB 已匯出",
+      );
+    } catch {
+      setExportError(
+        locale === "en"
+          ? "Failed to generate EPUB. Please try again."
+          : locale === "zh-Hans"
+            ? "EPUB 生成失败，请重试。"
+            : "EPUB 產生失敗，請重試。",
+      );
+    }
   };
 
   const trimmedCustom = customPronInput.trim();
@@ -389,8 +445,12 @@ export function AnnotatorPage(props: Props) {
               onClick={handleDownloadHtml}
               className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <FileCode className="h-3.5 w-3.5 text-ink-muted" />
-              {t.annExportHtml}
+              {exportedKind === "html" ? (
+                <Check className="h-3.5 w-3.5 text-malachite" />
+              ) : (
+                <FileCode className="h-3.5 w-3.5 text-ink-muted" />
+              )}
+              {exportedKind === "html" ? t.copied : t.annExportHtml}
             </button>
             {looksLikeSrt && (
               <button
@@ -399,8 +459,10 @@ export function AnnotatorPage(props: Props) {
                 onClick={handleDownloadSrt}
                 className="inline-flex items-center gap-1.5 rounded-full border border-ochre/35 bg-ochre-soft px-3.5 py-2 font-medium text-ochre transition-colors hover:bg-ochre hover:text-ochre-on disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Subtitles className="h-3.5 w-3.5" />
-                {t.annExportSrt}
+                {exportedKind === "srt" ? <Check className="h-3.5 w-3.5" /> : <Subtitles className="h-3.5 w-3.5" />}
+                {exportedKind === "srt"
+                  ? locale === "en" ? "Exported" : locale === "zh-Hans" ? "已导出" : "已匯出"
+                  : t.annExportSrt}
               </button>
             )}
             <button
@@ -418,23 +480,64 @@ export function AnnotatorPage(props: Props) {
               onClick={handleDownloadEpub}
               className="inline-flex items-center gap-1.5 rounded-full bg-seal px-4 py-2 font-medium text-seal-on shadow-sheet transition-colors hover:bg-seal-hover disabled:border disabled:border-paper-control disabled:bg-paper-warm disabled:text-ink-muted disabled:cursor-not-allowed"
             >
-              <BookDown className="h-3.5 w-3.5" />
-              {t.annExportEpub}
+              {exportedKind === "epub" ? <Check className="h-3.5 w-3.5" /> : <BookDown className="h-3.5 w-3.5" />}
+              {exportedKind === "epub"
+                ? locale === "en" ? "Downloaded" : locale === "zh-Hans" ? "已下载" : "已下載"
+                : t.annExportEpub}
             </button>
           </div>
         </div>
 
-        {(copyError || fileError) && (
+        {pendingLargeFile && (
+          <div
+            role="alert"
+            className="no-print flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ochre/35 bg-ochre-soft px-4 py-2.5 text-xs text-ochre"
+          >
+            <span>
+              {locale === "en"
+                ? `This file has ${pendingLargeFile.len.toLocaleString()} characters and may briefly slow down annotation. Load it anyway?`
+                : locale === "zh-Hans"
+                  ? `文本共有 ${pendingLargeFile.len.toLocaleString()} 字，注音排版可能短暂耗时，是否继续载入？`
+                  : `文字共有 ${pendingLargeFile.len.toLocaleString()} 字，注音排版可能短暫耗時，是否繼續載入？`}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPendingLargeFile(null)}
+                className="rounded-full border border-ochre/35 bg-paper-elevated px-3 py-1 text-ink-secondary hover:text-ink"
+              >
+                {locale === "en" ? "Cancel" : "取消"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const file = pendingLargeFile;
+                  setText(file.content);
+                  setActiveSample("");
+                  setIsSrtMode(file.isSrt);
+                  setIndexOverrides({});
+                  setPendingLargeFile(null);
+                }}
+                className="rounded-full bg-ochre px-3 py-1 font-medium text-ochre-on hover:opacity-90"
+              >
+                {locale === "en" ? "Load file" : locale === "zh-Hans" ? "继续载入" : "繼續載入"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {(copyError || fileError || exportError) && (
           <div
             role="alert"
             className="no-print flex items-center justify-between gap-3 rounded-lg border border-seal/35 bg-seal-soft px-4 py-2.5 text-xs text-seal"
           >
-            <span>{fileError || t.copyFailed}</span>
+            <span>{exportError || fileError || t.copyFailed}</span>
             <button
               type="button"
               onClick={() => {
                 setFileError(null);
                 setCopyError(false);
+                setExportError(null);
               }}
               className="shrink-0 underline underline-offset-2"
             >
@@ -589,9 +692,21 @@ export function AnnotatorPage(props: Props) {
             </div>
 
             <div
+              ref={previewRef}
+              id="ann-preview-sheet"
               className="flex-1 p-4 font-serif leading-[2.8] text-ink sm:p-8"
               style={{ fontSize: `${fontSize}px` }}
             >
+              <a
+                href="#ann-preview-end"
+                className="no-print sr-only focus:not-sr-only focus:inline-block focus:mb-3 focus:rounded-full focus:bg-paper-warm focus:px-3 focus:py-1 focus:font-sans focus:text-xs focus:text-seal"
+              >
+                {locale === "en"
+                  ? "Skip annotated preview"
+                  : locale === "zh-Hans"
+                    ? "跳过注音预览"
+                    : "跳過注音預覽"}
+              </a>
               <header className="hidden print:block mb-5 border-b border-black/20 pb-3">
                 <h1 className="font-serif text-2xl font-bold text-black">{effectiveTitle}</h1>
                 <p className="mt-1 font-sans text-xs text-black/70">
@@ -617,9 +732,31 @@ export function AnnotatorPage(props: Props) {
               ) : (
                 (() => {
                   const CLOSE_PUNCT = /^[。，？！、；：）》」』〉】.,?!;:)]$/;
+                  const interactiveTokens = tokens.filter((tk) => {
+                    if (tk.char === "\n") return false;
+                    const pr = formatPron(tk.pron, tk.sandhiToneValue);
+                    return Boolean(pr) || IS_HAN.test(tk.char);
+                  });
+                  const interactivePosByIdx = new Map<number, number>();
+                  interactiveTokens.forEach((tk, i) => interactivePosByIdx.set(tk.idx, i));
+                  const clampedFocusPos = Math.min(
+                    focusedTokPos,
+                    Math.max(0, interactiveTokens.length - 1),
+                  );
+                  const moveTokenFocus = (nextPos: number) => {
+                    if (interactiveTokens.length === 0) return;
+                    const bounded = Math.max(0, Math.min(interactiveTokens.length - 1, nextPos));
+                    setFocusedTokPos(bounded);
+                    const el = previewRef.current?.querySelector<HTMLElement>(
+                      `[data-ann-pos="${bounded}"]`,
+                    );
+                    el?.focus();
+                  };
                   const renderToken = (tok: AnnotatedChar) => {
                     if (tok.char === "\n") return <br key={tok.idx} />;
                     const p = formatPron(tok.pron, tok.sandhiToneValue);
+                    const pos = interactivePosByIdx.get(tok.idx) ?? 0;
+                    const isTabStop = pos === clampedFocusPos;
                     const markClass = !showMarks
                       ? ""
                       : tok.source === "custom"
@@ -632,8 +769,27 @@ export function AnnotatorPage(props: Props) {
                               ? "oov-mark"
                               : "";
                     const openTok = () => {
+                      setFocusedTokPos(pos);
                       setSelectedToken(tok);
                       setCustomPronInput(tok.pron ?? "");
+                    };
+                    const handleTokKeyDown = (e: React.KeyboardEvent) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openTok();
+                      } else if (e.key === "ArrowRight") {
+                        e.preventDefault();
+                        moveTokenFocus(pos + 1);
+                      } else if (e.key === "ArrowLeft") {
+                        e.preventDefault();
+                        moveTokenFocus(pos - 1);
+                      } else if (e.key === "Home") {
+                        e.preventDefault();
+                        moveTokenFocus(0);
+                      } else if (e.key === "End") {
+                        e.preventDefault();
+                        moveTokenFocus(interactiveTokens.length - 1);
+                      }
                     };
                     const tokAriaLabel = p
                       ? locale === "en"
@@ -654,16 +810,13 @@ export function AnnotatorPage(props: Props) {
                         <span
                           key={tok.idx}
                           role="button"
-                          tabIndex={0}
+                          tabIndex={isTabStop ? 0 : -1}
+                          data-ann-pos={pos}
                           aria-label={tokAriaLabel}
                           className={`cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal ${markClass}`}
                           onClick={openTok}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              openTok();
-                            }
-                          }}
+                          onFocus={() => setFocusedTokPos(pos)}
+                          onKeyDown={handleTokKeyDown}
                         >
                           {tok.char}
                         </span>
@@ -673,16 +826,13 @@ export function AnnotatorPage(props: Props) {
                       <ruby
                         key={tok.idx}
                         role="button"
-                        tabIndex={0}
+                        tabIndex={isTabStop ? 0 : -1}
+                        data-ann-pos={pos}
                         aria-label={tokAriaLabel}
                         className={`dict-ruby mx-[1.5px] cursor-pointer rounded-sm px-[1px] transition-colors hover:bg-seal-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal ${markClass}`}
                         onClick={openTok}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            openTok();
-                          }
-                        }}
+                        onFocus={() => setFocusedTokPos(pos)}
+                        onKeyDown={handleTokKeyDown}
                         title={
                           tok.sandhiRule
                             ? `${tok.word ? `${tok.word} · ` : ""}${tok.source} · ${tok.sandhiRule}`
@@ -717,7 +867,12 @@ export function AnnotatorPage(props: Props) {
                       out.push(renderToken(tok));
                     }
                   }
-                  return out;
+                  return (
+                    <>
+                      {out}
+                      <span id="ann-preview-end" tabIndex={-1} className="sr-only" />
+                    </>
+                  );
                 })()
               )}
             </div>
@@ -819,14 +974,14 @@ export function AnnotatorPage(props: Props) {
                       <button
                         type="button"
                         onClick={() => applyOne(selectedToken, cand)}
-                        className="rounded-full border border-paper-border bg-paper-elevated px-2.5 py-0.5 hover:border-seal hover:text-seal"
+                        className="min-h-[36px] sm:min-h-[28px] rounded-full border border-paper-border bg-paper-elevated px-2.5 py-1.5 sm:py-0.5 hover:border-seal hover:text-seal"
                       >
                         {t.annApplyOne}
                       </button>
                       <button
                         type="button"
                         onClick={() => applyAll(selectedToken, cand)}
-                        className="rounded-full bg-seal px-2.5 py-0.5 text-seal-on hover:bg-seal-hover"
+                        className="min-h-[36px] sm:min-h-[28px] rounded-full bg-seal px-2.5 py-1.5 sm:py-0.5 text-seal-on hover:bg-seal-hover"
                       >
                         {t.annApplyAll}
                       </button>
@@ -849,7 +1004,7 @@ export function AnnotatorPage(props: Props) {
                 onChange={(e) => setCustomPronInput(e.target.value)}
                 placeholder={t.annCustomPlaceholder}
                 aria-label={t.annCustomPlaceholder}
-                className="w-full rounded-full border border-paper-border bg-paper px-3 py-1.5 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                className="w-full rounded-full border border-paper-control bg-paper px-3 py-1.5 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
               />
               {customFormatHint && (
                 <p className="px-1 text-[11px] text-ochre">{customFormatHint}</p>

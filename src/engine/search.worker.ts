@@ -8,6 +8,7 @@ import {
 
 type IncomingMessage =
   | { type: "init"; builtAt: string }
+  | { type: "retry"; builtAt: string }
   | {
       type: "search";
       id: number;
@@ -27,6 +28,8 @@ type OutgoingMessage =
       searchCoreReady: boolean;
       coreCharsReady: boolean;
       extendedReady: boolean;
+      wordIndexError: boolean;
+      charIndexError: boolean;
     }
   | {
       type: "searchResult";
@@ -67,6 +70,10 @@ let hotReady = false;
 let searchCoreReady = false;
 let coreCharsReady = false;
 let extendedReady = false;
+let wordIndexError = false;
+let charIndexError = false;
+let wordTrackInFlight = false;
+let charTrackInFlight = false;
 
 function postStatus(): void {
   workerSelf.postMessage({
@@ -75,6 +82,8 @@ function postStatus(): void {
     searchCoreReady,
     coreCharsReady,
     extendedReady,
+    wordIndexError,
+    charIndexError,
   });
 }
 
@@ -154,18 +163,61 @@ async function loadJsonWordFallback(builtAt: string): Promise<void> {
       index.appendRows(rows);
       hotReady = true;
       searchCoreReady = true;
+      wordIndexError = false;
       postStatus();
     }
     const extRes = await fetchCached("search_extended.json", builtAt);
     const ext = (await extRes.json()) as SearchRow[];
     index.appendRows(ext);
+    extendedReady = true;
+    postStatus();
   } catch {
-    // Fall through and mark flags ready so UI never deadlocks
+    if (!searchCoreReady) {
+      wordIndexError = true;
+    } else {
+      extendedReady = true;
+    }
+    postStatus();
+  } finally {
+    wordTrackInFlight = false;
   }
-  hotReady = true;
-  searchCoreReady = true;
-  extendedReady = true;
+}
+
+function startWordTrack(builtAt: string): void {
+  if (searchCoreReady && extendedReady) return;
+  if (wordTrackInFlight) return;
+  wordTrackInFlight = true;
+  wordIndexError = false;
   postStatus();
+  loadBinaryWordPipeline(builtAt)
+    .then(() => {
+      wordTrackInFlight = false;
+    })
+    .catch(() => {
+      void loadJsonWordFallback(builtAt);
+    });
+}
+
+function startCharTrack(builtAt: string): void {
+  if (coreCharsReady || charTrackInFlight) return;
+  charTrackInFlight = true;
+  charIndexError = false;
+  postStatus();
+  fetchCached("core_chars.json", builtAt)
+    .then((res) => res.json() as Promise<Record<string, CharRecord>>)
+    .then((cc) => {
+      index.setCoreChars(cc);
+      coreCharsReady = true;
+      charIndexError = false;
+      postStatus();
+    })
+    .catch(() => {
+      charIndexError = true;
+      postStatus();
+    })
+    .finally(() => {
+      charTrackInFlight = false;
+    });
 }
 
 function startInit(builtAt: string): void {
@@ -180,22 +232,10 @@ function startInit(builtAt: string): void {
   }
 
   // Word track: 3-tier progressive binary (hot -> core -> extended), with JSON fallback
-  loadBinaryWordPipeline(builtAt).catch(() => {
-    void loadJsonWordFallback(builtAt);
-  });
+  startWordTrack(builtAt);
 
   // Char track: concurrent with word track, persisted in Cache API
-  fetchCached("core_chars.json", builtAt)
-    .then((res) => res.json() as Promise<Record<string, CharRecord>>)
-    .then((cc) => {
-      index.setCoreChars(cc);
-      coreCharsReady = true;
-      postStatus();
-    })
-    .catch(() => {
-      coreCharsReady = true;
-      postStatus();
-    });
+  startCharTrack(builtAt);
 }
 
 workerSelf.addEventListener("message", (event: Event) => {
@@ -204,6 +244,12 @@ workerSelf.addEventListener("message", (event: Event) => {
 
   if (msg.type === "init") {
     startInit(msg.builtAt);
+    return;
+  }
+
+  if (msg.type === "retry") {
+    if (!searchCoreReady) startWordTrack(msg.builtAt);
+    if (!coreCharsReady) startCharTrack(msg.builtAt);
     return;
   }
 
