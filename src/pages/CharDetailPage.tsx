@@ -32,6 +32,10 @@ import {
   stripTone,
 } from "../engine/phonology";
 import { generateHakkaVariants } from "../engine/variants";
+import {
+  loadShowMcAlignment,
+  saveShowMcAlignment,
+} from "../engine/userStorage";
 import { formatDialectName, formatDialectNote } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "../components/DictSourceBlock";
@@ -159,10 +163,18 @@ export function CharDetailPage(props: Props) {
   const [mapColorMode, setMapColorMode] = useState<MapColorMode>("initial");
   const [mapActiveBucket, setMapActiveBucket] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ lidx: number; seq: number } | null>(null);
+  const [showMcAlignment, setShowMcAlignment] = useState(() => loadShowMcAlignment());
+  const [mcDetail, setMcDetail] = useState<{ slug: string; index: number } | null>(null);
+  const [highlightMc, setHighlightMc] = useState<string | null>(null);
   const mapSectionRef = useRef<HTMLElement>(null);
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
+
+  useEffect(() => {
+    setMcDetail(null);
+    setHighlightMc(null);
+  }, [props.char]);
 
   const copyText = async (key: string, text: string) => {
     const ok = await copyToClipboard(text);
@@ -576,6 +588,37 @@ export function CharDetailPage(props: Props) {
 
   const mcExtras = rec?.mce ?? [];
   const mcCount = rec?.mc ? 1 + mcExtras.length : 0;
+  const mcLegend = useMemo(() => {
+    const entries: Array<{ key: string; position: string; fanqie: string }> = [];
+    if (rec?.mc) {
+      entries.push({ key: "A", position: rec.mc, fanqie: rec.mcf ?? "" });
+    }
+    (rec?.mce ?? []).forEach(([position, fanqie], index) => {
+      entries.push({
+        key: String.fromCharCode(66 + index),
+        position,
+        fanqie,
+      });
+    });
+    return entries;
+  }, [rec]);
+  const mcByPosition = useMemo(
+    () => new Map(mcLegend.map((entry) => [entry.position, entry])),
+    [mcLegend],
+  );
+  const toggleMcAlignment = () => {
+    const next = !showMcAlignment;
+    setShowMcAlignment(next);
+    saveShowMcAlignment(next);
+  };
+  const toggleHighlight = (position: string) => {
+    setHighlightMc((current) => (current === position ? null : position));
+    setMcDetail(null);
+  };
+  const mcKeyClass = (active: boolean) =>
+    `inline-flex h-4 min-w-4 items-center justify-center rounded px-1 font-mono text-[10px] leading-none transition-colors ${
+      active ? "bg-seal text-seal-on" : "bg-paper-warm text-ink-muted"
+    }`;
 
   const metaInline = (
     <>
@@ -1036,18 +1079,56 @@ export function CharDetailPage(props: Props) {
 
   const dialectsSection = (
     <section id="dialects" className="scroll-mt-24">
-      <h2 className="border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-        {t.dialectMatrixTitle}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-border pb-2">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+          {t.dialectMatrixTitle}
+        </h2>
+        {rec?.mc && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showMcAlignment}
+            onClick={toggleMcAlignment}
+            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-3.5 w-6 items-center rounded-full transition-colors ${
+                showMcAlignment ? "bg-seal" : "bg-paper-borderStrong"
+              }`}
+            >
+              <span
+                className={`inline-block h-2.5 w-2.5 rounded-full bg-paper-elevated transition-transform ${
+                  showMcAlignment ? "translate-x-3" : "translate-x-0.5"
+                }`}
+              />
+            </span>
+            {l("顯示中古對齊", "显示中古对齐", "Show Guangyun alignment")}
+          </button>
+        )}
+      </div>
 
       {/* Inline Middle Chinese Historical Anchor Strip */}
       {rec?.mc && rec.mp && (
         <div id="guangyun" className="scroll-mt-24 border-b border-paper-border/70 py-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className="font-serif text-sm font-semibold text-seal">
-                《{l("廣韻", "广韵", "Guangyun")}》{rec.mc}
-              </span>
+              <button
+                type="button"
+                aria-pressed={highlightMc === rec.mc}
+                title={l(
+                  "點擊高亮對應的方言讀音",
+                  "点击高亮对应的方言读音",
+                  "Highlight readings aligned to this position",
+                )}
+                onClick={() => toggleHighlight(rec.mc!)}
+                className="inline-flex items-baseline gap-1.5 rounded-md px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+              >
+                <span className={mcKeyClass(highlightMc === rec.mc)}>A</span>
+                <span className="font-serif text-sm font-semibold text-seal">
+                  《{l("廣韻", "广韵", "Guangyun")}》{rec.mc}
+                </span>
+              </button>
               {rec.mcf && (
                 <span className="text-xs text-ink-muted">
                   {l("反切", "反切", "Fanqie")}{" "}
@@ -1096,23 +1177,34 @@ export function CharDetailPage(props: Props) {
               })}
             </div>
           </div>
-          {mcExtras.length > 0 && (
+          {mcLegend.length > 1 && (
             <ul className="mt-2 space-y-1 border-t border-paper-border/60 pt-2">
-              {mcExtras.map(([position, fanqie]) => (
-                <li
-                  key={position}
-                  className="flex flex-wrap items-baseline gap-x-2 text-xs"
-                >
-                  <span className="font-medium text-ink-secondary">
-                    {l("又音", "又音", "Also")}
-                  </span>
-                  <span className="font-serif text-[13px] text-ink">{position}</span>
-                  {fanqie && (
-                    <span className="text-ink-muted">
-                      {l("反切", "反切", "Fanqie")}{" "}
-                      <span className="font-serif">{fanqie}</span>
+              {mcLegend.slice(1).map((entry) => (
+                <li key={entry.position}>
+                  <button
+                    type="button"
+                    aria-pressed={highlightMc === entry.position}
+                    title={l(
+                      "點擊高亮對應的方言讀音",
+                      "点击高亮对应的方言读音",
+                      "Highlight readings aligned to this position",
+                    )}
+                    onClick={() => toggleHighlight(entry.position)}
+                    className="inline-flex flex-wrap items-baseline gap-x-2 rounded-md px-0.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+                  >
+                    <span className={mcKeyClass(highlightMc === entry.position)}>
+                      {entry.key}
                     </span>
-                  )}
+                    <span className="font-serif text-[13px] text-ink">
+                      {entry.position}
+                    </span>
+                    {entry.fanqie && (
+                      <span className="text-ink-muted">
+                        {l("反切", "反切", "Fanqie")}{" "}
+                        <span className="font-serif">{entry.fanqie}</span>
+                      </span>
+                    )}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -1150,6 +1242,16 @@ export function CharDetailPage(props: Props) {
                 const list = rec?.r?.[dm.slug] ?? [];
                 const active = dm.slug === props.activeDialect;
                 const toneDesc = describeReadingTones(list, dm.toneValues, locale);
+                const detailIndex =
+                  mcDetail?.slug === dm.slug ? mcDetail.index : null;
+                const detailReading =
+                  detailIndex !== null ? list[detailIndex] : undefined;
+                const detailMc = detailReading
+                  ? rec?.rmc?.[dm.slug]?.[detailIndex!]
+                  : undefined;
+                const detailEntry = detailMc
+                  ? mcByPosition.get(detailMc)
+                  : undefined;
                 return (
                   <tr
                     key={dm.slug}
@@ -1174,23 +1276,123 @@ export function CharDetailPage(props: Props) {
                     </td>
                     <td className="py-2.5 pr-4 font-ipa text-[15px] text-seal">
                       {list.length > 0 ? (
-                        list.map((r, index) => {
-                          const readingMc = rec?.rmc?.[dm.slug]?.[index];
-                          return (
-                            <span key={`${r}-${index}`}>
-                              {index > 0 && " · "}
-                              {formatHppSequence(r, props.notation, dm.slug, {
-                                nlFuzzy: props.nlFuzzy,
-                                toneValues: dm.toneValues,
-                              })}
-                              {readingMc && (
-                                <span className="ml-1 font-serif text-[11px] text-ink-muted">
-                                  （{readingMc}）
+                        <>
+                          <div className="flex flex-wrap items-baseline">
+                            {list.map((r, index) => {
+                              const display = formatHppSequence(
+                                r,
+                                props.notation,
+                                dm.slug,
+                                {
+                                  nlFuzzy: props.nlFuzzy,
+                                  toneValues: dm.toneValues,
+                                },
+                              );
+                              const readingMc = rec?.rmc?.[dm.slug]?.[index];
+                              const entry = readingMc
+                                ? mcByPosition.get(readingMc)
+                                : undefined;
+                              const selected = detailIndex === index;
+                              const highlighted = Boolean(
+                                highlightMc && readingMc === highlightMc,
+                              );
+                              return (
+                                <span
+                                  key={`${r}-${index}`}
+                                  className="inline-flex items-baseline"
+                                >
+                                  {index > 0 && (
+                                    <span className="mx-1 text-ink-muted" aria-hidden="true">·</span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    aria-expanded={selected}
+                                    aria-label={
+                                      readingMc
+                                        ? `${display} — ${l("中古音", "中古音", "Guangyun")} ${entry?.key ?? ""} ${readingMc}`
+                                        : display
+                                    }
+                                    title={
+                                      readingMc
+                                        ? `${display} → ${entry?.key ?? ""} ${readingMc}${entry?.fanqie ? `（${entry.fanqie}）` : ""}`
+                                        : undefined
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      const nextSelected = !selected;
+                                      setMcDetail(
+                                        nextSelected
+                                          ? { slug: dm.slug, index }
+                                          : null,
+                                      );
+                                      setHighlightMc(
+                                        nextSelected && readingMc ? readingMc : null,
+                                      );
+                                    }}
+                                    className={`rounded-sm text-left transition-colors hover:underline hover:decoration-dotted hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60 ${
+                                      highlighted
+                                        ? "underline decoration-seal decoration-2 underline-offset-4"
+                                        : ""
+                                    }`}
+                                  >
+                                    {display}
+                                    {showMcAlignment && readingMc && (
+                                      <span className={`ml-1 ${mcKeyClass(highlighted)}`}>
+                                        {entry?.key ?? ""}
+                                      </span>
+                                    )}
+                                  </button>
+                                </span>
+                              );
+                            })}
+                          </div>
+                          {detailReading && (
+                            <div
+                              className="mt-1.5 font-sans text-[11px] leading-snug text-ink-muted"
+                              role="note"
+                            >
+                              <span className="font-ipa text-ink-secondary">
+                                {formatHppSequence(
+                                  detailReading,
+                                  props.notation,
+                                  dm.slug,
+                                  {
+                                    nlFuzzy: props.nlFuzzy,
+                                    toneValues: dm.toneValues,
+                                  },
+                                )}
+                              </span>
+                              <span className="mx-1" aria-hidden="true">→</span>
+                              {detailMc ? (
+                                <>
+                                  <span className={mcKeyClass(highlightMc === detailMc)}>
+                                    {detailEntry?.key ?? ""}
+                                  </span>{" "}
+                                  <span className="font-serif text-ink-secondary">
+                                    {detailMc}
+                                  </span>
+                                  {detailEntry?.fanqie && (
+                                    <span>
+                                      （{l("反切", "反切", "Fanqie")}{" "}
+                                      <span className="font-serif">
+                                        {detailEntry.fanqie}
+                                      </span>
+                                      ）
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                <span>
+                                  {l(
+                                    "尚無中古對齊",
+                                    "尚无中古对齐",
+                                    "No Guangyun alignment",
+                                  )}
                                 </span>
                               )}
-                            </span>
-                          );
-                        })
+                            </div>
+                          )}
+                        </>
                       ) : (
                         <span className="text-ink-muted">—</span>
                       )}

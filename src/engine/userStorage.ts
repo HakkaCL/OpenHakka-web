@@ -20,6 +20,7 @@ const BOOKMARKS_KEY = "openhakka_bookmarks";
 const ANN_OVERRIDES_PREFIX = "openhakka_ann_overrides_";
 const CONTRIB_DRAFT_PREFIX = "openhakka_contrib_draft_";
 const ANN_DRAFT_KEY = "openhakka_ann_draft";
+const MC_ALIGNMENT_KEY = "openhakka_show_mc_alignment";
 
 const VALID_LOCALES = new Set<string>(["zh-Hant", "zh-Hans", "en"]);
 const VALID_NOTATIONS = new Set<string>(Object.keys(NOTATION_LABELS));
@@ -82,6 +83,14 @@ export function loadThemeMode(): ThemeMode {
 
 export function saveThemeMode(mode: ThemeMode): void {
   safeSet(THEME_STORAGE_KEY, mode);
+}
+
+export function loadShowMcAlignment(): boolean {
+  return safeGet(MC_ALIGNMENT_KEY) === "1";
+}
+
+export function saveShowMcAlignment(enabled: boolean): void {
+  safeSet(MC_ALIGNMENT_KEY, enabled ? "1" : "0");
 }
 
 export function loadContributionDraft<T>(key: string): T | null {
