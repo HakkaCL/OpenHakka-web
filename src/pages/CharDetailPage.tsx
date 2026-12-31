@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, MapPin } from "lucide-react";
 import type {
   CharRecord,
@@ -13,7 +13,7 @@ import type {
   Locale,
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
-import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
+import { useAnnounce } from "../engine/a11y";
 import { buildEntryBibtex } from "../engine/citation";
 import { copyToClipboard } from "../engine/clipboard";
 import { AppLink } from "../components/AppLink";
@@ -202,7 +202,6 @@ export function CharDetailPage(props: Props) {
   const [mapActiveBucket, setMapActiveBucket] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ lidx: number; seq: number } | null>(null);
   const [highlightMc, setHighlightMc] = useState<string | null>(null);
-  const mapSectionRef = useRef<HTMLElement>(null);
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -594,10 +593,6 @@ export function CharDetailPage(props: Props) {
   const focusVarietyOnMap = (g: GroupedVariety) => {
     if (!g.hasCoords) return;
     setFocusRequest({ lidx: g.lidx, seq: Date.now() });
-    mapSectionRef.current?.scrollIntoView({
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-      block: "center",
-    });
   };
 
   const openContributeReading = () =>
@@ -1387,7 +1382,6 @@ export function CharDetailPage(props: Props) {
       {hasCldf && (
         <section
           id="dialects"
-          ref={mapSectionRef}
           className="scroll-mt-24 space-y-4 border-t border-paper-border pt-6"
         >
           <div>
@@ -1406,31 +1400,31 @@ export function CharDetailPage(props: Props) {
           {guangyunLegend}
 
           <Suspense
-            fallback={
-              <div className="flex h-[380px] items-center justify-center rounded-lg border border-paper-border bg-paper text-xs text-ink-muted sm:h-[440px]">
-                {t.loadingMap}
-              </div>
-            }
-          >
-            <DialectMicroMap
-              varieties={props.manifest.cldfVarieties}
-              forms={cldfForms}
-              dark={props.dark}
-              notation={props.notation}
-              setNotation={props.setNotation}
-              nlFuzzy={props.nlFuzzy}
-              colorMode={mapColorMode}
-              onColorModeChange={handleColorModeChange}
-              activeBucket={mapActiveBucket}
-              onActiveBucketChange={setMapActiveBucket}
-              focusRequest={focusRequest}
-              mcFilter={highlightMc}
-              mcKeys={mcKeyByPosition}
-              onSelectVariety={(name) => {
-                setSubgroupFilter("all");
-                setFilterText(name);
-              }}
-            />
+              fallback={
+                <div className="flex h-[380px] items-center justify-center rounded-lg border border-paper-border bg-paper text-xs text-ink-muted sm:h-[440px]">
+                  {t.loadingMap}
+                </div>
+              }
+            >
+              <DialectMicroMap
+                varieties={props.manifest.cldfVarieties}
+                forms={cldfForms}
+                dark={props.dark}
+                notation={props.notation}
+                setNotation={props.setNotation}
+                nlFuzzy={props.nlFuzzy}
+                colorMode={mapColorMode}
+                onColorModeChange={handleColorModeChange}
+                activeBucket={mapActiveBucket}
+                onActiveBucketChange={setMapActiveBucket}
+                focusRequest={focusRequest}
+                mcFilter={highlightMc}
+                mcKeys={mcKeyByPosition}
+                onSelectVariety={(name) => {
+                  setSubgroupFilter("all");
+                  setFilterText(name);
+                }}
+              />
           </Suspense>
 
           <div className="space-y-3 pt-2">

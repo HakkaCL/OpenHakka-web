@@ -356,6 +356,7 @@ export function DialectMicroMap({
   const { locale, t: msgs } = useI18n();
   const announce = useAnnounce();
   const containerRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const mobileInspectorRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -386,6 +387,9 @@ export function DialectMicroMap({
     ch: number;
   } | null>(null);
   const [pinnedLidx, setPinnedLidx] = useState<number | null>(null);
+  const skipMobileInspectorScrollRef = useRef(false);
+  const pinnedLidxRef = useRef<number | null>(null);
+  pinnedLidxRef.current = pinnedLidx;
 
   const t = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -508,7 +512,9 @@ export function DialectMicroMap({
     if (!pinned) return;
     const readings = pinned.allForms.map((f) => f.display).join(" / ");
     announce(`${pinned.v.name}${pinned.v.loc ? ` (${pinned.v.loc})` : ""}: ${readings}`);
-    if (typeof window !== "undefined" && window.innerWidth < 640) {
+    const shouldScroll = !skipMobileInspectorScrollRef.current;
+    skipMobileInspectorScrollRef.current = false;
+    if (shouldScroll && typeof window !== "undefined" && window.innerWidth < 640) {
       mobileInspectorRef.current?.scrollIntoView({
         behavior: prefersReducedMotion() ? "auto" : "smooth",
         block: "nearest",
@@ -544,7 +550,12 @@ export function DialectMicroMap({
     if (!focusRequest) return;
     const datum = pointsByLidx.get(focusRequest.lidx);
     if (!datum) return;
-    setPinnedLidx(datum.lidx);
+    if (pinnedLidxRef.current !== datum.lidx) {
+      // The map owns this scroll so the tall readings section is never
+      // "centered" with the map itself pushed above the viewport.
+      skipMobileInspectorScrollRef.current = true;
+      setPinnedLidx(datum.lidx);
+    }
     const map = mapRef.current;
     if (map) {
       map.flyTo({
@@ -553,6 +564,12 @@ export function DialectMicroMap({
         duration: prefersReducedMotion() ? 0 : 600,
       });
     }
+    window.requestAnimationFrame(() => {
+      rootRef.current?.scrollIntoView({
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        block: "start",
+      });
+    });
   }, [focusRequest, pointsByLidx]);
 
   const pointsByLidxRef = useRef(pointsByLidx);
@@ -776,7 +793,10 @@ export function DialectMicroMap({
 
     const handleClick = (e: MapMouseEvent) => {
       const num = queryInteractive(e.point);
-      if (num != null) setPinnedLidx(num);
+      if (num != null) {
+        skipMobileInspectorScrollRef.current = false;
+        setPinnedLidx(num);
+      }
     };
 
     map.on("mousemove", handleMove);
@@ -852,7 +872,7 @@ export function DialectMicroMap({
   }
 
   return (
-    <div className="space-y-3">
+    <div ref={rootRef} className="scroll-mt-24 space-y-3">
       {/* Feature-grouping switcher (Zero-Box underline tabs) */}
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-paper-border">
         <div className="inline-flex items-stretch gap-5">
