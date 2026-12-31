@@ -384,7 +384,7 @@ export function App() {
           title={pageTitle}
           mainRef={mainRef}
         />
-        <div className="flex min-h-screen flex-col">
+        <div className="flex min-h-dvh flex-col">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-seal focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-seal-on focus:shadow-card"
@@ -440,7 +440,7 @@ export function App() {
           />
         )}
 
-        <main id="main" ref={mainRef} tabIndex={-1} className="flex-1 focus:outline-none">
+        <main id="main" ref={mainRef} tabIndex={-1} className="flex flex-1 flex-col focus:outline-none">
           <AppErrorBoundary
             title={t.unexpectedErrorTitle}
             desc={t.unexpectedErrorDesc}

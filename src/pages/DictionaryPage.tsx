@@ -436,8 +436,8 @@ export function DictionaryPage(props: Props) {
     <div
       className={
         inWorkspace
-          ? "min-h-[calc(100dvh-140px)] bg-paper-elevated transition-colors duration-300 motion-reduce:duration-0"
-          : "animate-rise min-h-[calc(100dvh-140px)] transition-colors duration-300 motion-reduce:duration-0"
+          ? "flex-1 bg-paper-elevated transition-colors duration-300 motion-reduce:duration-0"
+          : "animate-rise flex flex-1 flex-col justify-center transition-colors duration-300 motion-reduce:duration-0"
       }
     >
       {/* Shared search header container so <input> stays mounted across hero/workspace transitions */}
@@ -462,18 +462,18 @@ export function DictionaryPage(props: Props) {
             }`}
           >
             <div className="overflow-hidden">
-              <div className="pt-[11vh] pb-7 text-center sm:pt-[15vh]">
+              <div className="pb-4 pt-3 text-center sm:pb-6 sm:pt-8">
                 <img
                   src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
                   alt="HakkaCL"
                   width={48}
                   height={48}
-                  className="mx-auto h-12 w-12"
+                  className="mx-auto h-10 w-10 sm:h-12 sm:w-12"
                 />
-                <h1 className="mt-4 font-serif text-3xl font-semibold leading-[1.15] tracking-tight text-ink text-balance sm:text-[42px]">
+                <h1 className="mt-3 font-serif text-3xl font-semibold leading-[1.15] tracking-tight text-ink text-balance sm:mt-4 sm:text-[42px]">
                   {t.siteTitle}
                 </h1>
-                <p className="mt-2.5 font-mono text-[13px] text-ink-muted">
+                <p className="mt-2 font-mono text-[13px] text-ink-muted">
                   {locale === "en"
                     ? `${props.manifest.counts.words.toLocaleString()} words · ${props.manifest.counts.chars.toLocaleString()} chars · ${props.manifest.counts.cldfVarieties} varieties`
                     : locale === "zh-Hans"
@@ -603,7 +603,7 @@ export function DictionaryPage(props: Props) {
             }`}
           >
             <div className="overflow-hidden">
-              <div className="pb-16 pt-4 text-center sm:pb-24">
+              <div className="pb-6 pt-3 text-center sm:pb-8 sm:pt-4">
                 {/* Rotating quality-scored quick-try links (clean gap spacing — zero orphan wrap dots) */}
                 <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 text-[13px] text-ink-muted">
                   <span>{t.quickTryLabel}</span>
