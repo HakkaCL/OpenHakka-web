@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   formatHistCitationTag,
   HIST_LEX_SOURCE_META,
+  rankHistLexSources,
+  scoreHistLexSource,
 } from "../../components/HistLexVerbatimSection";
 import { loadHistLexEntry, resetDataLoaderCache } from "../dataLoader";
 import { padBucket, wordBucketIndex } from "../hash";
@@ -175,5 +177,118 @@ describe("HistLex citation formatting, reading conversion, and loader", () => {
     expect(hit?.sources[1].senses[0].l).toBe("en");
     expect(hit?.sources[1].senses[0].gZh).toBe("發出，吐出，顯現。");
     expect(hit?.sources[1].senses[0].ex?.[0].gZh).toBe("致富；發財。");
+  });
+});
+
+describe("HistLex richness ranking", () => {
+  it("prefers source with more colloquial examples and richer glosses", () => {
+    const rey = {
+      src: "rey1926" as const,
+      senses: [
+        {
+          r: "fât",
+          g: "Produire, émettre.",
+          gZh: "產生，發出。",
+          l: "fr" as const,
+          ex: [
+            { h: "發芽", r: "fât ngâ", g: "germer.", gZh: "發芽。" },
+            { h: "發夢", r: "fât móng", g: "rêver.", gZh: "做夢。" },
+            { h: "發熱", r: "fât ngiêt", g: "avoir la fièvre.", gZh: "發燒。" },
+            { h: "發怒", r: "fât nóu", g: "se fâcher.", gZh: "發怒。" },
+            { h: "發財", r: "fât tshôi", g: "s'enrichir.", gZh: "發財。" },
+            { h: "發光", r: "fât kuōng", g: "briller.", gZh: "發光。" },
+          ],
+        },
+        { r: "fât", g: "Envoyer.", gZh: "派遣，送出。", l: "fr" as const },
+        { r: "fât", g: "Développer.", gZh: "發展，擴大。", l: "fr" as const },
+      ],
+    };
+    const mac = {
+      src: "maciver1926" as const,
+      senses: [{ r: "fat", g: "Put forth.", gZh: "發出。", l: "en" as const }],
+    };
+
+    expect(scoreHistLexSource(rey)).toBeGreaterThan(scoreHistLexSource(mac));
+    expect(rankHistLexSources([mac, rey]).map((s) => s.src)).toEqual(["rey1926", "maciver1926"]);
+  });
+
+  it("prefers more senses when example counts tie (matching real 夢)", () => {
+    const rey = {
+      src: "rey1926" as const,
+      senses: [
+        {
+          r: "móng",
+          g: "Rêve, songe.",
+          gZh: "夢，夢境。",
+          l: "fr" as const,
+          ex: Array.from({ length: 6 }, (_, i) => ({
+            h: `例${i}`,
+            r: "x",
+            g: "ex.",
+            gZh: "例。",
+          })),
+        },
+      ],
+    };
+    const mac = {
+      src: "maciver1926" as const,
+      senses: [
+        {
+          r: "mung",
+          g: "A dream.",
+          gZh: "夢。",
+          l: "en" as const,
+          ex: Array.from({ length: 6 }, (_, i) => ({
+            h: `例${i}`,
+            r: "x",
+            g: "ex.",
+            gZh: "例。",
+          })),
+        },
+        { r: "mung", g: "To dream.", gZh: "做夢。", l: "en" as const },
+      ],
+    };
+
+    expect(scoreHistLexSource(mac)).toBeGreaterThan(scoreHistLexSource(rey));
+    expect(rankHistLexSources([rey, mac]).map((s) => s.src)).toEqual(["maciver1926", "rey1926"]);
+  });
+
+  it("penalizes damaged entries below intact entries", () => {
+    const damaged = {
+      src: "rey1926" as const,
+      senses: [
+        {
+          r: "x",
+          g: "damaged",
+          gZh: "（原文殘缺，無法辨識。）",
+          dmg: true,
+          l: "fr" as const,
+          ex: [{ h: "甲", r: "x", g: "dmg", dmg: true }],
+        },
+      ],
+    };
+    const intact = {
+      src: "maciver1926" as const,
+      senses: [{ r: "x", g: "Clear gloss.", gZh: "清楚釋義。", l: "en" as const }],
+    };
+
+    expect(scoreHistLexSource(intact)).toBeGreaterThan(scoreHistLexSource(damaged));
+    expect(rankHistLexSources([damaged, intact]).map((s) => s.src)).toEqual(["maciver1926", "rey1926"]);
+  });
+
+  it("breaks exact ties cleanly without mutating the input array", () => {
+    const rey = {
+      src: "rey1926" as const,
+      senses: [{ r: "r", g: "Gloss text.", gZh: "釋義文字。", l: "fr" as const }],
+    };
+    const mac = {
+      src: "maciver1926" as const,
+      senses: [{ r: "r", g: "Gloss text.", gZh: "釋義文字。", l: "en" as const }],
+    };
+    const input = [rey, mac];
+
+    expect(rankHistLexSources(input, "zh-Hant").map((s) => s.src)).toEqual(["rey1926", "maciver1926"]);
+    expect(rankHistLexSources(input, "en").map((s) => s.src)).toEqual(["maciver1926", "rey1926"]);
+    expect(input.map((s) => s.src)).toEqual(["rey1926", "maciver1926"]);
   });
 });

@@ -321,6 +321,7 @@ export function WordDetailPage(props: Props) {
                     navigate={props.navigate}
                     notation={props.notation}
                     nlFuzzy={props.nlFuzzy}
+                    collapseExtra={Boolean(moeEntry || hakkaCertEntry)}
                     requestedHeadword={props.headword}
                   />
                 </div>
@@ -748,48 +749,15 @@ export function WordDetailPage(props: Props) {
           )}
 
           {histLexEntry && (
-            primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry) ? (
-              <details className="group border-t border-paper-border/60 pt-3">
-                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-xs text-ink-secondary hover:text-seal">
-                  <span className="font-medium">
-                    {locale === "en"
-                      ? "1926 Historical Dictionaries (Rey · MacIver)"
-                      : locale === "zh-Hans"
-                        ? "1926 年历史辞书（雷却利 · 纪多纳）"
-                        : "1926 年歷史辭書（雷卻利 · 紀多納）"}
-                    <span className="ml-2 font-normal text-ink-muted">
-                      · {histLexEntry.sources.length}{" "}
-                      {locale === "en" ? "sources" : locale === "zh-Hans" ? "部" : "部"}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-[11px] text-ink-muted group-open:hidden">
-                    {locale === "en" ? "Expand ▸" : locale === "zh-Hans" ? "展开 ▸" : "展開 ▸"}
-                  </span>
-                  <span className="hidden shrink-0 text-[11px] text-ink-muted group-open:inline">
-                    {locale === "en" ? "Collapse ▾" : locale === "zh-Hans" ? "收起 ▾" : "收合 ▾"}
-                  </span>
-                </summary>
-                <div className="mt-3">
-                  <HistLexVerbatimSection
-                    entry={histLexEntry}
-                    navigate={props.navigate}
-                    notation={props.notation}
-                    nlFuzzy={props.nlFuzzy}
-                    separated={false}
-                    requestedHeadword={record.w}
-                  />
-                </div>
-              </details>
-            ) : (
-              <HistLexVerbatimSection
-                entry={histLexEntry}
-                navigate={props.navigate}
-                notation={props.notation}
-                nlFuzzy={props.nlFuzzy}
-                separated={false}
-                requestedHeadword={record.w}
-              />
-            )
+            <HistLexVerbatimSection
+              entry={histLexEntry}
+              navigate={props.navigate}
+              notation={props.notation}
+              nlFuzzy={props.nlFuzzy}
+              separated={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
+              collapseExtra={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
+              requestedHeadword={record.w}
+            />
           )}
 
           {isEnOnlyView && t.enOnlyNote && (

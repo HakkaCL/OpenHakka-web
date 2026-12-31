@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import type { HistLexEntry, HistLexSourceId, HistLexSubentry, Locale, NotationMode } from "../types";
+import type {
+  HistLexEntry,
+  HistLexSourceBlock,
+  HistLexSourceId,
+  HistLexSubentry,
+  Locale,
+  NotationMode,
+} from "../types";
 import { formatHistLexReading } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "./DictSourceBlock";
@@ -9,6 +16,9 @@ interface SourceMeta {
   titleZhHant: string;
   titleZhHans: string;
   titleEn: string;
+  shortZhHant: string;
+  shortZhHans: string;
+  shortEn: string;
   dialectZhHant: string;
   dialectZhHans: string;
   dialectEn: string;
@@ -22,6 +32,9 @@ export const HIST_LEX_SOURCE_META: Record<HistLexSourceId, SourceMeta> = {
     titleZhHant: "雷卻利《客法大辭典》（1926 · 嘉應州）",
     titleZhHans: "雷却利《客法大辞典》（1926 · 嘉应州）",
     titleEn: "Ch. Rey, Dictionnaire Chinois-Français dialecte Hac-ka (1926 · Jiaying)",
+    shortZhHant: "雷卻利《客法大辭典》（1926）",
+    shortZhHans: "雷却利《客法大辞典》（1926）",
+    shortEn: "Rey (1926)",
     dialectZhHant: "嘉應",
     dialectZhHans: "嘉应",
     dialectEn: "Jiaying",
@@ -33,6 +46,9 @@ export const HIST_LEX_SOURCE_META: Record<HistLexSourceId, SourceMeta> = {
     titleZhHant: "紀多納《客英大辭典》（1926 · 嘉應州）",
     titleZhHans: "纪多纳《客英大辞典》（1926 · 嘉应州）",
     titleEn: "D. MacIver, A Chinese-English Dictionary: Hakka-Dialect (1926)",
+    shortZhHant: "紀多納《客英大辭典》（1926）",
+    shortZhHans: "纪多纳《客英大辞典》（1926）",
+    shortEn: "MacIver (1926)",
     dialectZhHant: "嘉應",
     dialectZhHans: "嘉应",
     dialectEn: "Jiaying",
@@ -44,6 +60,9 @@ export const HIST_LEX_SOURCE_META: Record<HistLexSourceId, SourceMeta> = {
     titleZhHant: "《陸豐方言》（1897）",
     titleZhHans: "《陆丰方言》（1897）",
     titleEn: "S. H. Schaank, Het Loeh-Foeng-Dialect (1897)",
+    shortZhHant: "《陸豐方言》（1897）",
+    shortZhHans: "《陆丰方言》（1897）",
+    shortEn: "Schaank (1897)",
     dialectZhHant: "陸豐",
     dialectZhHans: "陆丰",
     dialectEn: "Lufeng",
@@ -52,6 +71,42 @@ export const HIST_LEX_SOURCE_META: Record<HistLexSourceId, SourceMeta> = {
     licenseEn: "Public Domain",
   },
 };
+
+export function scoreHistLexSource(block: HistLexSourceBlock): number {
+  let score = 0;
+  for (const sense of block.senses) {
+    score += sense.dmg ? 2 : 8;
+    for (const ex of sense.ex ?? []) {
+      score += ex.dmg ? 1 : 5;
+    }
+    const litCount = Math.min(sense.litCount ?? sense.litEx?.length ?? 0, 6);
+    score += litCount * 2;
+    if (sense.gZh?.trim() && !sense.dmg) {
+      score += 4;
+    }
+    const glossText = sense.gZh?.trim() || sense.g?.trim() || "";
+    score += Math.min(Array.from(glossText).length, 80) * (sense.dmg ? 0.05 : 0.25);
+  }
+  return score;
+}
+
+export function rankHistLexSources(
+  sources: HistLexSourceBlock[],
+  locale: Locale = "zh-Hant",
+): HistLexSourceBlock[] {
+  return sources
+    .map((block, idx) => ({ block, idx, score: scoreHistLexSource(block) }))
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (locale === "en") {
+        const aMac = a.block.src === "maciver1926" ? 1 : 0;
+        const bMac = b.block.src === "maciver1926" ? 1 : 0;
+        if (bMac !== aMac) return bMac - aMac;
+      }
+      return a.idx - b.idx;
+    })
+    .map((item) => item.block);
+}
 
 const REY_CITE_LABELS: Record<string, { zhHant: string; zhHans: string; en: string }> = {
   "V.S.": { zhHant: "聖人言行", zhHans: "圣人言行", en: "Vie des Saints" },
@@ -84,6 +139,7 @@ interface Props {
   notation: NotationMode;
   nlFuzzy?: boolean;
   separated?: boolean;
+  collapseExtra?: boolean;
   requestedHeadword?: string;
 }
 
@@ -93,6 +149,7 @@ export function HistLexVerbatimSection({
   notation,
   nlFuzzy = false,
   separated = false,
+  collapseExtra = false,
   requestedHeadword,
 }: Props) {
   const { locale } = useI18n();
@@ -105,9 +162,18 @@ export function HistLexVerbatimSection({
     setExpandedLit((cur) => ({ ...cur, [key]: !cur[key] }));
   };
 
-  return (
-    <>
-      {entry.sources.map((block, bIdx) => {
+  const ranked = rankHistLexSources(entry.sources, locale);
+  if (ranked.length === 0) return null;
+
+  const primaryBlock = ranked[0];
+  const extraBlocks = ranked.slice(1);
+
+  const renderSourceBlock = (
+    block: HistLexSourceBlock,
+    bIdx: number,
+    isSeparated: boolean,
+    assignAnchorId: boolean,
+  ) => {
         const meta = HIST_LEX_SOURCE_META[block.src];
         const title =
           locale === "en"
@@ -243,10 +309,10 @@ export function HistLexVerbatimSection({
         return (
           <DictSourceBlock
             key={`${block.src}-${bIdx}`}
-            id={bIdx === 0 ? "hist-lex" : undefined}
+            id={assignAnchorId ? "hist-lex" : undefined}
             title={title}
             meta={metaNode}
-            separated={separated || bIdx > 0}
+            separated={isSeparated}
           >
             <div className="space-y-4">
               {block.senses.map((sense, sIdx) => {
@@ -492,7 +558,62 @@ export function HistLexVerbatimSection({
             </div>
           </DictSourceBlock>
         );
-      })}
+  };
+
+  const extraTitles = extraBlocks
+    .map((b) => {
+      const m = HIST_LEX_SOURCE_META[b.src];
+      return locale === "en" ? m.shortEn : locale === "zh-Hans" ? m.shortZhHans : m.shortZhHant;
+    })
+    .join(" · ");
+  const extraSenseCount = extraBlocks.reduce((sum, b) => sum + b.senses.length, 0);
+  const extraExCount = extraBlocks.reduce(
+    (sum, b) => sum + b.senses.reduce((s, sense) => s + (sense.ex?.length ?? 0), 0),
+    0,
+  );
+
+  return (
+    <>
+      {renderSourceBlock(primaryBlock, 0, separated, true)}
+
+      {extraBlocks.length > 0 &&
+        (collapseExtra ? (
+          <details
+            key={`${entry.title}-extra-hist`}
+            className="group border-t border-paper-border/60 pt-3"
+          >
+            <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-xs text-ink-secondary hover:text-seal">
+              <span className="font-medium">
+                {l(
+                  `其他歷史辭書：${extraTitles}`,
+                  `其他历史辞书：${extraTitles}`,
+                  `More historical dictionaries: ${extraTitles}`,
+                )}
+                <span className="ml-2 font-normal text-ink-muted">
+                  ·{" "}
+                  {l(
+                    `${extraSenseCount} 義`,
+                    `${extraSenseCount} 义`,
+                    `${extraSenseCount} ${extraSenseCount === 1 ? "sense" : "senses"}`,
+                  )}
+                  {extraExCount > 0 &&
+                    ` · ${l(`${extraExCount} 例`, `${extraExCount} 例`, `${extraExCount} ex.`)}`}
+                </span>
+              </span>
+              <span className="shrink-0 text-[11px] text-ink-muted group-open:hidden">
+                {l("展開 ▸", "展开 ▸", "Expand ▸")}
+              </span>
+              <span className="hidden shrink-0 text-[11px] text-ink-muted group-open:inline">
+                {l("收合 ▾", "收起 ▾", "Collapse ▾")}
+              </span>
+            </summary>
+            <div className="mt-3 space-y-5">
+              {extraBlocks.map((block, i) => renderSourceBlock(block, i + 1, i > 0, false))}
+            </div>
+          </details>
+        ) : (
+          extraBlocks.map((block, i) => renderSourceBlock(block, i + 1, true, false))
+        ))}
     </>
   );
 }

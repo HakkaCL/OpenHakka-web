@@ -834,43 +834,15 @@ export function CharDetailPage(props: Props) {
           )}
 
           {histLexEntry && (
-            primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry) ? (
-              <details className="group border-t border-paper-border/60 pt-3">
-                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-xs text-ink-secondary hover:text-seal">
-                  <span className="font-medium">
-                    {l("1926 年歷史辭書（雷卻利 · 紀多納）", "1926 年历史辞书（雷却利 · 纪多纳）", "1926 Historical Dictionaries (Rey · MacIver)")}
-                    <span className="ml-2 font-normal text-ink-muted">
-                      · {histLexEntry.sources.length} {l("部", "部", "sources")}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-[11px] text-ink-muted group-open:hidden">
-                    {l("展開 ▸", "展开 ▸", "Expand ▸")}
-                  </span>
-                  <span className="hidden shrink-0 text-[11px] text-ink-muted group-open:inline">
-                    {l("收合 ▾", "收起 ▾", "Collapse ▾")}
-                  </span>
-                </summary>
-                <div className="mt-3">
-                  <HistLexVerbatimSection
-                    entry={histLexEntry}
-                    navigate={props.navigate}
-                    notation={props.notation}
-                    nlFuzzy={props.nlFuzzy}
-                    separated={false}
-                    requestedHeadword={props.char}
-                  />
-                </div>
-              </details>
-            ) : (
-              <HistLexVerbatimSection
-                entry={histLexEntry}
-                navigate={props.navigate}
-                notation={props.notation}
-                nlFuzzy={props.nlFuzzy}
-                separated={false}
-                requestedHeadword={props.char}
-              />
-            )
+            <HistLexVerbatimSection
+              entry={histLexEntry}
+              navigate={props.navigate}
+              notation={props.notation}
+              nlFuzzy={props.nlFuzzy}
+              separated={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
+              collapseExtra={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
+              requestedHeadword={props.char}
+            />
           )}
 
           {isEnOnlyView && t.enOnlyNote && (
