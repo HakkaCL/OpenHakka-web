@@ -1122,34 +1122,76 @@ export function CharDetailPage(props: Props) {
             </span>
           </div>
           <ul className="mt-2 space-y-1 border-t border-paper-border/60 pt-2">
-            {mcLegend.map((entry) => (
-              <li key={entry.position}>
-                <button
-                  type="button"
-                  aria-pressed={highlightMc === entry.position}
-                  title={l(
-                    "點擊高亮對應的方言讀音",
-                    "点击高亮对应的方言读音",
-                    "Highlight readings aligned to this position",
-                  )}
-                  onClick={() => toggleHighlight(entry.position)}
-                  className="inline-flex flex-wrap items-baseline gap-x-2 rounded-md px-0.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
-                >
-                  <span className={mcKeyClass(highlightMc === entry.position)}>
-                    {entry.key}
-                  </span>
-                  <span className="font-serif text-[13px] text-ink">
-                    {entry.position}
-                  </span>
-                  {entry.fanqie && (
-                    <span className="text-ink-muted">
-                      {l("反切", "反切", "Fanqie")}{" "}
-                      <span className="font-serif">{entry.fanqie}</span>
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
+            {mcLegend.map((entry) => {
+              const parts = parseMcPosition(entry.position);
+              return (
+                <li key={entry.position}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+                    <button
+                      type="button"
+                      aria-pressed={highlightMc === entry.position}
+                      title={l(
+                        "點擊高亮對應的方言讀音",
+                        "点击高亮对应的方言读音",
+                        "Highlight readings aligned to this position",
+                      )}
+                      onClick={() => toggleHighlight(entry.position)}
+                      className="inline-flex flex-wrap items-baseline gap-x-2 rounded-md px-0.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+                    >
+                      <span className={mcKeyClass(highlightMc === entry.position)}>
+                        {entry.key}
+                      </span>
+                      <span className="font-serif text-[13px] text-ink">
+                        {entry.position}
+                      </span>
+                      {entry.fanqie && (
+                        <span className="text-ink-muted">
+                          {l("反切", "反切", "Fanqie")}{" "}
+                          <span className="font-serif">{entry.fanqie}</span>
+                        </span>
+                      )}
+                    </button>
+                    {parts && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:justify-end">
+                        {parts.map((val, i) => {
+                          const isLabialKaiheNa =
+                            i === 4 && !val && LABIAL_INITIALS.has(parts[0]);
+                          return (
+                            <span
+                              key={mcLabels[i]}
+                              title={
+                                isLabialKaiheNa
+                                  ? l(
+                                      "唇音傳統不計開合",
+                                      "唇音传统不计开合",
+                                      "Labials traditionally unmarked for rounding",
+                                    )
+                                  : undefined
+                              }
+                            >
+                              <span className="text-ink-muted">
+                                {mcLabels[i]}
+                              </span>{" "}
+                              <span
+                                className={`font-serif ${
+                                  isLabialKaiheNa
+                                    ? "text-ink-muted"
+                                    : "font-medium text-ink"
+                                }`}
+                              >
+                                {isLabialKaiheNa
+                                  ? l("不計", "不计", "n/a")
+                                  : val || "—"}
+                              </span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -1194,9 +1236,6 @@ export function CharDetailPage(props: Props) {
                 const detailEntry = detailMc
                   ? mcByPosition.get(detailMc)
                   : undefined;
-                const detailParts = detailMc
-                  ? parseMcPosition(detailMc)
-                  : null;
                 return (
                   <tr
                     key={dm.slug}
@@ -1334,45 +1373,6 @@ export function CharDetailPage(props: Props) {
                                     "No Guangyun alignment",
                                   )}
                                 </span>
-                              )}
-                              {detailParts && (
-                                <div className="mt-0.5 flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                  {detailParts.map((val, i) => {
-                                    const isLabialKaiheNa =
-                                      i === 4 &&
-                                      !val &&
-                                      LABIAL_INITIALS.has(detailParts[0]);
-                                    return (
-                                      <span
-                                        key={mcLabels[i]}
-                                        title={
-                                          isLabialKaiheNa
-                                            ? l(
-                                                "唇音傳統不計開合",
-                                                "唇音传统不计开合",
-                                                "Labials traditionally unmarked for rounding",
-                                              )
-                                            : undefined
-                                        }
-                                      >
-                                        <span className="text-ink-muted">
-                                          {mcLabels[i]}
-                                        </span>{" "}
-                                        <span
-                                          className={`font-serif ${
-                                            isLabialKaiheNa
-                                              ? "text-ink-muted"
-                                              : "text-ink-secondary"
-                                          }`}
-                                        >
-                                          {isLabialKaiheNa
-                                            ? l("不計", "不计", "n/a")
-                                            : val || "—"}
-                                        </span>
-                                      </span>
-                                    );
-                                  })}
-                                </div>
                               )}
                             </div>
                           )}
