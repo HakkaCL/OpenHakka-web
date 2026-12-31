@@ -99,7 +99,7 @@ export function Header(props: HeaderProps) {
         <AppLink
           to="/"
           onNavigate={props.navigate}
-          className="flex min-w-0 items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60 group sm:shrink-0 sm:gap-2.5"
+          className="group flex min-w-0 flex-1 items-center gap-2 rounded-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60 sm:flex-none sm:shrink-0 sm:gap-2.5"
         >
           <img
             src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
@@ -108,7 +108,7 @@ export function Header(props: HeaderProps) {
             height={30}
             className="h-7 w-7 shrink-0 sm:h-[30px] sm:w-[30px]"
           />
-          <span className="truncate font-serif text-[13px] font-semibold tracking-tight text-ink group-hover:text-seal transition-colors sm:text-[16px]">
+          <span className="truncate font-serif text-sm font-semibold tracking-tight text-ink group-hover:text-seal transition-colors sm:text-[16px]">
             {t.navTitle}
           </span>
         </AppLink>
@@ -203,6 +203,35 @@ export function Header(props: HeaderProps) {
                     <X className="h-4 w-4" />
                   </button>
                 </div>
+                <div className="sm:hidden">
+                  <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                    {t.localeGroupAria}
+                  </div>
+                  <div role="group" aria-label={t.localeGroupAria} className="grid grid-cols-3 gap-1.5">
+                    {([
+                      { loc: "zh-Hant" as Locale, label: "繁體中文" },
+                      { loc: "zh-Hans" as Locale, label: "简体中文" },
+                      { loc: "en" as Locale, label: "English" },
+                    ]).map(({ loc, label }) => {
+                      const active = props.locale === loc;
+                      return (
+                        <button
+                          key={loc}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => props.setLocale(loc)}
+                          className={`rounded-full border px-2.5 py-1.5 text-xs transition-colors ${
+                            active
+                              ? "border-seal/50 bg-seal-soft font-medium text-seal"
+                              : "border-paper-border bg-paper/60 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div>
                   <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
                     {t.dialectLabel}
@@ -216,7 +245,7 @@ export function Header(props: HeaderProps) {
                           type="button"
                           aria-pressed={active}
                           onClick={() => props.setActiveDialect(d.slug)}
-                          className={`rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                          className={`rounded-full border px-2.5 py-1.5 text-left text-xs transition-colors ${
                             active
                               ? "border-seal/50 bg-seal-soft font-medium text-seal"
                               : "border-paper-border bg-paper/60 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
@@ -259,7 +288,7 @@ export function Header(props: HeaderProps) {
                           onClick={() => {
                             if (!isActive) props.setNotation(family.styles[0].mode);
                           }}
-                          className={`rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                          className={`rounded-full border px-2.5 py-1.5 text-left text-xs transition-colors ${
                             isActive
                               ? "border-seal/50 bg-seal-soft font-medium text-seal"
                               : "border-paper-border bg-paper/60 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
@@ -411,7 +440,7 @@ export function Header(props: HeaderProps) {
           <div
             role="group"
             aria-label={t.localeGroupAria}
-            className="inline-flex items-center gap-0.5 rounded-full border border-paper-border/70 bg-paper-warm p-0.5 text-[11px]"
+            className="hidden items-center gap-0.5 rounded-full border border-paper-border/70 bg-paper-warm p-0.5 text-[11px] sm:inline-flex"
           >
             {(["zh-Hant", "zh-Hans", "en"] as Locale[]).map((loc) => (
               <button
@@ -456,7 +485,7 @@ export function Header(props: HeaderProps) {
                 onClick={props.cycleTheme}
                 aria-label={themeLabel}
                 title={themeLabel}
-                className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors"
+                className="hidden h-8 w-8 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary transition-colors hover:border-paper-borderStrong hover:text-ink sm:inline-flex"
               >
                 {props.themeMode === "system" ? (
                   <Monitor className="h-3.5 w-3.5" />
