@@ -28,75 +28,93 @@ export function AboutPage({ manifest, navigate }: Props) {
 
   const sheCount = manifest.cldfVarieties.filter((v) => v.isShe).length;
   const hakkaCount = Math.max(0, manifest.counts.cldfVarieties - sheCount);
-  const builtYear = (manifest.builtAt || "2026").slice(0, 4);
   const builtDate = (manifest.builtAt || "").slice(0, 10);
 
   const g = manifest.counts.grades;
-  const totalWords = manifest.counts.words || 1;
   const gradeSegments = [
     {
       k: "A" as const,
       label: t.gradeA,
       count: g.A ?? 0,
-      bar: "bg-malachite",
       text: "text-malachite",
       desc: l(
-        "OpenHakka 原創編纂並經人工核驗之核心詞條，含繁中／英文雙語釋義、同義詞組或例句。",
-        "OpenHakka 原创编纂并经人工核验的核心词条，含繁中／英文双语释义、同义词组或例句。",
-        "Original OpenHakka entries reviewed manually, with bilingual Chinese/English glosses, synsets, or examples.",
+        "由 OpenHakka 編寫並經人工校對的釋義，含繁中、英文釋義，部分附同義詞或例句。",
+        "由 OpenHakka 编写并经人工校对的释义，含繁中、英文释义，部分附同义词或例句。",
+        "Written by OpenHakka and manually checked, with Chinese and English glosses; some include synonyms or examples.",
       ),
     },
     {
       k: "B" as const,
       label: t.gradeB,
       count: g.B ?? 0,
-      bar: "bg-ochre",
       text: "text-ochre",
       desc: l(
-        "明確標注客家話來源的開放詞義（含 Zenodo《梅惠客家話詞表》及中英文維基詞典客語條目）。",
-        "明确标注客家话来源的开放词义（含 Zenodo《梅惠客家话词表》及中英文维基词典客语条目）。",
-        "Open glosses explicitly tagged as Hakka (Zenodo Meizhou–Huizhou wordlist and Hakka-tagged Wiktionary senses).",
+        "來自明確標為客家話的開放資料，例如《梅惠客家話詞表》和維基詞典的客家話條目。",
+        "来自明确标为客家话的开放资料，例如《梅惠客家话词表》和维基词典的客家话条目。",
+        "From open sources explicitly tagged as Hakka, such as the Meizhou–Huizhou wordlist and Hakka senses in Wiktionary.",
       ),
     },
     {
       k: "C" as const,
       label: t.gradeC,
       count: g.C ?? 0,
-      bar: "bg-indigoHakka",
       text: "text-indigoHakka-ink",
       desc: l(
-        "通用中文或方言參考詞義（CC-CEDICT 與維基詞典通用義項），供反查與對照理解。",
-        "通用中文或方言参考词义（CC-CEDICT 与维基词典通用义项），供反查与对照理解。",
-        "General Chinese reference glosses (CC-CEDICT and general Wiktionary senses) for reverse lookup and orientation.",
+        "取自通用中文詞典的釋義，可作理解參考，但不一定是客家話特有說法。",
+        "取自通用中文词典的释义，可作理解参考，但不一定是客家话特有说法。",
+        "General Chinese dictionary definitions — useful for understanding, though not necessarily specific to Hakka.",
       ),
     },
     {
       k: "U" as const,
       label: t.gradeU,
       count: g.U ?? 0,
-      bar: "bg-paper-ungraded",
       text: "text-ink-muted",
       desc: l(
-        "已完成多方言讀音對齊但尚缺開放授權釋義之詞條，優先於「貢獻詞條」頁開放社群補寫。",
-        "已完成多方言读音对齐但尚缺开放授权释义的词条，优先在「贡献词条」页开放社群补写。",
-        "Entries with aligned multi-dialect readings awaiting an open-licensed definition, prioritized in the review queue.",
+        "已收錄各地讀音，但尚缺釋義；歡迎到「貢獻詞條」補上。",
+        "已收录各地读音，但尚缺释义；欢迎到「贡献词条」补上。",
+        "Readings are already available, but the definition is still missing — contributions are welcome.",
       ),
     },
   ];
-  const hasClampedSegment = gradeSegments.some(
-    (seg) => seg.count > 0 && (seg.count / totalWords) * 100 < 0.6,
-  );
 
-  const bibtexText = `@misc{openhakka${builtYear},
+  const usageSteps = [
+    {
+      title: l("查詞", "查词", "Look up words"),
+      desc: l(
+        "在主頁輸入漢字、普通話、英文或客家話拼音，也可以點「試搜」的詞條開始。",
+        "在主页输入汉字、普通话、英文或客家话拼音，也可以点「试搜」的词条开始。",
+        "Enter Chinese characters, Mandarin, English, or Hakka romanization on the home page — or start from a suggested entry.",
+      ),
+    },
+    {
+      title: l("看各地讀音", "看各地读音", "Compare pronunciations"),
+      desc: l(
+        "詞條頁列出各核心方言腔的讀音與釋義；單字頁還有更多方言點的讀音和分佈地圖。",
+        "词条页列出各核心方言腔的读音与释义；单字页还有更多方言点的读音和分布地图。",
+        "Entries show readings and definitions across the core dialects. Character pages add more varieties and a distribution map.",
+      ),
+    },
+    {
+      title: l("加注音", "加注音", "Add ruby annotations"),
+      desc: l(
+        "到「注音排版」貼上文章或字幕，為文字加上客家話讀音，並匯出 EPUB、SRT、HTML 或 PDF。",
+        "到「注音排版」贴上文章或字幕，为文字加上客家话读音，并导出 EPUB、SRT、HTML 或 PDF。",
+        "Paste an article or subtitle into Ruby Typesetter to add Hakka readings, then export as EPUB, SRT, HTML, or PDF.",
+      ),
+    },
+  ];
+
+  const bibtexText = `@misc{openhakka${(manifest.builtAt || "2026").slice(0, 4)},
   author = {{HakkaCL}},
   title = {OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter},
   version = {${manifest.version}},
-  year = {${builtYear}},
+  year = {${(manifest.builtAt || "2026").slice(0, 4)}},
   url = {https://openhakka.com},
   note = {MIT / CC BY 4.0 / CC BY-SA 4.0; isolated reference editions retain upstream licenses}
 }`;
 
-  const apaText = `HakkaCL. (${builtYear}). OpenHakka: Open Multi-Dialect Hakka Dictionary & Ruby Typesetter (Version ${manifest.version}) [Digital dictionary]. https://openhakka.com`;
+  const apaText = `HakkaCL. (${(manifest.builtAt || "2026").slice(0, 4)}). OpenHakka: Open Multi-Dialect Hakka Dictionary & Ruby Typesetter (Version ${manifest.version}) [Digital dictionary]. https://openhakka.com`;
 
   const copyText = async (slot: CopySlot, text: string) => {
     setCopyStatus((prev) => ({ ...prev, [slot]: "idle" }));
@@ -117,12 +135,12 @@ export function AboutPage({ manifest, navigate }: Props) {
   };
 
   const tocItems = [
-    { id: "overview", label: l("計畫與架構", "计划与架构", "Overview & architecture") },
-    { id: "dialects", label: l("方言涵蓋", "方言覆盖", "Dialect coverage") },
-    { id: "grades", label: l("釋義分級", "释义分级", "Gloss grading") },
-    { id: "sources", label: l("來源與授權", "来源与授权", "Sources & licenses") },
-    { id: "cite", label: l("學術引用", "学术引用", "How to cite") },
-    { id: "ecosystem", label: l("相關專案與貢獻", "相关项目与贡献", "Ecosystem & contribute") },
+    { id: "usage", label: l("怎麼查", "怎么查", "Using the dictionary") },
+    { id: "dialects", label: l("收錄方言", "收录方言", "Dialects") },
+    { id: "grades", label: l("釋義分級", "释义分级", "Definition grades") },
+    { id: "sources", label: l("資料來源", "数据来源", "Sources & licenses") },
+    { id: "cite", label: l("引用方式", "引用方式", "How to cite") },
+    { id: "ecosystem", label: l("相關工具與貢獻", "相关工具与贡献", "Tools & contributing") },
   ];
 
   const sourceRows: Array<{
@@ -130,107 +148,98 @@ export function AboutPage({ manifest, navigate }: Props) {
     detail: string;
     license: string;
     href?: string;
-    note?: string;
   }> = [
     {
-      name: "OpenHakka-web & @hakkacl/hakka",
+      name: l("OpenHakka 與 HakkaCL 詞表", "OpenHakka 与 HakkaCL 词表", "OpenHakka & HakkaCL word tables"),
       detail: l(
-        "前端應用、OHB2 倒排檢索引擎、Viterbi 注音排版與多格式匯出",
-        "前端应用、OHB2 倒排检索引擎、Viterbi 注音排版与多格式导出",
-        "Web application, OHB2 inverted search engine, Viterbi annotator, and exporters",
+        "核心方言讀音、人工校對的釋義、同義詞，以及 1926 年歷史辭書的整理本。",
+        "核心方言读音、人工校对的释义、同义词，以及 1926 年历史辞书的整理本。",
+        "Core dialect readings, manually checked definitions, synonyms, and the edited 1926 historical dictionaries.",
       ),
-      license: "MIT",
-      href: "https://github.com/HakkaCL/OpenHakka-web",
+      license: "MIT / CC BY 4.0",
+      href: "https://github.com/HakkaCL",
     },
     {
-      name: l(
-        "HakkaCL 核心詞表與比較集",
-        "HakkaCL 核心词表与比较集",
-        "HakkaCL Core Lexicon & Comparative Corpus",
-      ),
+      name: l("開放詞典語料", "开放词典语料", "Open dictionary sources"),
       detail: l(
-        `to-hakka、Hakka-Char-Tables、Hakka-Word-Tables、Hakka-CLDF（${manifest.counts.cldfVarieties} 點）與 OpenHakka 詞義庫；香港新界詞字源自 hkilang/TTS（MIT）`,
-        `to-hakka、Hakka-Char-Tables、Hakka-Word-Tables、Hakka-CLDF（${manifest.counts.cldfVarieties} 点）与 OpenHakka 词义库；香港新界词字源自 hkilang/TTS（MIT）`,
-        `to-hakka, Hakka-Char-Tables, Hakka-Word-Tables, Hakka-CLDF (${manifest.counts.cldfVarieties} varieties), and OpenHakka glossary; HK New Territories sourced from hkilang/TTS (MIT)`,
-      ),
-      license: "CC BY 4.0",
-      href: "https://github.com/HakkaCL/Hakka-CLDF",
-    },
-    {
-      name: l("多語開放釋義語料", "多语开放释义语料", "Open multilingual glosses"),
-      detail: l(
-        `Zenodo 24754884《梅惠客家話詞表》（${(manifest.counts.zenodoEntries ?? 0).toLocaleString()} 條）、中英文維基詞典（kaikki.org）與 CC-CEDICT`,
-        `Zenodo 24754884《梅惠客家话词表》（${(manifest.counts.zenodoEntries ?? 0).toLocaleString()} 条）、中英文维基词典（kaikki.org）与 CC-CEDICT`,
-        `Zenodo 24754884 Meizhou–Huizhou Hakka Wordlist (${(manifest.counts.zenodoEntries ?? 0).toLocaleString()} entries), Chinese/English Wiktionary (kaikki.org), and CC-CEDICT`,
+        "《梅惠客家話詞表》、中文與英文維基詞典、CC-CEDICT 等公開內容。",
+        "《梅惠客家话词表》、中文与英文维基词典、CC-CEDICT 等公开内容。",
+        "The Meizhou–Huizhou Hakka Wordlist, Chinese and English Wiktionary, CC-CEDICT, and other open content.",
       ),
       license: "CC BY-SA 4.0",
       href: "https://zenodo.org/records/24754884",
     },
     {
-      name: l("公有領域歷史辭書（1926）", "公有领域历史辞书（1926）", "1926 historical lexica"),
+      name: l("1926 年歷史辭書", "1926 年历史辞书", "1926 historical dictionaries"),
       detail: l(
-        `雷卻利《客法大辭典》與紀多納《客英大辭典》原書資料（${(manifest.counts.histLexEntries ?? 0).toLocaleString()} 詞頭），獨立保存於 hist_lex/；結構化整理與繁體參考中譯為 CC BY 4.0`,
-        `雷却利《客法大辞典》与纪多纳《客英大辞典》原书数据（${(manifest.counts.histLexEntries ?? 0).toLocaleString()} 词头），独立保存于 hist_lex/；结构化整理与繁体参考中译为 CC BY 4.0`,
-        `Rey (1926) and MacIver (1926) historical dictionaries (${(manifest.counts.histLexEntries ?? 0).toLocaleString()} headwords) stored in hist_lex/; structured edition & zh-Hant glosses CC BY 4.0`,
+        "雷卻利《客法大辭典》與紀多納《客英大辭典》的原書內容。",
+        "雷却利《客法大辞典》与纪多纳《客英大辞典》的原书内容。",
+        "The original Rey (1926) French–Hakka and MacIver (1926) English–Hakka dictionaries.",
       ),
-      license: "Public Domain / CC BY 4.0",
+      license: l("公有領域 / CC BY 4.0", "公有领域 / CC BY 4.0", "Public Domain / CC BY 4.0"),
       href: "https://github.com/HakkaCL/Hakka-Historical-Dicts",
     },
     {
-      name: l("臺灣客語辭典（隔離參考）", "台湾客语辞典（隔离参考）", "Taiwan Hakka Dictionary (isolated)"),
+      name: l("臺灣客語辭典（原文對照）", "台湾客语辞典（原文对照）", "Taiwan Hakka Dictionary (verbatim)"),
       detail: l(
-        `源自 g0v/moedict-data-hakka（${(manifest.counts.moeNdEntries ?? 0).toLocaleString()} 條），僅於獨立唯讀區塊原樣顯示，絕不改作、轉簡或混入衍生索引`,
-        `源自 g0v/moedict-data-hakka（${(manifest.counts.moeNdEntries ?? 0).toLocaleString()} 条），仅在独立只读区块原样显示，绝不改作、转简或混入衍生索引`,
-        `Via g0v/moedict-data-hakka (${(manifest.counts.moeNdEntries ?? 0).toLocaleString()} entries); served verbatim in an isolated read-only panel and never merged into derivative indexes`,
+        "由 g0v/moedict-data-hakka 取得的辭書內容，在詞條頁獨立顯示。",
+        "由 g0v/moedict-data-hakka 取得的辞书内容，在词条页独立显示。",
+        "Dictionary content from g0v/moedict-data-hakka, shown separately on entry pages.",
       ),
       license: "CC BY-ND 3.0 TW",
       href: "https://github.com/g0v/moedict-data-hakka",
     },
     {
       name: l(
-        "客委會《115 年度客語能力認證基本詞彙》（隔離參考）",
-        "客委会《115 年度客语能力认证基本词汇》（隔离参考）",
-        "Hakka Cert. Basic Vocabulary (isolated)",
+        "客委會客語能力認證基本詞彙（原文對照）",
+        "客委会客语能力认证基本词汇（原文对照）",
+        "Hakka Affairs Council Certification Vocabulary (verbatim)",
       ),
       detail: l(
-        `五腔原文資料（${(manifest.counts.hakkaCertNcndEntries ?? 0).toLocaleString()} 詞頭），僅供非商業用途；獨立保存於 hakka_cert_ncnd/，可用 build:data:no-nc 完整排除`,
-        `五腔原文数据（${(manifest.counts.hakkaCertNcndEntries ?? 0).toLocaleString()} 词头），仅供非商业用途；独立保存于 hakka_cert_ncnd/，可用 build:data:no-nc 完整排除`,
-        `Five-dialect official glossary (${(manifest.counts.hakkaCertNcndEntries ?? 0).toLocaleString()} headwords), non-commercial only; isolated in hakka_cert_ncnd/ and excluded via build:data:no-nc`,
+        "五腔官方詞彙，在詞條頁獨立顯示，僅供非商業用途。",
+        "五腔官方词汇，在词条页独立显示，仅供非商业用途。",
+        "The official five-dialect vocabulary, shown separately on entry pages; non-commercial use only.",
       ),
       license: "CC BY-NC-ND 3.0 TW",
       href: "https://elearning.hakka.gov.tw/hakka/download-files",
-    },
-    {
-      name: l("離線矢量底圖與開源字型", "离线矢量底图与开源字体", "Offline basemaps & typefaces"),
-      detail: l(
-        "行政區劃參考 DataV.GeoAtlas、自然地貌 Natural Earth 1:50m（Public Domain）；音標與罕用字子集為 Charis 7.000、Noto CJK TC 與 Plangothic",
-        "行政区划参考 DataV.GeoAtlas、自然地貌 Natural Earth 1:50m（Public Domain）；音标与罕用字子集为 Charis 7.000、Noto CJK TC 与 Plangothic",
-        "DataV.GeoAtlas boundaries & Natural Earth 1:50m (Public Domain); self-hosted Charis 7.000 IPA, Noto CJK TC, and Plangothic rare-glyph subsets",
-      ),
-      license: "Public Domain / SIL OFL 1.1",
-      href: "https://github.com/HakkaCL/OpenHakka-web/blob/main/NOTICE.md",
     },
   ];
 
   const ecosystemLinks = [
     {
       name: "HakkaAtlas",
-      desc: l("客家方言數字地圖集與互動音韻分佈圖", "客家方言数字地图集与互动音韵分布图", "Interactive digital atlas of Hakka dialectology"),
+      desc: l(
+        "互動的客家方言地圖，看看詞彙與讀音在各地怎麼分佈。",
+        "互动的客家方言地图，看看词汇与读音在各地怎么分布。",
+        "An interactive atlas of Hakka dialects: see how words and readings vary from place to place.",
+      ),
       href: "https://atlas.hakkacl.org",
     },
     {
       name: "HakkaIME",
-      desc: l("支援標準惠陽與多腔客語的網頁輸入法", "支持标准惠阳与多腔客语的网页输入法", "Web-based Hakka input method engine"),
+      desc: l(
+        "網頁版的客語輸入法，支援標準惠陽與多種腔調。",
+        "网页版的客语输入法，支持标准惠阳与多种腔调。",
+        "A web-based Hakka input method supporting Standard Huiyang and other varieties.",
+      ),
       href: "https://ime.hakkacl.org",
     },
     {
       name: "@hakkacl/hakka",
-      desc: l("客家話記音轉換、切分與計算語言學開源庫", "客家话记音转换、切分与计算语言学开源库", "Open-source Hakka romanization and NLP toolkit"),
+      desc: l(
+        "供開發者使用的客家話記音轉換、分詞與計算語言學工具庫。",
+        "供开发者使用的客家话记音转换、分词与计算语言学工具库。",
+        "An open-source Hakka romanization and NLP toolkit for developers.",
+      ),
       href: "https://github.com/HakkaCL/hakka",
     },
     {
       name: "OpenHakka-web",
-      desc: l("詞典原始碼、建置腳本與 Issue 審校追蹤", "词典源代码、构建脚本与 Issue 审校追踪", "Source repository, build scripts, and contribution tracking"),
+      desc: l(
+        "本詞典的原始碼、建置說明與問題回報。",
+        "本词典的源代码、构建说明与问题回报。",
+        "Source code, build notes, and issue tracking for this dictionary.",
+      ),
       href: "https://github.com/HakkaCL/OpenHakka-web",
     },
   ];
@@ -294,60 +303,50 @@ export function AboutPage({ manifest, navigate }: Props) {
             </h1>
             <p className="text-[15px] leading-relaxed text-ink-secondary">
               {l(
-                "OpenHakka 是由 HakkaCL 維護的開放、跨方言客家話詞典與文章／字幕注音排版工具。所有詞條皆明確區分讀音來源、釋義等級與授權邊界，讓社群檢索、語言學研究與教材排版都能在無後端負擔的瀏覽器環境中透明進行。",
-                "OpenHakka 是由 HakkaCL 维护的开放、跨方言客家话词典与文章／字幕注音排版工具。所有词条均明确区分读音来源、释义等级与授权边界，让社群检索、语言学研究与教材排版都能在无后端负担的浏览器环境中透明进行。",
-                "OpenHakka is an open, multi-dialect Hakka dictionary and ruby typesetting desk maintained by HakkaCL. Every entry separates reading provenance, definition grading, and licensing boundaries so community lookup, linguistic research, and publication typesetting stay transparent in the browser.",
+                "OpenHakka 是一個免費、免登入的客家話詞典。可以查漢字、詞語在不同地區的客家話讀音與意思，也可以用來為文章和字幕加上客家話注音。",
+                "OpenHakka 是一个免费、免登录的客家话词典。可以查汉字、词语在不同地区的客家话读音和意思，也可以用来为文章和字幕加上客家话注音。",
+                "OpenHakka is a free, no-sign-up Hakka dictionary. Look up how characters and words are read and what they mean across Hakka varieties — or use it to add Hakka ruby annotations to articles and subtitles.",
               )}
             </p>
-            <div className="space-y-1 font-mono text-xs tabular-nums text-ink-muted">
-              <p>
-                {l(
-                  `版本 v${manifest.version}${builtDate ? ` · 建置於 ${builtDate}` : ""} · ${manifest.counts.words.toLocaleString()} 詞條 · ${manifest.counts.chars.toLocaleString()} 單字`,
-                  `版本 v${manifest.version}${builtDate ? ` · 构建于 ${builtDate}` : ""} · ${manifest.counts.words.toLocaleString()} 词条 · ${manifest.counts.chars.toLocaleString()} 单字`,
-                  `v${manifest.version}${builtDate ? ` · Built ${builtDate}` : ""} · ${manifest.counts.words.toLocaleString()} words · ${manifest.counts.chars.toLocaleString()} chars`,
-                )}
-              </p>
-              <p>
-                {l(
-                  `${manifest.dialects.length} 核心腔 · ${manifest.counts.cldfVarieties} 比較點（${hakkaCount} 客家話＋${sheCount} 畬話，${manifest.counts.cldfForms.toLocaleString()} 條讀音）`,
-                  `${manifest.dialects.length} 核心腔 · ${manifest.counts.cldfVarieties} 比较点（${hakkaCount} 客家话＋${sheCount} 畲话，${manifest.counts.cldfForms.toLocaleString()} 条读音）`,
-                  `${manifest.dialects.length} core dialects · ${manifest.counts.cldfVarieties} comparative points (${hakkaCount} Hakka + ${sheCount} She, ${manifest.counts.cldfForms.toLocaleString()} forms)`,
-                )}
-              </p>
-            </div>
+            <p className="font-mono text-xs tabular-nums text-ink-muted">
+              {l(
+                `收錄 ${manifest.counts.words.toLocaleString()} 個詞條、${manifest.counts.chars.toLocaleString()} 個單字${builtDate ? ` · 更新於 ${builtDate}` : ""}`,
+                `收录 ${manifest.counts.words.toLocaleString()} 个词条、${manifest.counts.chars.toLocaleString()} 个单字${builtDate ? ` · 更新于 ${builtDate}` : ""}`,
+                `${manifest.counts.words.toLocaleString()} entries, ${manifest.counts.chars.toLocaleString()} characters${builtDate ? ` · Updated ${builtDate}` : ""}`,
+              )}
+            </p>
           </header>
 
-          {/* Overview & Architecture */}
-          <section id="overview" className="scroll-mt-24 space-y-3">
+          {/* How to use */}
+          <section id="usage" className="scroll-mt-24 space-y-4">
             <h2 className="font-serif text-xl font-semibold text-ink">
-              {l("計畫定位與離線架構", "计划定位与离线架构", "Mission & offline-first architecture")}
+              {l("怎麼查", "怎么查", "Using the dictionary")}
             </h2>
-            <p className="text-[15px] leading-relaxed text-ink-secondary">
-              {l(
-                "詞典託管於 Cloudflare Pages 靜態邊緣網路。首屏僅下載精簡的 manifest.json 即可呈現介面，其餘詞條與單字資料會在獨立的 Web Worker 中分三層串流載入 OHB2 二進制倒排索引（熱詞 → 核心詞 → 擴展詞），並搭配 256 桶細粒度分片與瀏覽器 Cache API 持久化快取，做到零主線程阻塞的毫秒級跨腔與三語反查。",
-                "词典托管于 Cloudflare Pages 静态边缘网络。首屏仅下载精简的 manifest.json 即可呈现界面，其余词条与单字数据会在独立的 Web Worker 中分三层流式加载 OHB2 二进制倒排索引（热词 → 核心词 → 扩展词），并搭配 256 桶细粒度分片与浏览器 Cache API 持久化缓存，做到零主线程阻塞的毫秒级跨腔与三语反查。",
-                "Hosted on Cloudflare Pages, OpenHakka boots from a compact manifest.json and progressively streams three-tier OHB2 binary inverted indexes (hot → core → extended) inside a dedicated Web Worker, paired with 256-bucket entry shards and Cache API persistence for responsive client-side lookup without main-thread stalls.",
-              )}
-            </p>
-            <p className="text-[15px] leading-relaxed text-ink-secondary">
-              {l(
-                "分佈微地圖採用 100% 離線矢量 GeoJSON 底圖，不依賴海外第三方瓦片服務；文章與字幕注音排版（Viterbi DP 消歧、EPUB 3 / SRT / HTML / PDF 匯出）亦完全在瀏覽器本機完成。站內貢獻詞條透過 Cloudflare Turnstile 驗證後直接建立 GitHub Issue，保持資料審校流程公開可追蹤。",
-                "分布微地图采用 100% 离线矢量 GeoJSON 底图，不依赖海外第三方瓦片服务；文章与字幕注音排版（Viterbi DP 消歧、EPUB 3 / SRT / HTML / PDF 导出）亦完全在浏览器本机完成。站内贡献词条通过 Cloudflare Turnstile 验证后直接建立 GitHub Issue，保持数据审校流程公开可追踪。",
-                "Distribution micro-maps render from bundled offline GeoJSON vectors with zero third-party overseas tile dependencies. Viterbi ruby typesetting and EPUB 3 / SRT / HTML / PDF export run entirely in the browser. Community submissions pass Cloudflare Turnstile and open traceable GitHub Issues directly for editorial review.",
-              )}
-            </p>
+            <ol className="grid gap-3 sm:grid-cols-3">
+              {usageSteps.map((step, i) => (
+                <li key={step.title} className="rounded-xl border border-paper-border bg-paper p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-seal/10 font-mono text-[11px] font-semibold text-seal">
+                      {i + 1}
+                    </span>
+                    <h3 className="text-sm font-semibold text-ink">{step.title}</h3>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-secondary">{step.desc}</p>
+                </li>
+              ))}
+            </ol>
           </section>
 
           {/* Dialect Coverage */}
           <section id="dialects" className="scroll-mt-24 space-y-4">
             <h2 className="font-serif text-xl font-semibold text-ink">
-              {l("收錄方言與比較基座", "收录方言与比较基座", "Dialect coverage")}
+              {l("收錄哪些方言", "收录哪些方言", "Dialects covered")}
             </h2>
             <p className="text-[15px] leading-relaxed text-ink-secondary">
               {l(
-                `目前收錄 ${manifest.dialects.length} 個核心精校方言腔（標準惠陽及 10 個比較與田野點），並整合 Hakka-CLDF 跨時代比較資料集共 ${manifest.counts.cldfVarieties} 個方言點（${hakkaCount} 客家話＋${sheCount} 畬話，橫跨 1860–2024 年文獻與調查）以及《廣韻》中古音地位。`,
-                `目前收录 ${manifest.dialects.length} 个核心精校方言腔（标准惠阳及 10 个比较与田野点），并整合 Hakka-CLDF 跨时代比较数据集共 ${manifest.counts.cldfVarieties} 个方言点（${hakkaCount} 客家话＋${sheCount} 畲话，横跨 1860–2024 年文献与调查）以及《广韵》中古音地位。`,
-                `OpenHakka covers ${manifest.dialects.length} curated core dialects (Standard Huiyang plus 10 comparative and fieldwork varieties), alongside ${manifest.counts.cldfVarieties} Hakka-CLDF varieties (${hakkaCount} Hakka + ${sheCount} She, spanning 1860–2024 sources) and Middle Chinese Guangyun positions.`,
+                `目前以 ${manifest.dialects.length} 個核心方言腔為主，詞條的讀音與釋義主要建立在這些腔調上：`,
+                `目前以 ${manifest.dialects.length} 个核心方言腔为主，词条的读音与释义主要建立在这些腔调上：`,
+                `OpenHakka focuses on ${manifest.dialects.length} core dialects, where most readings and definitions come from:`,
               )}
             </p>
             <div className="overflow-x-auto">
@@ -380,56 +379,37 @@ export function AboutPage({ manifest, navigate }: Props) {
                 </tbody>
               </table>
             </div>
+            <p className="text-sm leading-relaxed text-ink-secondary">
+              {l(
+                `單字頁另收錄 Hakka-CLDF 的 ${manifest.counts.cldfVarieties} 個方言點（${hakkaCount} 個客家話、${sheCount} 個畬話，資料年代 1860–2024），方便跨地區對照。`,
+                `单字页另收录 Hakka-CLDF 的 ${manifest.counts.cldfVarieties} 个方言点（${hakkaCount} 个客家话、${sheCount} 个畲话，资料年代 1860–2024），方便跨地区对照。`,
+                `Character pages also include ${manifest.counts.cldfVarieties} Hakka-CLDF varieties (${hakkaCount} Hakka, ${sheCount} She; sources from 1860–2024) for cross-regional comparison.`,
+              )}
+            </p>
           </section>
 
-          {/* Transparent A/B/C/U Grading */}
-          <section id="grades" className="scroll-mt-24 space-y-5">
+          {/* Definition Grades */}
+          <section id="grades" className="scroll-mt-24 space-y-4">
             <h2 className="font-serif text-xl font-semibold text-ink">
-              {l("釋義透明分級", "释义透明分级", "Definition grading")}
+              {l("釋義旁的字母是什麼意思", "释义旁的字母是什么意思", "What the definition labels mean")}
             </h2>
-            <div className="space-y-3">
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-paper-warm">
-                {gradeSegments.map((seg) => {
-                  const pct = (seg.count / totalWords) * 100;
-                  if (pct <= 0) return null;
-                  return (
-                    <div
-                      key={seg.k}
-                      className={seg.bar}
-                      style={{ width: `${Math.max(pct, 0.6)}%` }}
-                      title={`${seg.k} · ${seg.label}: ${seg.count.toLocaleString()} (${pct.toFixed(1)}%)`}
-                    />
-                  );
-                })}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-                {gradeSegments.map((seg) => (
-                  <span key={seg.k} className="inline-flex items-center gap-1.5 text-ink-secondary">
-                    <span className={`h-2 w-2 rounded-full ${seg.bar}`} />
-                    <span className={`font-medium ${seg.text}`}>{seg.label}</span>
-                    <span className="font-mono tabular-nums text-ink-muted">
-                      {seg.count.toLocaleString()}
-                    </span>
-                  </span>
-                ))}
-              </div>
-              {hasClampedSegment && (
-                <p className="text-[11px] text-ink-muted">
-                  {l(
-                    "註：為便於辨識，占比低於 0.6% 的區段在進度條上以最小寬度顯示，準確數值以圖例為準。",
-                    "注：为便于辨识，占比低于 0.6% 的区段在进度条上以最小宽度显示，准确数值以图例为准。",
-                    "Note: segments under 0.6% use a minimum bar width for legibility; exact counts appear in the legend.",
-                  )}
-                </p>
+            <p className="text-[15px] leading-relaxed text-ink-secondary">
+              {l(
+                "詞條旁的 A、B、C、U 標記，代表釋義的來源與可靠程度：",
+                "词条旁的 A、B、C、U 标记，代表释义的来源与可靠程度：",
+                "The A, B, C, and U labels next to definitions show where they come from and how reliable they are:",
               )}
-            </div>
-
+            </p>
             <dl className="divide-y divide-paper-border/80 border-t border-paper-border">
               {gradeSegments.map((seg) => (
-                <div key={seg.k} className="grid gap-2 py-3.5 sm:grid-cols-[120px_1fr] sm:items-baseline">
-                  <dt className="flex items-center gap-2">
+                <div key={seg.k} className="grid gap-2 py-3.5 sm:grid-cols-[160px_1fr] sm:items-baseline">
+                  <dt className="flex flex-wrap items-center gap-2">
                     <GradeBadge grade={seg.k} compact />
-                    <span className="text-xs font-medium text-ink">{seg.label}</span>
+                    <span className={`text-xs font-medium ${seg.text}`}>{seg.label}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                      {seg.count.toLocaleString()}
+                      {l(" 條", " 条", " entries")}
+                    </span>
                   </dt>
                   <dd className="text-sm leading-relaxed text-ink-secondary">{seg.desc}</dd>
                 </div>
@@ -437,24 +417,24 @@ export function AboutPage({ manifest, navigate }: Props) {
             </dl>
           </section>
 
-          {/* Sources & License Isolation */}
+          {/* Sources & Licenses */}
           <section id="sources" className="scroll-mt-24 space-y-4">
             <h2 className="font-serif text-xl font-semibold text-ink">
-              {l("資料來源、授權隔離與字型致謝", "数据来源、授权隔离与字体致谢", "Sources, license isolation & fonts")}
+              {l("資料從哪裡來", "数据从哪里来", "Where the data comes from")}
             </h2>
             <p className="text-[15px] leading-relaxed text-ink-secondary">
               {l(
-                "本專案嚴格區分程式碼授權與語言資料授權，不收錄未獲授權的現代版權辭典釋義；受禁止改作或非商業限制之參考辭書皆存放於獨立隔離分片，原樣唯讀呈現，絕不混入核心詞庫、檢索索引或注音排版詞表。",
-                "本项目严格区分代码授权与语言数据授权，不收录未获授权的现代版权辞典释义；受禁止改作或非商业限制的参考辞书均存放于独立隔离分片，原样只读呈现，绝不混入核心词库、检索索引或注音排版词表。",
-                "Software and linguistic data are licensed separately. No copyrighted modern dictionary definitions are redistributed, and no-derivatives or non-commercial reference editions remain strictly isolated in read-only shards outside all derivative indexes.",
+                "讀音與釋義來自下列公開資料，各來源的授權不同，均已標明。受限制的參考辭書只以原文對照呈現，不改寫，也不混入核心釋義。",
+                "读音与释义来自下列公开资料，各来源的授权不同，均已标明。受限制的参考辞书只以原文对照呈现，不改写，也不混入核心释义。",
+                "Readings and definitions come from the public sources below, each under its own license. Restricted reference dictionaries are shown verbatim for comparison only — they are never rewritten or merged into core definitions.",
               )}
             </p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[540px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-paper-borderStrong text-xs font-semibold text-ink-muted">
-                    <th className="py-2.5 pr-4">{l("項目與來源", "项目与来源", "Source")}</th>
-                    <th className="py-2.5 px-3">{l("範圍與隔離方式", "范围与隔离方式", "Scope & boundary")}</th>
+                    <th className="py-2.5 pr-4">{l("來源", "来源", "Source")}</th>
+                    <th className="py-2.5 px-3">{l("提供什麼", "提供什么", "What it provides")}</th>
                     <th className="py-2.5 pl-3 text-right whitespace-nowrap">{l("授權", "授权", "License")}</th>
                   </tr>
                 </thead>
@@ -494,7 +474,7 @@ export function AboutPage({ manifest, navigate }: Props) {
                 rel="noreferrer"
                 className="underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
               >
-                {l("檢視完整 NOTICE.md 授權清單 ↗", "查看完整 NOTICE.md 授权清单 ↗", "View full NOTICE.md attributions ↗")}
+                {l("完整來源、字型與地圖資料的授權見 NOTICE.md ↗", "完整来源、字体与地图数据的授权见 NOTICE.md ↗", "Full source, font, and map-data attributions are in NOTICE.md ↗")}
               </a>
             </p>
           </section>
@@ -502,8 +482,15 @@ export function AboutPage({ manifest, navigate }: Props) {
           {/* Academic Citations */}
           <section id="cite" className="scroll-mt-24 space-y-5">
             <h2 className="font-serif text-xl font-semibold text-ink">
-              {l("學術引用", "学术引用", "How to cite")}
+              {l("引用方式", "引用方式", "How to cite")}
             </h2>
+            <p className="text-[15px] leading-relaxed text-ink-secondary">
+              {l(
+                "在文章、報告或教材中引用本詞典時，可以使用以下格式：",
+                "在文章、报告或教材中引用本词典时，可以使用以下格式：",
+                "To cite OpenHakka in an article, report, or teaching material, use one of the formats below:",
+              )}
+            </p>
             <div className="space-y-4">
               <div className="space-y-2 border-b border-paper-border pb-4">
                 <div className="flex items-center justify-between gap-2">
@@ -562,7 +549,7 @@ export function AboutPage({ manifest, navigate }: Props) {
           {/* Ecosystem & Contribute */}
           <section id="ecosystem" className="scroll-mt-24 space-y-4">
             <h2 className="font-serif text-xl font-semibold text-ink">
-              {l("HakkaCL 姊妹工具與參與貢獻", "HakkaCL 姊妹工具与参与贡献", "Ecosystem & contribute")}
+              {l("更多工具與參與", "更多工具与参与", "More tools & contributing")}
             </h2>
             <ul className="divide-y divide-paper-border/80 border-y border-paper-border">
               {ecosystemLinks.map((item) => (
@@ -582,13 +569,20 @@ export function AboutPage({ manifest, navigate }: Props) {
                 </li>
               ))}
             </ul>
+            <p className="text-sm leading-relaxed text-ink-secondary">
+              {l(
+                "發現錯誤，或想補上缺少的釋義？歡迎到「貢獻詞條」，補充內容會經人工審閱後加入。",
+                "发现错误，或想补上缺少的释义？欢迎到「贡献词条」，补充内容会经人工审阅后加入。",
+                "Found an error or want to fill in a missing definition? Head to Contribute — submissions are reviewed before they go in.",
+              )}
+            </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <AppLink
                 to="/review"
                 onNavigate={navigate}
                 className="inline-flex items-center gap-1.5 rounded-full bg-seal px-4 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
               >
-                <span>{l("前往補充詞條釋義", "前往补充词条释义", "Contribute definitions")}</span>
+                <span>{l("前往貢獻詞條", "前往贡献词条", "Contribute definitions")}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </AppLink>
               <AppLink
@@ -596,7 +590,7 @@ export function AboutPage({ manifest, navigate }: Props) {
                 onNavigate={navigate}
                 className="inline-flex items-center gap-1.5 rounded-full border border-paper-borderStrong bg-paper px-4 py-2 text-xs font-medium text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
               >
-                <span>{l("查閱擴展客拼方案", "查阅扩展客拼方案", "Explore H++ guide")}</span>
+                <span>{l("查閱擴展客拼方案", "查阅扩展客拼方案", "Explore the H++ guide")}</span>
               </AppLink>
             </div>
           </section>
