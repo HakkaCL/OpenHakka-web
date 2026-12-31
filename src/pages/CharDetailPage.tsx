@@ -574,6 +574,9 @@ export function CharDetailPage(props: Props) {
   if (hasHomophones) tocItems.push({ id: "homophones", label: t.homophonesTitle });
   if (hasCldf) tocItems.push({ id: "cldf", label: t.microMapTitle });
 
+  const mcExtras = rec?.mce ?? [];
+  const mcCount = rec?.mc ? 1 + mcExtras.length : 0;
+
   const metaInline = (
     <>
       {rec?.s && rec.s !== props.char && (
@@ -631,13 +634,18 @@ export function CharDetailPage(props: Props) {
       <span className="font-mono text-xs text-ink-muted">U+{cpHex}</span>
       {rec?.mc && (
         <a
-          href="#dialects"
+          href="#guangyun"
+          title={l(
+            mcCount > 1 ? `查看全部 ${mcCount} 個《廣韻》音` : "查看《廣韻》音韻地位",
+            mcCount > 1 ? `查看全部 ${mcCount} 个《广韵》音` : "查看《广韵》音韵地位",
+            mcCount > 1 ? `View all ${mcCount} Guangyun readings` : "View Guangyun position",
+          )}
           className="inline-flex items-baseline gap-1.5 font-serif text-sm font-medium text-seal underline-offset-4 hover:underline"
         >
           <span>《{l("廣韻", "广韵", "Guangyun")}》{rec.mc}</span>
-          {rec.mcc && rec.mcc > 1 && (
+          {mcCount > 1 && (
             <span className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] font-normal text-ink-secondary">
-              {l(`共 ${rec.mcc} 音`, `共 ${rec.mcc} 音`, `${rec.mcc} pos.`)}
+              {l(`共 ${mcCount} 音`, `共 ${mcCount} 音`, `${mcCount} readings`)}
             </span>
           )}
         </a>
@@ -1034,52 +1042,81 @@ export function CharDetailPage(props: Props) {
 
       {/* Inline Middle Chinese Historical Anchor Strip */}
       {rec?.mc && rec.mp && (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-paper-border/70 py-3">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-serif text-sm font-semibold text-seal">
-              《{l("廣韻", "广韵", "Guangyun")}》{rec.mc}
-            </span>
-            {rec.mcc && rec.mcc > 1 && (
-              <span
-                className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary"
-                title={l(
-                  `《廣韻》共收 ${rec.mcc} 個小韻地位，此處列出主音地位`,
-                  `《广韵》共收 ${rec.mcc} 个小韵地位，此处列出主音地位`,
-                  `${rec.mcc} Guangyun positions total; primary position shown`,
-                )}
-              >
-                {l(`共 ${rec.mcc} 音`, `共 ${rec.mcc} 音`, `${rec.mcc} pos.`)}
+        <div id="guangyun" className="scroll-mt-24 border-b border-paper-border/70 py-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="font-serif text-sm font-semibold text-seal">
+                《{l("廣韻", "广韵", "Guangyun")}》{rec.mc}
               </span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            {rec.mp.map((val, i) => {
-              const isLabialKaiheNa = i === 4 && !val && LABIAL_INITIALS.has(rec.mp![0]);
-              return (
-                <span
-                  key={mcLabels[i]}
-                  title={
-                    isLabialKaiheNa
-                      ? l(
-                          "唇音傳統不計開合",
-                          "唇音传统不计开合",
-                          "Labials traditionally unmarked for rounding",
-                        )
-                      : undefined
-                  }
-                >
-                  <span className="text-ink-muted">{mcLabels[i]}</span>{" "}
-                  <span
-                    className={`font-serif ${
-                      isLabialKaiheNa ? "text-ink-muted" : "font-medium text-ink"
-                    }`}
-                  >
-                    {isLabialKaiheNa ? l("不計", "不计", "n/a") : val || "—"}
-                  </span>
+              {rec.mcf && (
+                <span className="text-xs text-ink-muted">
+                  {l("反切", "反切", "Fanqie")}{" "}
+                  <span className="font-serif text-ink-secondary">{rec.mcf}</span>
                 </span>
-              );
-            })}
+              )}
+              {mcCount > 1 && (
+                <span
+                  className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary"
+                  title={l(
+                    `《廣韻》共 ${mcCount} 音，全部列於本節`,
+                    `《广韵》共 ${mcCount} 音，全部列于本节`,
+                    `${mcCount} Guangyun readings, all listed here`,
+                  )}
+                >
+                  {l(`共 ${mcCount} 音`, `共 ${mcCount} 音`, `${mcCount} readings`)}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              {rec.mp.map((val, i) => {
+                const isLabialKaiheNa = i === 4 && !val && LABIAL_INITIALS.has(rec.mp![0]);
+                return (
+                  <span
+                    key={mcLabels[i]}
+                    title={
+                      isLabialKaiheNa
+                        ? l(
+                            "唇音傳統不計開合",
+                            "唇音传统不计开合",
+                            "Labials traditionally unmarked for rounding",
+                          )
+                        : undefined
+                    }
+                  >
+                    <span className="text-ink-muted">{mcLabels[i]}</span>{" "}
+                    <span
+                      className={`font-serif ${
+                        isLabialKaiheNa ? "text-ink-muted" : "font-medium text-ink"
+                      }`}
+                    >
+                      {isLabialKaiheNa ? l("不計", "不计", "n/a") : val || "—"}
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
           </div>
+          {mcExtras.length > 0 && (
+            <ul className="mt-2 space-y-1 border-t border-paper-border/60 pt-2">
+              {mcExtras.map(([position, fanqie]) => (
+                <li
+                  key={position}
+                  className="flex flex-wrap items-baseline gap-x-2 text-xs"
+                >
+                  <span className="font-medium text-ink-secondary">
+                    {l("又音", "又音", "Also")}
+                  </span>
+                  <span className="font-serif text-[13px] text-ink">{position}</span>
+                  {fanqie && (
+                    <span className="text-ink-muted">
+                      {l("反切", "反切", "Fanqie")}{" "}
+                      <span className="font-serif">{fanqie}</span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

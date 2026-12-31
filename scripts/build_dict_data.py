@@ -13,6 +13,8 @@ Data sources (all openly licensed — zero copyrighted modern dictionary glosses
   Chinese senses (Grade B) and general Chinese senses (Grade C)
 - Zenodo 24754884 / Cia, Vun 2026 (`梅惠客家話詞表.csv`, CC BY-SA 4.0):
   Meizhou–Huizhou Hakka senses, Mandarin equivalents, synsets & examples (Grade B)
+- HakkaCL/Hakka-CLDF `MC_Readings` (CC0 1.0 upstream): complete 廣韻 positions
+  and 反切 per character, compiled from nk2028/tshet-uinh-data
 - data/glossary/core_hakka_glossary.tsv (CC BY 4.0): original A-grade core entries & synsets
 - Hakka Wikipedia eval sentences (CC BY-SA 4.0, optional local source): KWIC examples
 
@@ -1263,6 +1265,27 @@ def load_cedict(
     )
 
 
+def parse_cldf_mc_readings(raw: str) -> list[list[str]]:
+    """Parse the upstream CLDF ``MC_Readings`` JSON ([音韻地位, 反切] pairs)."""
+    if not raw.strip():
+        return []
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(parsed, list):
+        return []
+    readings: list[list[str]] = []
+    for item in parsed:
+        if not isinstance(item, list) or len(item) < 2:
+            continue
+        position = str(item[0]).strip()
+        fanqie = str(item[1]).strip()
+        if position:
+            readings.append([position, fanqie])
+    return readings
+
+
 EX_NON_HAKKA_TAGS = {
     "Cantonese", "Mandarin", "Min-Nan", "Min-Dong", "Wu", "Teochew", "Hokkien",
     "Taishanese", "Gan", "Xiang", "Jin", "Hong-Kong", "Taiwanese", "Sichuanese",
@@ -1679,9 +1702,6 @@ def main(argv: list[str] | None = None) -> None:
             meta: dict[str, object] = {}
             if mc_pos:
                 meta["mc"] = mc_pos
-                mc_count_raw = row.get("MC_Pos_Count", "").strip()
-                if mc_count_raw.isdigit() and int(mc_count_raw) > 1:
-                    meta["mcc"] = int(mc_count_raw)
                 meta["mcParts"] = [
                     row.get("MC_Initial", "").strip(),
                     row.get("MC_Voicing", "").strip(),
@@ -1690,6 +1710,9 @@ def main(argv: list[str] | None = None) -> None:
                     row.get("MC_Kaihe", "").strip(),
                     row.get("MC_Tone", "").strip(),
                 ]
+            mc_readings = parse_cldf_mc_readings(row.get("MC_Readings", ""))
+            if mc_readings:
+                meta["mcReadings"] = mc_readings
             chars_meta[ch] = meta
 
     cldf_buckets: list[dict[str, list[list[object]]]] = [defaultdict(list) for _ in range(NUM_BUCKETS)]
@@ -2154,10 +2177,28 @@ def main(argv: list[str] | None = None) -> None:
         if meta.get("mc"):
             rec["mc"] = meta["mc"]
             rec["mp"] = meta["mcParts"]
-            if meta.get("mcc"):
-                rec["mcc"] = meta["mcc"]
         if readings:
             rec["r"] = readings
+        mc_readings = meta.get("mcReadings")
+        if rec.get("mc") and isinstance(mc_readings, list) and mc_readings:
+            primary_mc = str(rec["mc"])
+            primary_fanqie = next(
+                (
+                    fanqie
+                    for position, fanqie in mc_readings
+                    if position == primary_mc
+                ),
+                "",
+            )
+            if primary_fanqie:
+                rec["mcf"] = primary_fanqie
+            extras = [
+                [position, fanqie]
+                for position, fanqie in mc_readings
+                if position != primary_mc
+            ]
+            if extras:
+                rec["mce"] = extras
         # A pure variant (眞/峯/麪) is neither a Simplified nor a Traditional
         # standard form; keep it out of 簡/繁 and expose it through 異體 instead.
         if not is_orthographic_variant(ch, cedict_pure_variants):

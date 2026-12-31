@@ -103,8 +103,10 @@ export interface Manifest {
 export interface CharRecord {
   mc?: string;
   mp?: [string, string, string, string, string, string];
-  /** Total Middle Chinese Guangyun positions when polyphonic (> 1) */
-  mcc?: number;
+  /** 反切 for the primary Guangyun position */
+  mcf?: string;
+  /** Additional Guangyun positions and their 反切 (primary excluded) */
+  mce?: [string, string][];
   r?: Record<string, string[]>;
   s?: string;
   /** Preferred Traditional form (first item of `ts` when `ts` is present) */

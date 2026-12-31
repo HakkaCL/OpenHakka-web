@@ -36,6 +36,8 @@
    - Academia Sinica `minhakka2.ling.sinica.edu.tw` databases are **not** scraped; only outbound links are provided where helpful.
 8. **Orthographic Display Tables — Apache License 2.0**
    - `scripts/vendor/opencc/TSCharacters.txt`, `TSPhrases.txt`, and `STCharacters.txt` are unmodified dictionary tables from [OpenCC](https://github.com/BYVoid/OpenCC), used only to render canonical Simplified/Traditional display forms and for phrase-level disambiguation. The license text is included at `scripts/vendor/opencc/LICENSE`. OpenCC tables are **not** mined as Hakka gloss data and do not replace HakkaCL/to-hakka's lookup bridge.
+9. **Middle Chinese Readings — CC0 1.0**
+   - [`nk2028/tshet-uinh-data`](https://github.com/nk2028/tshet-uinh-data) (`韻書/廣韻.csv`, **CC0 1.0**) via [`HakkaCL/Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) `parameters.csv` → `MC_Readings` — complete《廣韻》音韻地位與反切 per character, used to show every Guangyun reading rather than only the primary position.
 
 ## Cartographic Data Sources
 - **Standard China Administrative Boundaries (`public/geo/china_provinces.geojson`, `china_outline.geojson`, `china_ten_dash.geojson`)**: Compiled from Aliyun **DataV.GeoAtlas (`areas_v3`)** standard China administrative boundaries (34 provincial-level units including Hong Kong & Macau SARs, Taiwan Province, Hainan, standard national boundary, and ten-dash line).
