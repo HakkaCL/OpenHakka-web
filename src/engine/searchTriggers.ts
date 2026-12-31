@@ -1,18 +1,12 @@
-const HAN_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u;
-
 /**
- * Compute debounce delay (ms) before automatically expanding the centered Hero
- * into the docked Search Workspace.
+ * Compute debounce delay (ms) before expanding the centered Hero into the docked
+ * Search Workspace.
  *
  * - Empty or whitespace-only -> null (stay in Hero)
- * - 1+ CJK character -> 90ms (single Hanzi is already a meaningful morpheme)
- * - 2+ non-Hanzi characters (Latin/digits/pinyin) -> 140ms
- * - 1 single Latin letter/digit -> null (prevent jarring jump on first keystroke)
+ * - Any non-empty character (CJK, Latin, digits) -> 0 (animate immediately;
+ *   the 460ms underline glide + IME composition guard provide smooth buffering)
  */
 export function getHeroAutoSearchDelay(rawQuery: string): number | null {
-  const q = rawQuery.trim();
-  if (!q) return null;
-  if (HAN_RE.test(q)) return 90;
-  if (Array.from(q).length >= 2) return 140;
-  return null;
+  if (!rawQuery.trim()) return null;
+  return 0;
 }

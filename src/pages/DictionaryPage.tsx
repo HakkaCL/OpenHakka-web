@@ -183,6 +183,12 @@ export function DictionaryPage(props: Props) {
       clearUrlTimer();
       return;
     }
+    if (delay === 0) {
+      if (!isComposingRef.current) {
+        enterWorkspaceWithQuery(nextQuery, true);
+      }
+      return;
+    }
     searchTimerRef.current = window.setTimeout(() => {
       searchTimerRef.current = null;
       if (!isComposingRef.current) {
