@@ -270,9 +270,42 @@ input[type="search"]::-webkit-search-decoration {
   }
 }
 
+/* MapLibre cooperative gestures overlay: trap z-index locally & refine CJK legibility */
+.dialect-map-stage .maplibregl-cooperative-gesture-screen {
+  z-index: 30;
+  background: rgba(22, 21, 19, 0.34);
+  padding: 1rem;
+  font-family: var(--font-sans-cjk);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  transition: opacity 0.35s ease 0.45s;
+}
+
+.dialect-map-stage .maplibregl-cooperative-gesture-screen.maplibregl-show {
+  opacity: 1;
+  transition: opacity 0.08s ease-out;
+}
+
+.dialect-map-stage .maplibregl-cooperative-gesture-screen .maplibregl-desktop-message,
+.dialect-map-stage .maplibregl-cooperative-gesture-screen .maplibregl-mobile-message {
+  max-width: min(90%, 22rem);
+  border-radius: 9999px;
+  background: rgba(22, 21, 19, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f7f4ee;
+  padding: 0.5rem 1.05rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise {
     animation: fadeInReduced 120ms ease-out backwards;
+  }
+  .dialect-map-stage .maplibregl-cooperative-gesture-screen,
+  .dialect-map-stage .maplibregl-cooperative-gesture-screen.maplibregl-show {
+    transition-duration: 0.01ms;
   }
   html {
     scroll-behavior: auto;

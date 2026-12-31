@@ -8,13 +8,38 @@ import type {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Compass, Minus, Plus, Type, X } from "lucide-react";
-import type { CldfFormTuple, CldfVarietyMeta, NotationMode } from "../types";
+import type { CldfFormTuple, CldfVarietyMeta, Locale, NotationMode } from "../types";
 import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
 import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
 import { formatCldfReading } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
 
 const IPA_MODES = new Set<NotationMode>(["ipa", "ipa_narrow", "ipa_value", "ipa_chao"]);
+
+function getMapLibreLocale(locale: Locale): Record<string, string> {
+  if (locale === "en") {
+    return {
+      "Map.Title": "Dialect distribution map",
+      "CooperativeGesturesHandler.WindowsHelpText": "Use Ctrl + scroll to zoom the map",
+      "CooperativeGesturesHandler.MacHelpText": "Use ⌘ + scroll to zoom the map",
+      "CooperativeGesturesHandler.MobileHelpText": "Use two fingers to move the map",
+    };
+  }
+  if (locale === "zh-Hans") {
+    return {
+      "Map.Title": "方言分布地图",
+      "CooperativeGesturesHandler.WindowsHelpText": "按住 Ctrl 并滚动以缩放地图",
+      "CooperativeGesturesHandler.MacHelpText": "按住 ⌘ 并滚动以缩放地图",
+      "CooperativeGesturesHandler.MobileHelpText": "请用双指移动或缩放地图",
+    };
+  }
+  return {
+    "Map.Title": "方言分佈地圖",
+    "CooperativeGesturesHandler.WindowsHelpText": "按住 Ctrl 並滾動以縮放地圖",
+    "CooperativeGesturesHandler.MacHelpText": "按住 ⌘ 並滾動以縮放地圖",
+    "CooperativeGesturesHandler.MobileHelpText": "請用雙指移動或縮放地圖",
+  };
+}
 
 if (typeof window !== "undefined") {
   setWorkerUrl(new URL(maplibreWorkerUrl, window.location.origin).href);
@@ -655,6 +680,7 @@ export function DialectMicroMap({
         maxZoom: 11.5,
         attributionControl: false,
         cooperativeGestures: true,
+        locale: getMapLibreLocale(locale),
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
@@ -729,6 +755,26 @@ export function DialectMicroMap({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep MapLibre cooperative-gesture overlay strings & canvas aria-label synced on live locale switch
+  useEffect(() => {
+    const strings = getMapLibreLocale(locale);
+    const root = containerRef.current;
+    if (root) {
+      const desktopEl = root.querySelector(".maplibregl-desktop-message");
+      if (desktopEl) {
+        const isMac = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
+        desktopEl.textContent = isMac
+          ? strings["CooperativeGesturesHandler.MacHelpText"]
+          : strings["CooperativeGesturesHandler.WindowsHelpText"];
+      }
+      const mobileEl = root.querySelector(".maplibregl-mobile-message");
+      if (mobileEl) {
+        mobileEl.textContent = strings["CooperativeGesturesHandler.MobileHelpText"];
+      }
+    }
+    mapRef.current?.getCanvas()?.setAttribute("aria-label", strings["Map.Title"]);
+  }, [locale]);
 
   // Keep GeoJSON data, basemap theme & labels synced
   useEffect(() => {
@@ -842,14 +888,14 @@ export function DialectMicroMap({
         )}
       </p>
 
-      <div className="relative h-[380px] overflow-hidden rounded-xl border border-paper-border bg-paper sm:h-[440px]">
+      <div className="dialect-map-stage relative isolate z-0 h-[380px] overflow-hidden rounded-xl border border-paper-border bg-paper sm:h-[440px]">
         <div ref={containerRef} className="h-full w-full" />
 
         {/* Subtle Top-left Hint when nothing pinned */}
         {!pinned && (
           <div className="pointer-events-none absolute left-3 top-3 max-w-[calc(100%-24px)] truncate rounded-full border border-paper-border/80 bg-paper-elevated/90 px-2.5 py-1 text-[11px] text-ink-muted backdrop-blur-sm">
             <span className="sm:hidden">
-              {t("點擊圓點看詳情 · 雙指縮放", "点击圆点看详情 · 双指缩放", "Tap dot for details · Two-finger zoom")}
+              {t("點擊圓點看詳情 · 雙指拖動縮放", "点击圆点看详情 · 双指拖动缩放", "Tap dot · Two fingers to pan & zoom")}
             </span>
             <span className="hidden sm:inline">
               {t("可拖曳縮放 · 點擊圓點查看詳情（深邊圈含多讀）", "可拖拽缩放 · 点击圆点查看详情（深边圈含多读）", "Drag & zoom · Click dot (dark ring = multi-reading)")}
