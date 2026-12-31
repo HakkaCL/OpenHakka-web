@@ -78,12 +78,10 @@ npm run build:data        # 從公開來源下載並快取於 .cache/，生成 p
 npm run build:data:no-nc  # 排除 CC BY-NC-ND 認證詞彙分片（--skip-nc / OPENHAKKA_SKIP_NC=1）
 npm run dev               # 啟動本機開發伺服器（http://localhost:5173）
 npm run typecheck         # TypeScript 嚴格類型檢查
-npm test                  # Vitest 單元測試（78 項）
-npm run test:data         # 資料管線單元測試（簡繁顯示、異體關係）
+npm test                  # Vitest 單元測試
+npm run test:data         # 資料測試
 npm run build             # 產出 dist/ 並預渲染靜態 SEO 頁
 ```
-
-簡繁**顯示**使用 `scripts/vendor/opencc/` 的 OpenCC 詞典表（Apache-2.0）做詞組級消歧；`to-hakka` 的 `simp/trad` 查詢橋只用於檢索，不再反向充當簡體顯示表。CC-CEDICT 的純異體條目會生成獨立的 `v`（異體）欄位，與 `s`（簡體）、`t`（繁體）分開。簡→繁一對多時，`t` 保留首選形，`ts` 列出全部經 CC-CEDICT 傳統字頭證實的候選（如 `发 → 發、髮`；`钟 → 鍾、鐘`），字頁逐個渲染為獨立連結。
 
 生成於 `public/data/` 與 `.cache/` 的大型資料分片不提交至倉庫，本機與 CI 皆透過 `npm run build:data` 重新建置。
 
