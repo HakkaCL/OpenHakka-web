@@ -181,12 +181,13 @@ def parse_hakka_cert_ods(ods_path: Path, level: str, dialect: str) -> list[tuple
 
 # Public Domain historical dictionaries (from HakkaCL/Hakka-Historical-Dicts)
 # Merged into public/data/hist_lex/x000..x255.json (one source block per dictionary).
-HIST_LEX_SOURCES: tuple[tuple[str, str], ...] = (
-    ("rey1926", "data/rey1926/rey1926.json.gz"),
+HIST_LEX_SOURCES: tuple[tuple[str, str, str], ...] = (
+    ("rey1926", "data/rey1926/rey1926.json.gz", "v0.3.0"),
+    ("maciver1926", "data/maciver1926/maciver1926.json.gz", "v0.1.0"),
 )
 
 
-def _resolve_hist_lex_bundle(src_id: str, rel_path: str) -> Path | None:
+def _resolve_hist_lex_bundle(src_id: str, rel_path: str, version: str) -> Path | None:
     env_dir = os.environ.get("OPENHAKKA_HIST_LEX_DIR", "").strip()
     if env_dir:
         cand = Path(env_dir) / rel_path
@@ -198,7 +199,7 @@ def _resolve_hist_lex_bundle(src_id: str, rel_path: str) -> Path | None:
     try:
         return download_cached(
             gh_raw_url(REPOS["hist-dicts"], rel_path),
-            f"hist_lex_{src_id}_v0.3.0.json.gz",
+            f"hist_lex_{src_id}_{version}.json.gz",
             binary=True,
         )
     except Exception as exc:
@@ -218,8 +219,8 @@ def build_hist_lex_shards(
 
     merged: dict[str, list[dict[str, object]]] = defaultdict(list)
     loaded_sources: list[str] = []
-    for src_id, rel_path in HIST_LEX_SOURCES:
-        bundle_path = _resolve_hist_lex_bundle(src_id, rel_path)
+    for src_id, rel_path, version in HIST_LEX_SOURCES:
+        bundle_path = _resolve_hist_lex_bundle(src_id, rel_path, version)
         if bundle_path is None:
             continue
         payload = json.loads(gzip.decompress(bundle_path.read_bytes()).decode("utf-8"))

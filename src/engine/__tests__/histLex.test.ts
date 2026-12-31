@@ -129,4 +129,51 @@ describe("HistLex citation formatting, reading conversion, and loader", () => {
     expect(sense?.ex?.[0].dmg).toBe(true);
     expect(sense?.litEx?.[0].gZh).toBe("他阻礙天主的聖寵。");
   });
+
+  it("supports multi-source hist_lex entries combining rey1926 (fr) and maciver1926 (en)", async () => {
+    const sample = {
+      title: "發",
+      sources: [
+        {
+          src: "rey1926",
+          senses: [
+            { r: "Fât", hpp: "fad7", g: "Produire.", gZh: "產生。", l: "fr", p: 606 },
+          ],
+        },
+        {
+          src: "maciver1926",
+          senses: [
+            {
+              r: "Fat",
+              hpp: "fad7",
+              g: "To issue forth, put forth, to manifest.",
+              gZh: "發出，吐出，顯現。",
+              l: "en",
+              p: 107,
+              ex: [
+                { h: "發財", r: "fat tshôi", hpp: "fad7 coi2", g: "become rich.", gZh: "致富；發財。" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const b = padBucket(wordBucketIndex("發"));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith(`/data/hist_lex/x${b}.json`)) {
+        return new Response(JSON.stringify({ 發: sample }), { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const hit = await loadHistLexEntry("發");
+    expect(hit?.sources).toHaveLength(2);
+    expect(hit?.sources[0].src).toBe("rey1926");
+    expect(hit?.sources[0].senses[0].l).toBe("fr");
+    expect(hit?.sources[1].src).toBe("maciver1926");
+    expect(hit?.sources[1].senses[0].l).toBe("en");
+    expect(hit?.sources[1].senses[0].gZh).toBe("發出，吐出，顯現。");
+    expect(hit?.sources[1].senses[0].ex?.[0].gZh).toBe("致富；發財。");
+  });
 });
