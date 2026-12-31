@@ -1174,14 +1174,23 @@ export function CharDetailPage(props: Props) {
                     </td>
                     <td className="py-2.5 pr-4 font-ipa text-[15px] text-seal">
                       {list.length > 0 ? (
-                        list
-                          .map((r) =>
-                            formatHppSequence(r, props.notation, dm.slug, {
-                              nlFuzzy: props.nlFuzzy,
-                              toneValues: dm.toneValues,
-                            }),
-                          )
-                          .join(" · ")
+                        list.map((r, index) => {
+                          const readingMc = rec?.rmc?.[dm.slug]?.[index];
+                          return (
+                            <span key={`${r}-${index}`}>
+                              {index > 0 && " · "}
+                              {formatHppSequence(r, props.notation, dm.slug, {
+                                nlFuzzy: props.nlFuzzy,
+                                toneValues: dm.toneValues,
+                              })}
+                              {readingMc && (
+                                <span className="ml-1 font-serif text-[11px] text-ink-muted">
+                                  （{readingMc}）
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })
                       ) : (
                         <span className="text-ink-muted">—</span>
                       )}

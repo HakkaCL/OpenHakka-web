@@ -51,6 +51,15 @@ describe("unified omnibox search", () => {
     expect(res[0].headword).toBe("𠊎");
   });
 
+  it("carries every dialect reading for character results", () => {
+    const res = runUnifiedSearch("發", SAMPLE_WORDS, null, SAMPLE_CHARS, ST, {
+      type: "char",
+    });
+    const char = res.find((r) => r.kind === "char" && r.headword === "發");
+    expect(char?.charReadings?.huiyang).toEqual(["fad7", "bod7"]);
+    expect(char?.primaryHpp).toBe("fad7");
+  });
+
   it("ignores quoted cross-references in Chinese gloss snippets", () => {
     const res = runUnifiedSearch("發夢", SAMPLE_WORDS, null, SAMPLE_CHARS, ST);
     expect(res.some((r) => r.headword === "發夢")).toBe(true);
@@ -77,6 +86,16 @@ describe("SearchIndex incremental indexing and helpers", () => {
     const filtered = idx.search("ngai2", { dialectBit: 64 });
     expect(filtered[0].headword).toBe("𠊎兜");
     expect(idx.search("發夢", { dialectBit: 64, type: "word" })).toEqual([]);
+  });
+
+  it("keeps all readings in character sidebar previews", () => {
+    const idx = new SearchIndex();
+    idx.setCoreChars(SAMPLE_CHARS);
+    const results = idx.search("發", { type: "char" });
+    const sidebar = idx.computeSidebarChars("發", results, "huiyang");
+    const preview = sidebar.find((c) => c.ch === "發");
+    expect(preview?.hpps).toEqual(["fad7", "bod7"]);
+    expect(preview?.hpp).toBe("fad7");
   });
 
   it("supports space-stripped pinyin, sidebar char previews, getChar, and Top-K limits", () => {

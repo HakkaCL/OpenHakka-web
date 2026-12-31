@@ -108,6 +108,8 @@ export interface CharRecord {
   /** Additional Guangyun positions and their 反切 (primary excluded) */
   mce?: [string, string][];
   r?: Record<string, string[]>;
+  /** Per-dialect Guangyun position aligned to each reading in `r` */
+  rmc?: Record<string, string[]>;
   s?: string;
   /** Preferred Traditional form (first item of `ts` when `ts` is present) */
   t?: string;

@@ -8,6 +8,10 @@ export interface SearchResultItem {
   headword: string;
   simp: string;
   primaryHpp: string;
+  /** All readings per dialect for character results (not set for words). */
+  charReadings?: Record<string, string[]>;
+  /** Guangyun position aligned to each character reading, parallel to charReadings */
+  charReadingMc?: Record<string, string[]>;
   dialectMask: number;
   dialectCount: number;
   grade: QualityGrade;
@@ -27,6 +31,8 @@ export interface SearchFilters {
 export interface SidebarCharPreview {
   ch: string;
   hpp: string;
+  hpps?: string[];
+  hppMc?: string[];
   mc?: string;
   zh?: string;
   en?: string;
@@ -612,6 +618,8 @@ export class SearchIndex {
             headword: ch,
             simp: rec.s ?? "",
             primaryHpp: hyP,
+            charReadings: readings,
+            charReadingMc: rec.rmc ?? {},
             dialectMask: dMask,
             dialectCount: dialectKeys.length,
             grade: charGrade,
@@ -657,6 +665,8 @@ export class SearchIndex {
           headword: ch,
           simp: rec.s ?? "",
           primaryHpp: best.hpp,
+          charReadings: rec.r ?? {},
+          charReadingMc: rec.rmc ?? {},
           dialectMask: best.dMask,
           dialectCount: dc,
           grade: charGrade,
@@ -926,10 +936,20 @@ export class SearchIndex {
       const rec = this.coreChars[ch];
       if (!rec) return;
       seen.add(ch);
+      const sourceDialect = rec.r?.[activeDialect] ? activeDialect : "huiyang";
+      const readings = rec.r?.[sourceDialect] ?? [];
+      const alignedMc = rec.rmc?.[sourceDialect] ?? [];
+      const mcPositions = alignedMc.some(Boolean)
+        ? alignedMc
+        : rec.mc
+          ? [rec.mc, ...(rec.mce ?? []).map(([position]) => position)]
+          : [];
       list.push({
         ch,
-        hpp: rec.r?.[activeDialect]?.[0] ?? rec.r?.huiyang?.[0] ?? "",
-        mc: rec.mc,
+        hpp: readings[0] ?? "",
+        hpps: readings,
+        hppMc: rec.rmc?.[sourceDialect] ?? [],
+        mc: mcPositions.filter(Boolean).join(" · "),
         zh: rec.zh,
         en: rec.en,
         grade: rec.g,

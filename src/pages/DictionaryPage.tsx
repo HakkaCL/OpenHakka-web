@@ -367,12 +367,39 @@ export function DictionaryPage(props: Props) {
       toneValues: dm?.toneValues,
     });
   };
-  const formatResultPron = (item: SearchResultItem) => {
+  const resultReadingInfo = (item: SearchResultItem) => {
     const matchedDialect =
       dialectFilter !== "ALL" && (item.dialectMask & (dialectBit ?? 0)) !== 0
         ? dialectFilter
         : "huiyang";
-    return formatPronForDialect(item.primaryHpp, matchedDialect);
+    const matchedReadings = item.charReadings?.[matchedDialect];
+    const fallbackReadings =
+      item.kind === "char" ? item.charReadings?.huiyang : undefined;
+    const dialect = matchedReadings?.length
+      ? matchedDialect
+      : fallbackReadings?.length
+        ? "huiyang"
+        : matchedDialect;
+    const readings =
+      matchedReadings ??
+      fallbackReadings ??
+      (item.primaryHpp ? [item.primaryHpp] : []);
+    const readingMc = item.charReadingMc?.[dialect] ?? [];
+    return { dialect, readings, readingMc };
+  };
+  const formatResultPron = (item: SearchResultItem) => {
+    const { dialect, readings } = resultReadingInfo(item);
+    return readings.map((hpp) => formatPronForDialect(hpp, dialect)).join(" · ");
+  };
+  const formatResultPronTitle = (item: SearchResultItem) => {
+    const { dialect, readings, readingMc } = resultReadingInfo(item);
+    if (!readingMc.some(Boolean)) return undefined;
+    return readings
+      .map((hpp, index) => {
+        const display = formatPronForDialect(hpp, dialect);
+        return readingMc[index] ? `${display} → ${readingMc[index]}` : display;
+      })
+      .join(" · ");
   };
 
   const hasActiveQuery = activeQuery.trim().length > 0;
@@ -975,7 +1002,10 @@ export function DictionaryPage(props: Props) {
                       <span className="font-serif text-4xl font-normal text-ink transition-colors group-hover:text-seal">
                         {item.headword}
                       </span>
-                      <span className="font-ipa text-[13px] text-seal">
+                      <span
+                        className="font-ipa text-[13px] text-seal"
+                        title={formatResultPronTitle(item)}
+                      >
                         {formatResultPron(item)}
                       </span>
                     </div>
@@ -1154,11 +1184,45 @@ export function DictionaryPage(props: Props) {
                     </span>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-baseline gap-2">
-                        {c.hpp && (
-                          <span className="font-ipa text-[13px] font-medium text-seal">
-                            {formatPronForDialect(c.hpp, props.activeDialect)}
-                          </span>
-                        )}
+                        {(() => {
+                          const readings =
+                            c.hpps && c.hpps.length > 0
+                              ? c.hpps
+                              : c.hpp
+                                ? [c.hpp]
+                                : [];
+                          if (readings.length === 0) return null;
+                          const readingMc =
+                            c.hppMc && c.hppMc.length === readings.length
+                              ? c.hppMc
+                              : [];
+                          return (
+                            <span
+                              className="font-ipa text-[13px] font-medium text-seal"
+                              title={
+                                readingMc.some(Boolean)
+                                  ? readings
+                                      .map((hpp, index) => {
+                                        const display = formatPronForDialect(
+                                          hpp,
+                                          props.activeDialect,
+                                        );
+                                        return readingMc[index]
+                                          ? `${display} → ${readingMc[index]}`
+                                          : display;
+                                      })
+                                      .join(" · ")
+                                  : undefined
+                              }
+                            >
+                              {readings
+                                .map((hpp) =>
+                                  formatPronForDialect(hpp, props.activeDialect),
+                                )
+                                .join(" · ")}
+                            </span>
+                          );
+                        })()}
                         {c.mc && (
                           <span className="truncate text-[11px] text-ink-muted">{c.mc}</span>
                         )}

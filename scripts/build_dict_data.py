@@ -1286,6 +1286,43 @@ def parse_cldf_mc_readings(raw: str) -> list[list[str]]:
     return readings
 
 
+def align_mc_to_readings(
+    hpps: list[str],
+    cldf_forms: list[tuple[int, str, str]],
+) -> list[str]:
+    """Align each site HPP reading to a CLDF per-form MC position.
+
+    CLDF forms carry the tone class and aligned Guangyun position for each
+    lect-specific reading.  The site's core-char tables are usually a subset of
+    those forms, so we match tone classes as an ordered subsequence.
+    """
+    if not hpps:
+        return []
+    if not cldf_forms:
+        return [""] * len(hpps)
+    site_tones = [
+        match.group(1) if (match := re.search(r"(\d+)$", hpp.strip())) else ""
+        for hpp in hpps
+    ]
+    cldf_tones = [tone for _, tone, _ in cldf_forms]
+    if len(site_tones) == len(cldf_tones) and all(
+        a == b or not a or not b for a, b in zip(site_tones, cldf_tones)
+    ):
+        return [mc for _, _, mc in cldf_forms]
+    indices: list[int] = []
+    start = 0
+    for tone in site_tones:
+        if not tone:
+            return [""] * len(hpps)
+        try:
+            index = cldf_tones.index(tone, start)
+        except ValueError:
+            return [""] * len(hpps)
+        indices.append(index)
+        start = index + 1
+    return [cldf_forms[index][2] for index in indices]
+
+
 EX_NON_HAKKA_TAGS = {
     "Cantonese", "Mandarin", "Min-Nan", "Min-Dong", "Wu", "Teochew", "Hokkien",
     "Taishanese", "Gan", "Xiang", "Jin", "Hong-Kong", "Taiwanese", "Sichuanese",
@@ -1653,15 +1690,15 @@ def main(argv: list[str] | None = None) -> None:
     cldf_forms_p = CACHE_DIR / "cldf_forms.csv"
     if not cldf_forms_p.exists():
         tar_p = download_cached(
-            "https://github.com/HakkaCL/Hakka-CLDF/releases/download/v0.1.1/hakka-cldf-v0.1.1-cldf.tar.gz",
-            "hakka-cldf-v0.1.1-cldf.tar.gz",
+            "https://github.com/HakkaCL/Hakka-CLDF/releases/download/v0.1.2/hakka-cldf-v0.1.2-cldf.tar.gz",
+            "hakka-cldf-v0.1.2-cldf.tar.gz",
             binary=True,
         )
-        print("  [extract] Extracting forms.csv from hakka-cldf-v0.1.1-cldf.tar.gz...", flush=True)
+        print("  [extract] Extracting forms.csv from hakka-cldf-v0.1.2-cldf.tar.gz...", flush=True)
         with tarfile.open(tar_p, "r:gz") as tf:
             member = next((m for m in tf.getmembers() if m.name.endswith("wordlist/forms.csv")), None)
             if member is None:
-                raise RuntimeError("wordlist/forms.csv not found inside hakka-cldf-v0.1.1-cldf.tar.gz")
+                raise RuntimeError("wordlist/forms.csv not found inside hakka-cldf-v0.1.2-cldf.tar.gz")
             extracted = tf.extractfile(member)
             assert extracted is not None
             cldf_forms_p.write_bytes(extracted.read())
@@ -1716,11 +1753,16 @@ def main(argv: list[str] | None = None) -> None:
             chars_meta[ch] = meta
 
     cldf_buckets: list[dict[str, list[list[object]]]] = [defaultdict(list) for _ in range(NUM_BUCKETS)]
+    core_dialect_slugs = {str(d["slug"]) for d in CORE_DIALECTS}
+    cldf_form_mc: dict[str, dict[str, list[tuple[int, str, str]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
     form_rows = 0
     with cldf_forms_p.open(encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             ch = param_id_to_char.get(row.get("Parameter_ID", "").strip())
-            lidx = lang_id_to_idx.get(row.get("Language_ID", "").strip())
+            lang_id = row.get("Language_ID", "").strip()
+            lidx = lang_id_to_idx.get(lang_id)
             if ch is None or lidx is None:
                 continue
             raw_val = (row.get("Value") or row.get("Form") or "").strip()
@@ -1729,7 +1771,20 @@ def main(argv: list[str] | None = None) -> None:
                 continue
             bidx = ord(ch) % NUM_BUCKETS
             cldf_buckets[bidx][ch].append([lidx, raw_val, ipa_val])
+            if lang_id in core_dialect_slugs:
+                seq_text = row.get("ID", "").rsplit("_", 1)[-1]
+                if seq_text.isdigit():
+                    cldf_form_mc[lang_id][ch].append(
+                        (
+                            int(seq_text),
+                            row.get("Tone_Class", "").strip(),
+                            row.get("MC_Pos", "").strip(),
+                        )
+                    )
             form_rows += 1
+    for by_char in cldf_form_mc.values():
+        for rows in by_char.values():
+            rows.sort(key=lambda item: item[0])
     print(f"  [cldf] {len(cldf_langs)} varieties, {len(param_id_to_char):,} chars, {form_rows:,} forms.", flush=True)
 
     # 5. Fetch CC-CEDICT + kaikki.org Chinese JSONL.gz
@@ -2179,6 +2234,16 @@ def main(argv: list[str] | None = None) -> None:
             rec["mp"] = meta["mcParts"]
         if readings:
             rec["r"] = readings
+            reading_mc: dict[str, list[str]] = {}
+            for slug, hpps in readings.items():
+                forms_for_char = cldf_form_mc.get(slug, {}).get(ch)
+                if not forms_for_char:
+                    continue
+                aligned = align_mc_to_readings(hpps, forms_for_char)
+                if any(aligned):
+                    reading_mc[slug] = aligned
+            if reading_mc:
+                rec["rmc"] = reading_mc
         mc_readings = meta.get("mcReadings")
         if rec.get("mc") and isinstance(mc_readings, list) and mc_readings:
             primary_mc = str(rec["mc"])
