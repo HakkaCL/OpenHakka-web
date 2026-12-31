@@ -3,6 +3,7 @@ import {
   applyNlFuzzy,
   describeReadingTones,
   formatCldfReading,
+  formatFormTone,
   formatHakkaCertReading,
   formatHppSequence,
   formatHppSyllable,
@@ -273,5 +274,15 @@ describe("phonology engine", () => {
       "fɑ7",
     );
     expect(formatCldfReading("???", "", huiyang, "hpp")).toBe("???");
+  });
+
+  it("formats one form's citation tone without deduplicating readings", () => {
+    expect(formatFormTone("1", "44", {}, "zh-Hant")).toBe("陰平 44");
+    expect(formatFormTone("5", "53", { "5": "53" }, "zh-Hant")).toBe("去聲 53");
+    expect(
+      formatFormTone("5", "54", { "5": "54", "6": "21" }, "zh-Hant"),
+    ).toBe("陰去 54");
+    expect(formatFormTone("3", "31", {}, "zh-Hans")).toBe("上声 31");
+    expect(formatFormTone("", "5", {}, "zh-Hant")).toBe("5");
   });
 });

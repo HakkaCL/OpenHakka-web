@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharRecord } from "../../types";
-import { parseMcPosition } from "../mcPosition";
+import { parseMcPosition, sortMcEntries } from "../mcPosition";
 
 const fsSpec = "node:" + "fs";
 const { readFileSync } = (await import(/* @vite-ignore */ fsSpec)) as {
@@ -33,5 +33,22 @@ describe("Guangyun position parser", () => {
   it("rejects non-Guangyun strings", () => {
     expect(parseMcPosition("")).toBeNull();
     expect(parseMcPosition("foo")).toBeNull();
+  });
+
+  it("orders positions by tone without depending on variety order", () => {
+    const positions = [
+      { position: "見開二肴去", order: 1 },
+      { position: "透開四青平", order: 2 },
+      { position: "疑開三B真上", order: 3 },
+      { position: "見開二肴平", order: 4 },
+      { position: "見開二肴入", order: 5 },
+    ];
+    expect(sortMcEntries(positions).map((entry) => entry.position)).toEqual([
+      "透開四青平",
+      "見開二肴平",
+      "疑開三B真上",
+      "見開二肴去",
+      "見開二肴入",
+    ]);
   });
 });

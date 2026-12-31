@@ -41,6 +41,7 @@ export interface CldfVarietyMeta {
   year: number | null;
   isHist: boolean;
   isShe: boolean;
+  toneValues?: Record<string, string>;
 }
 
 export interface FeaturedWordPreview {
@@ -188,7 +189,21 @@ export type SearchRow = [
   string?,
 ];
 
-export type CldfFormTuple = [number, string, string]; // [langIdx, value, ipa]
+/**
+ * A CLDF form as shipped in the character buckets.
+ * [language index, value, form, MC position, tone class, tone contour,
+ *  source, license]
+ */
+export type CldfFormTuple = [
+  number,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+];
 
 export interface AnnotatorLexicon {
   dialect: string;

@@ -55,3 +55,21 @@ export function parseMcPosition(position: string): McParts | null {
     tone,
   ];
 }
+
+const TONE_ORDER: Record<string, number> = {
+  平: 0,
+  上: 1,
+  去: 2,
+  入: 3,
+};
+
+/**
+ * Give every Guangyun position in a character a stable, lect-independent
+ * order. Positions in the same tone retain their source order.
+ */
+export function sortMcEntries<T extends { position: string }>(entries: T[]): T[] {
+  return entries
+    .map((entry, index) => ({ entry, index, tone: TONE_ORDER[entry.position.slice(-1)] ?? 9 }))
+    .sort((a, b) => a.tone - b.tone || a.index - b.index)
+    .map(({ entry }) => entry);
+}

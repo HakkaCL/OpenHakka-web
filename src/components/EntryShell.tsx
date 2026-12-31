@@ -292,7 +292,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
         <NotationPills notation={props.notation} setNotation={props.setNotation} />
       </div>
 
-      {/* Single-line macro-hub dialect quick-glance strip (auto-hidden when #dialects is adjacent) */}
+      {/* Single-line macro-hub dialect quick-glance strip */}
       {!props.hideDialectStrip && props.dialectChips.length > 0 && (() => {
         const { visible, total, hasMore } = selectMacroDialectChips(
           props.dialectChips,

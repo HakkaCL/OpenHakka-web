@@ -11,7 +11,7 @@ import { Compass, Minus, Plus, Type, X } from "lucide-react";
 import type { CldfFormTuple, CldfVarietyMeta, Locale, NotationMode } from "../types";
 import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
 import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
-import { formatCldfReading } from "../engine/phonology";
+import { formatCldfReading, formatFormTone } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
 import { btnClass, iconBtnClass, underlineTabClass } from "./ui/controls";
 
@@ -300,10 +300,20 @@ function renderReadingSprite(text: string, dark: boolean) {
   return { width: w, height: h, data: new Uint8Array(img.data.buffer) };
 }
 
+interface MapFormDatum {
+  val: string;
+  ipa: string;
+  mc: string;
+  toneClass: string;
+  toneContour: string;
+  source: string;
+  license: string;
+}
+
 interface PointDatum {
   lidx: number;
   v: CldfVarietyMeta;
-  allForms: Array<{ val: string; ipa: string; display: string }>;
+  allForms: Array<MapFormDatum & { display: string }>;
   buckets: string[];
   primaryBucket: string;
   color: string;
@@ -324,6 +334,8 @@ interface Props {
   onActiveBucketChange?: (bucket: string | null) => void;
   onSelectVariety?: (name: string) => void;
   focusRequest?: { lidx: number; seq: number } | null;
+  mcFilter?: string | null;
+  mcKeys?: ReadonlyMap<string, string>;
 }
 
 export function DialectMicroMap({
@@ -338,6 +350,8 @@ export function DialectMicroMap({
   onActiveBucketChange,
   onSelectVariety,
   focusRequest,
+  mcFilter,
+  mcKeys,
 }: Props) {
   const { locale, t: msgs } = useI18n();
   const announce = useAnnounce();
@@ -377,16 +391,25 @@ export function DialectMicroMap({
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
 
   const { points, legend, pointsByLidx, totalUniqueVarieties, totalDedupedReadings } = useMemo(() => {
-    const byLang = new Map<number, Array<{ val: string; ipa: string }>>();
+    const byLang = new Map<number, MapFormDatum[]>();
     const seenPair = new Map<number, Set<string>>();
     let dedupedTotal = 0;
-    for (const [lidx, val, ipa] of forms) {
+    for (const [
+      lidx,
+      val,
+      ipa,
+      mc,
+      toneClass,
+      toneContour,
+      source,
+      license,
+    ] of forms) {
       let set = seenPair.get(lidx);
       if (!set) {
         set = new Set();
         seenPair.set(lidx, set);
       }
-      const key = `${val}\0${ipa}`;
+      const key = `${val}\0${ipa}\0${mc}\0${toneClass}\0${toneContour}`;
       if (set.has(key)) continue;
       set.add(key);
       dedupedTotal += 1;
@@ -395,7 +418,7 @@ export function DialectMicroMap({
         arr = [];
         byLang.set(lidx, arr);
       }
-      arr.push({ val, ipa });
+      arr.push({ val, ipa, mc, toneClass, toneContour, source, license });
     }
 
     const bucketCounts = new Map<string, number>();
@@ -427,7 +450,12 @@ export function DialectMicroMap({
       if (!v || v.lat == null || v.lng == null) continue;
       const buckets = bucketsByLang.get(lidx) ?? ["∅"];
       const primaryBucket = buckets[0];
-      const formattedList = list.map((item) => ({
+      const mcOrder = (mc: string) => {
+        const key = mc ? mcKeys?.get(mc) : undefined;
+        return key ? key.charCodeAt(0) : 999;
+      };
+      const orderedList = [...list].sort((a, b) => mcOrder(a.mc) - mcOrder(b.mc));
+      const formattedList = orderedList.map((item) => ({
         ...item,
         display: formatCldfReading(item.val, item.ipa, v, notation, nlFuzzy),
       }));
@@ -467,7 +495,7 @@ export function DialectMicroMap({
         color: colorOf.get(b) ?? (dark ? "#96a8b8" : "#556673"),
       })),
     };
-  }, [varieties, forms, colorMode, locale, notation, nlFuzzy, dark]);
+  }, [varieties, forms, colorMode, locale, notation, nlFuzzy, dark, mcKeys]);
 
   const pinned = pinnedLidx != null ? (pointsByLidx.get(pinnedLidx) ?? null) : null;
   const hoverDatum = hoverInfo != null ? (pointsByLidx.get(hoverInfo.lidx) ?? null) : null;
@@ -580,7 +608,9 @@ export function DialectMicroMap({
       // 3. Dialect points GeoJSON source
       const legendColorMap = new Map(legend.map((item) => [item.label, item.color]));
       const features = points.map((pt) => {
-        const matchesFilter = activeBucket === null || pt.buckets.includes(activeBucket);
+        const matchesMc = !mcFilter || pt.allForms.some((form) => form.mc === mcFilter);
+        const matchesFilter =
+          matchesMc && (activeBucket === null || pt.buckets.includes(activeBucket));
         const isPinned = pinnedLidx === pt.lidx;
         const displayColor =
           activeBucket !== null && matchesFilter
@@ -673,7 +703,7 @@ export function DialectMicroMap({
         );
       }
     },
-    [points, legend, dark, locale, showLabels, activeBucket, pinnedLidx],
+    [points, legend, dark, locale, showLabels, activeBucket, pinnedLidx, mcFilter],
   );
 
   const syncRef = useRef(syncOverlays);
@@ -993,14 +1023,39 @@ export function DialectMicroMap({
               {pinned.allForms.map((f, idx) => {
                 const rawRef = !IPA_MODES.has(notation) ? f.val || f.ipa : f.ipa;
                 const showRef = Boolean(rawRef) && rawRef !== f.display;
+                const mcKey = f.mc ? mcKeys?.get(f.mc) : undefined;
+                const tone = formatFormTone(
+                  f.toneClass,
+                  f.toneContour,
+                  pinned.v.toneValues ?? {},
+                  locale,
+                );
+                const provenance = [f.source, f.license].filter(Boolean).join(" · ");
                 return (
-                  <div key={`${f.val}-${f.ipa}-${idx}`} className="flex items-baseline justify-between gap-2">
-                    <span className="font-ipa text-[15px] font-semibold text-seal">
-                      {f.display}
-                    </span>
-                    {showRef && (
-                      <span className="font-ipa text-[11px] text-ink-muted">/{rawRef}/</span>
-                    )}
+                  <div
+                    key={`${f.val}-${f.ipa}-${f.mc}-${idx}`}
+                    title={provenance || undefined}
+                    className="space-y-0.5"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-ipa text-[15px] font-semibold text-seal">
+                        {f.display}
+                      </span>
+                      {showRef && (
+                        <span className="font-ipa text-[11px] text-ink-muted">/{rawRef}/</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[10px] text-ink-muted">
+                      {f.mc ? (
+                        <span>
+                          {mcKey && <span className="font-mono text-seal">{mcKey}</span>}{" "}
+                          <span className="font-serif">{f.mc}</span>
+                        </span>
+                      ) : (
+                        <span>{t("未對齊", "未对齐", "Unaligned")}</span>
+                      )}
+                      {tone && <span>{tone}</span>}
+                    </div>
                   </div>
                 );
               })}
@@ -1141,12 +1196,37 @@ export function DialectMicroMap({
             {pinned.allForms.map((f, idx) => {
               const rawRef = !IPA_MODES.has(notation) ? f.val || f.ipa : f.ipa;
               const showRef = Boolean(rawRef) && rawRef !== f.display;
+              const mcKey = f.mc ? mcKeys?.get(f.mc) : undefined;
+              const tone = formatFormTone(
+                f.toneClass,
+                f.toneContour,
+                pinned.v.toneValues ?? {},
+                locale,
+              );
+              const provenance = [f.source, f.license].filter(Boolean).join(" · ");
               return (
-                <div key={`m-${f.val}-${f.ipa}-${idx}`} className="flex items-baseline justify-between gap-2">
-                  <span className="font-ipa text-[15px] font-semibold text-seal">{f.display}</span>
-                  {showRef && (
-                    <span className="font-ipa text-[11px] text-ink-muted">/{rawRef}/</span>
-                  )}
+                <div
+                  key={`m-${f.val}-${f.ipa}-${f.mc}-${idx}`}
+                  title={provenance || undefined}
+                  className="space-y-0.5"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-ipa text-[15px] font-semibold text-seal">{f.display}</span>
+                    {showRef && (
+                      <span className="font-ipa text-[11px] text-ink-muted">/{rawRef}/</span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[10px] text-ink-muted">
+                    {f.mc ? (
+                      <span>
+                        {mcKey && <span className="font-mono text-seal">{mcKey}</span>}{" "}
+                        <span className="font-serif">{f.mc}</span>
+                      </span>
+                    ) : (
+                      <span>{t("未對齊", "未对齐", "Unaligned")}</span>
+                    )}
+                    {tone && <span>{tone}</span>}
+                  </div>
                 </div>
               );
             })}

@@ -1713,6 +1713,18 @@ def main(argv: list[str] | None = None) -> None:
             lat = float(row["Latitude"]) if row.get("Latitude") else None
             lng = float(row["Longitude"]) if row.get("Longitude") else None
             year = int(row["Year"]) if row.get("Year", "").isdigit() else None
+            tone_values: dict[str, str] = {}
+            if row.get("Tones_JSON", "").strip():
+                try:
+                    raw_tones = json.loads(row["Tones_JSON"])
+                    if isinstance(raw_tones, dict):
+                        tone_values = {
+                            str(k): str(v.get("value", ""))
+                            for k, v in raw_tones.items()
+                            if isinstance(v, dict)
+                        }
+                except json.JSONDecodeError:
+                    tone_values = {}
             cldf_langs.append(
                 {
                     "id": lid,
@@ -1725,6 +1737,7 @@ def main(argv: list[str] | None = None) -> None:
                     "year": year,
                     "isHist": row.get("Is_Historical") == "1",
                     "isShe": row.get("Is_She") == "1",
+                    "toneValues": tone_values,
                 }
             )
 
@@ -1771,7 +1784,18 @@ def main(argv: list[str] | None = None) -> None:
             if not raw_val and not ipa_val:
                 continue
             bidx = ord(ch) % NUM_BUCKETS
-            cldf_buckets[bidx][ch].append([lidx, raw_val, ipa_val])
+            cldf_buckets[bidx][ch].append(
+                [
+                    lidx,
+                    raw_val,
+                    ipa_val,
+                    (row.get("MC_Pos") or "").strip(),
+                    (row.get("Tone_Class") or "").strip(),
+                    (row.get("Tone_Contour") or "").strip(),
+                    (row.get("Source") or "").strip(),
+                    (row.get("Provenance_License") or "").strip(),
+                ]
+            )
             if lang_id in core_dialect_slugs:
                 seq_text = row.get("ID", "").rsplit("_", 1)[-1]
                 if seq_text.isdigit():

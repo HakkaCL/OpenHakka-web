@@ -10,6 +10,7 @@ import type {
   Manifest,
   MoeEntry,
   NotationMode,
+  Locale,
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
 import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
@@ -26,18 +27,13 @@ import {
 import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
 import { searchClient } from "../engine/searchClient";
 import {
-  describeReadingTones,
+  formatFormTone,
   formatCldfReading,
   formatHppSequence,
-  stripTone,
 } from "../engine/phonology";
 import { generateHakkaVariants } from "../engine/variants";
-import { parseMcPosition } from "../engine/mcPosition";
-import {
-  loadShowMcAlignment,
-  saveShowMcAlignment,
-} from "../engine/userStorage";
-import { formatDialectName, formatDialectNote } from "../i18n/dialectName";
+import { parseMcPosition, sortMcEntries } from "../engine/mcPosition";
+import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "../components/DictSourceBlock";
 import { EntryLayout, EntryMasthead, type EntryTocItem } from "../components/EntryShell";
@@ -72,13 +68,54 @@ type SubgroupFilter = "all" | "core" | "yuetai" | "tingzhou" | "taiwan" | "islan
 interface GroupedVariety {
   lidx: number;
   v: CldfVarietyMeta;
-  readings: Array<{ val: string; ipa: string; display: string }>;
+  readings: Array<{
+    val: string;
+    ipa: string;
+    display: string;
+    mc: string;
+    toneClass: string;
+    toneContour: string;
+    source: string;
+    license: string;
+  }>;
   hasCoords: boolean;
+}
+
+type GroupedReading = GroupedVariety["readings"][number];
+
+function ReadingLine({
+  reading,
+  variety,
+  locale,
+}: {
+  reading: GroupedReading;
+  variety: CldfVarietyMeta;
+  locale: Locale;
+}) {
+  const tone = formatFormTone(
+    reading.toneClass,
+    reading.toneContour,
+    variety.toneValues ?? {},
+    locale,
+  );
+  const provenance = [reading.source, reading.license].filter(Boolean).join(" · ");
+  return (
+    <span
+      title={provenance || undefined}
+      className="inline-flex flex-wrap items-baseline gap-x-1.5"
+    >
+      <span className="whitespace-nowrap font-ipa text-[13px] font-medium text-seal">
+        {reading.display}
+      </span>
+      {tone && (
+        <span className="whitespace-nowrap text-[11px] text-ink-muted">{tone}</span>
+      )}
+    </span>
+  );
 }
 
 const INITIAL_CLDF_COUNT = 20;
 const LABIAL_INITIALS = new Set(["幫", "滂", "並", "明"]);
-const IPA_MODES = new Set<NotationMode>(["ipa", "ipa_narrow", "ipa_value", "ipa_chao"]);
 
 const VARIETY_NORM_MAP: Record<string, string> = {
   畬: "畲",
@@ -164,8 +201,6 @@ export function CharDetailPage(props: Props) {
   const [mapColorMode, setMapColorMode] = useState<MapColorMode>("initial");
   const [mapActiveBucket, setMapActiveBucket] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ lidx: number; seq: number } | null>(null);
-  const [showMcAlignment, setShowMcAlignment] = useState(() => loadShowMcAlignment());
-  const [mcDetail, setMcDetail] = useState<{ slug: string; index: number } | null>(null);
   const [highlightMc, setHighlightMc] = useState<string | null>(null);
   const mapSectionRef = useRef<HTMLElement>(null);
 
@@ -173,7 +208,6 @@ export function CharDetailPage(props: Props) {
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
 
   useEffect(() => {
-    setMcDetail(null);
     setHighlightMc(null);
   }, [props.char]);
 
@@ -341,23 +375,14 @@ export function CharDetailPage(props: Props) {
       .slice(0, 6);
   }, [props.char, rec?.s, rec?.v, tradForms]);
 
-  const showIpaContrast = !IPA_MODES.has(props.notation);
-
-  const { presentDialects, attestedChips, missingDialects } = useMemo(() => {
-    const present: typeof props.manifest.dialects = [];
+  const attestedChips = useMemo(() => {
     const attested: typeof props.manifest.dialects = [];
-    const missing: typeof props.manifest.dialects = [];
     for (const dm of props.manifest.dialects) {
       const list = rec?.r?.[dm.slug] ?? [];
       if (list.length > 0) attested.push(dm);
-      if (list.length > 0 || dm.slug === props.activeDialect) {
-        present.push(dm);
-      } else {
-        missing.push(dm);
-      }
     }
-    return { presentDialects: present, attestedChips: attested, missingDialects: missing };
-  }, [props.manifest.dialects, rec?.r, props.activeDialect]);
+    return attested;
+  }, [props.manifest.dialects, rec?.r]);
 
   const charGlosses: GlossSource[] = useMemo(() => {
     if (!rec || (!rec.zh && !rec.en)) return [];
@@ -378,7 +403,7 @@ export function CharDetailPage(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec?.g, rec?.zh, rec?.en, rec?.pos, rec?.reg, locale]);
 
-  const { primaryGlosses, secondaryGlosses, isEnOnlyView, hasSubstantiveGloss } =
+  const { primaryGlosses, secondaryGlosses, isEnOnlyView } =
     resolveGlossLayers({
       glosses: charGlosses,
       moeEntry,
@@ -429,7 +454,16 @@ export function CharDetailPage(props: Props) {
   const groupedVarieties = useMemo(() => {
     const map = new Map<number, GroupedVariety>();
     const seenPair = new Map<number, Set<string>>();
-    for (const [lidx, val, ipa] of cldfForms) {
+    for (const [
+      lidx,
+      val,
+      ipa,
+      mc,
+      toneClass,
+      toneContour,
+      source,
+      license,
+    ] of cldfForms) {
       const v = props.manifest.cldfVarieties[lidx];
       if (!v) continue;
       let pairSet = seenPair.get(lidx);
@@ -437,7 +471,7 @@ export function CharDetailPage(props: Props) {
         pairSet = new Set();
         seenPair.set(lidx, pairSet);
       }
-      const key = `${val}\0${ipa}`;
+      const key = `${val}\0${ipa}\0${mc}\0${toneClass}\0${toneContour}`;
       if (pairSet.has(key)) continue;
       pairSet.add(key);
 
@@ -450,6 +484,11 @@ export function CharDetailPage(props: Props) {
         val,
         ipa,
         display: formatCldfReading(val, ipa, v, props.notation, props.nlFuzzy),
+        mc,
+        toneClass,
+        toneContour,
+        source,
+        license,
       });
     }
     return [...map.values()];
@@ -465,6 +504,10 @@ export function CharDetailPage(props: Props) {
     }
     return collapseTemporalVarieties(groupedVarieties);
   }, [groupedVarieties, explicitYearSearch]);
+  const missingCoreDialects = useMemo(() => {
+    const presentIds = new Set(groupedVarieties.map((group) => group.v.id));
+    return props.manifest.dialects.filter((dialect) => !presentIds.has(dialect.cldfId));
+  }, [groupedVarieties, props.manifest.dialects]);
 
   const subgroupCounts = useMemo(() => {
     const keys: SubgroupFilter[] = ["all", "core", "yuetai", "tingzhou", "taiwan", "island", "hist", "she"];
@@ -487,10 +530,15 @@ export function CharDetailPage(props: Props) {
       { key: "she", label: l("畬話", "畲话", "She") },
     ] satisfies Array<{ key: SubgroupFilter; label: string }>
   ).filter((pill) => pill.key === "all" || (subgroupCounts.get(pill.key) ?? 0) > 0);
+  const activeScopeLabel =
+    subgroupPills.find((pill) => pill.key === subgroupFilter)?.label ?? subgroupFilter;
 
   const filteredGroups = useMemo(() => {
     return displayVarieties.filter((g) => {
       if (!matchesSubgroup(g.v, subgroupFilter)) return false;
+      if (highlightMc && !g.readings.some((r) => r.mc === highlightMc)) {
+        return false;
+      }
       if (mapActiveBucket) {
         const hitBucket = g.readings.some(
           (r) => classifyFormBucket(r.val, r.ipa, mapColorMode, locale) === mapActiveBucket,
@@ -507,11 +555,21 @@ export function CharDetailPage(props: Props) {
           (r) =>
             r.display.toLowerCase().includes(queryText) ||
             r.val.toLowerCase().includes(queryText) ||
-            r.ipa.toLowerCase().includes(queryText),
+            r.ipa.toLowerCase().includes(queryText) ||
+            r.mc.toLowerCase().includes(queryText),
         )
       );
     });
-  }, [displayVarieties, subgroupFilter, mapActiveBucket, mapColorMode, locale, queryText, normQuery]);
+  }, [
+    displayVarieties,
+    subgroupFilter,
+    highlightMc,
+    mapActiveBucket,
+    mapColorMode,
+    locale,
+    queryText,
+    normQuery,
+  ]);
 
   const filteredReadingCount = useMemo(
     () => filteredGroups.reduce((sum, g) => sum + g.readings.length, 0),
@@ -522,7 +580,9 @@ export function CharDetailPage(props: Props) {
     [filteredGroups],
   );
 
-  const hasActiveListFilter = Boolean(queryText || subgroupFilter !== "all" || mapActiveBucket);
+  const hasActiveListFilter = Boolean(
+    queryText || subgroupFilter !== "all" || mapActiveBucket || highlightMc,
+  );
   const visibleGroups =
     hasActiveListFilter || showAllCldf
       ? filteredGroups
@@ -572,49 +632,49 @@ export function CharDetailPage(props: Props) {
   const hasCompounds = Boolean(rec?.cw && rec.cw.length > 0);
   const hasHomophones = homophoneEntries.length > 0;
   const hasCldf = cldfForms.length > 0;
-  const dialectsFirst = !hasSubstantiveGloss && Boolean(rec?.mc || presentDialects.length > 0);
+  const hasUnalignedReadings = cldfForms.some((form) => !form[3]);
 
   const tocItems: EntryTocItem[] = [];
-  if (dialectsFirst) {
-    tocItems.push({ id: "dialects", label: t.dialectMatrixTitle });
-    if (hasCompounds) tocItems.push({ id: "compounds", label: t.compoundsTitle });
-    tocItems.push({ id: "glosses", label: t.glossTitle });
-  } else {
-    tocItems.push({ id: "glosses", label: t.glossTitle });
-    if (hasCompounds) tocItems.push({ id: "compounds", label: t.compoundsTitle });
-    tocItems.push({ id: "dialects", label: t.dialectMatrixTitle });
-  }
+  tocItems.push({ id: "glosses", label: t.glossTitle });
+  if (hasCompounds) tocItems.push({ id: "compounds", label: t.compoundsTitle });
   if (hasHomophones) tocItems.push({ id: "homophones", label: t.homophonesTitle });
-  if (hasCldf) tocItems.push({ id: "cldf", label: t.microMapTitle });
-
-  const mcExtras = rec?.mce ?? [];
-  const mcCount = rec?.mc ? 1 + mcExtras.length : 0;
-  const mcLegend = useMemo(() => {
-    const entries: Array<{ key: string; position: string; fanqie: string }> = [];
-    if (rec?.mc) {
-      entries.push({ key: "A", position: rec.mc, fanqie: rec.mcf ?? "" });
-    }
-    (rec?.mce ?? []).forEach(([position, fanqie], index) => {
-      entries.push({
-        key: String.fromCharCode(66 + index),
-        position,
-        fanqie,
-      });
+  if (hasCldf) {
+    tocItems.push({
+      id: "dialects",
+      label: l("讀音與分佈", "读音与分布", "Readings & distribution"),
     });
-    return entries;
-  }, [rec]);
-  const mcByPosition = useMemo(
-    () => new Map(mcLegend.map((entry) => [entry.position, entry])),
+  }
+
+  const mcLegend = useMemo(() => {
+    const entries: Array<{ position: string; fanqie: string }> = [];
+    if (rec?.mc) {
+      entries.push({ position: rec.mc, fanqie: rec.mcf ?? "" });
+    }
+    const known = new Set(entries.map((entry) => entry.position));
+    (rec?.mce ?? []).forEach(([position, fanqie]) => {
+      if (known.has(position)) return;
+      known.add(position);
+      entries.push({ position, fanqie });
+    });
+    for (const form of cldfForms) {
+      const position = form[3];
+      if (position && !known.has(position)) {
+        known.add(position);
+        entries.push({ position, fanqie: "" });
+      }
+    }
+    return sortMcEntries(entries).map((entry, index) => ({
+      ...entry,
+      key: String.fromCharCode(65 + index),
+    }));
+  }, [rec, cldfForms]);
+  const mcCount = mcLegend.length;
+  const mcKeyByPosition = useMemo(
+    () => new Map(mcLegend.map((entry) => [entry.position, entry.key])),
     [mcLegend],
   );
-  const toggleMcAlignment = () => {
-    const next = !showMcAlignment;
-    setShowMcAlignment(next);
-    saveShowMcAlignment(next);
-  };
   const toggleHighlight = (position: string) => {
     setHighlightMc((current) => (current === position ? null : position));
-    setMcDetail(null);
   };
   const mcKeyClass = (active: boolean) =>
     `inline-flex h-4 min-w-4 items-center justify-center rounded px-1 font-mono text-[10px] leading-none transition-colors ${
@@ -676,7 +736,7 @@ export function CharDetailPage(props: Props) {
         </span>
       )}
       <span className="font-mono text-xs text-ink-muted">U+{cpHex}</span>
-      {rec?.mc && (
+      {mcCount > 0 && (
         <a
           href="#guangyun"
           title={l(
@@ -690,7 +750,7 @@ export function CharDetailPage(props: Props) {
             《{l("廣韻", "广韵", "Guangyun")}》
           </span>
           <span className="font-medium text-seal">
-            {rec.mc}
+            {mcLegend[0]?.position}
           </span>
           {mcCount > 1 && (
             <span className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] font-normal text-ink-secondary">
@@ -1083,353 +1143,99 @@ export function CharDetailPage(props: Props) {
     </section>
   ) : null;
 
-  const dialectsSection = (
-    <section id="dialects" className="scroll-mt-24">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-border pb-2">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-          {t.dialectMatrixTitle}
-        </h2>
-        {rec?.mc && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={showMcAlignment}
-            onClick={toggleMcAlignment}
-            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
-          >
-            <span
-              aria-hidden="true"
-              className={`relative inline-flex h-3.5 w-6 items-center rounded-full transition-colors ${
-                showMcAlignment ? "bg-seal" : "bg-paper-borderStrong"
-              }`}
-            >
-              <span
-                className={`inline-block h-2.5 w-2.5 rounded-full bg-paper-elevated transition-transform ${
-                  showMcAlignment ? "translate-x-3" : "translate-x-0.5"
-                }`}
-              />
+  const guangyunLegend =
+    mcCount > 0 ? (
+      <div id="guangyun" className="scroll-mt-24 border-b border-paper-border/70 pb-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="font-serif text-sm font-semibold text-seal">
+            《{l("廣韻", "广韵", "Guangyun")}》
+            {l("音韻地位", "音韵地位", "positions")}
+            <span className="ml-1.5 font-mono text-[11px] font-normal text-ink-muted">
+              {mcCount}
             </span>
-            {l("顯示中古對齊", "显示中古对齐", "Show Guangyun alignment")}
-          </button>
-        )}
-      </div>
-
-      {/* Middle Chinese legend: every reading is presented as a peer. */}
-      {rec?.mc && (
-        <div id="guangyun" className="scroll-mt-24 border-b border-paper-border/70 py-3">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-serif text-sm font-semibold text-seal">
-              《{l("廣韻", "广韵", "Guangyun")}》
-              {l("音韻地位", "音韵地位", "positions")}
-            </span>
-          </div>
-          <ul className="mt-2 space-y-1 border-t border-paper-border/60 pt-2">
-            {mcLegend.map((entry) => {
-              const parts = parseMcPosition(entry.position);
-              return (
-                <li key={entry.position}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
-                    <button
-                      type="button"
-                      aria-pressed={highlightMc === entry.position}
-                      title={l(
-                        "點擊高亮對應的方言讀音",
-                        "点击高亮对应的方言读音",
-                        "Highlight readings aligned to this position",
-                      )}
-                      onClick={() => toggleHighlight(entry.position)}
-                      className="inline-flex flex-wrap items-baseline gap-x-2 rounded-md px-0.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
-                    >
-                      <span className={mcKeyClass(highlightMc === entry.position)}>
-                        {entry.key}
-                      </span>
-                      <span className="font-serif text-[13px] text-ink">
-                        {entry.position}
-                      </span>
-                      {entry.fanqie && (
-                        <span className="text-ink-muted">
-                          {l("反切", "反切", "Fanqie")}{" "}
-                          <span className="font-serif">{entry.fanqie}</span>
-                        </span>
-                      )}
-                    </button>
-                    {parts && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:justify-end">
-                        {parts.map((val, i) => {
-                          const isLabialKaiheNa =
-                            i === 4 && !val && LABIAL_INITIALS.has(parts[0]);
-                          return (
-                            <span
-                              key={mcLabels[i]}
-                              title={
-                                isLabialKaiheNa
-                                  ? l(
-                                      "唇音傳統不計開合",
-                                      "唇音传统不计开合",
-                                      "Labials traditionally unmarked for rounding",
-                                    )
-                                  : undefined
-                              }
-                            >
-                              <span className="text-ink-muted">
-                                {mcLabels[i]}
-                              </span>{" "}
-                              <span
-                                className={`font-serif ${
-                                  isLabialKaiheNa
-                                    ? "text-ink-muted"
-                                    : "font-medium text-ink"
-                                }`}
-                              >
-                                {isLabialKaiheNa
-                                  ? l("不計", "不计", "n/a")
-                                  : val || "—"}
-                              </span>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-
-      {/* Flat jyut.net-style hairline table matching WordDetailPage */}
-      <div className="mt-1 overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-paper-border text-[11px] text-ink-muted">
-              <th className="py-2.5 pr-4 font-medium">{l("方言腔", "方言腔", "Dialect")}</th>
-              <th className="py-2.5 pr-4 font-medium">{l("讀音", "读音", "Reading")}</th>
-              <th className="py-2.5 pr-4 font-medium">{l("今調類", "今调类", "Tone")}</th>
-              {showIpaContrast && (
-                <th className="hidden py-2.5 font-medium sm:table-cell">
-                  {l("IPA 對照", "IPA 对照", "IPA")}
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-paper-border/70">
-            {!props.coreCharsReady && !rec ? (
-              <tr>
-                <td
-                  colSpan={showIpaContrast ? 4 : 3}
-                  className="py-6 text-center text-xs text-ink-muted"
-                >
-                  {t.loadingIndex}
-                </td>
-              </tr>
-            ) : (
-              presentDialects.map((dm) => {
-                const list = rec?.r?.[dm.slug] ?? [];
-                const active = dm.slug === props.activeDialect;
-                const toneDesc = describeReadingTones(list, dm.toneValues, locale);
-                const detailIndex =
-                  mcDetail?.slug === dm.slug ? mcDetail.index : null;
-                const detailReading =
-                  detailIndex !== null ? list[detailIndex] : undefined;
-                const detailMc = detailReading
-                  ? rec?.rmc?.[dm.slug]?.[detailIndex!]
-                  : undefined;
-                const detailEntry = detailMc
-                  ? mcByPosition.get(detailMc)
-                  : undefined;
-                const detailDisplay = detailReading
-                  ? formatHppSequence(
-                      detailReading,
-                      props.notation,
-                      dm.slug,
-                      {
-                        nlFuzzy: props.nlFuzzy,
-                        toneValues: dm.toneValues,
-                      },
-                    )
-                  : "";
-                return (
-                  <tr
-                    key={dm.slug}
-                    onClick={() => props.setActiveDialect(dm.slug)}
-                    title={formatDialectNote(dm, locale)}
-                    className={`cursor-pointer transition-colors ${
-                      active ? "bg-seal-soft/50" : "hover:bg-paper"
-                    }`}
-                  >
-                    <td className="whitespace-nowrap py-2.5 pr-4">
-                      <button
-                        type="button"
-                        aria-pressed={active}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          props.setActiveDialect(dm.slug);
-                        }}
-                        className="rounded text-left font-medium text-ink transition-colors hover:text-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
-                      >
-                        {formatDialectName(dm, locale)}
-                      </button>
-                    </td>
-                    <td className="py-2.5 pr-4 font-ipa text-[15px] text-seal">
-                      {list.length > 0 ? (
-                        <>
-                          <div className="flex flex-wrap items-baseline">
-                            {list.map((r, index) => {
-                              const display = formatHppSequence(
-                                r,
-                                props.notation,
-                                dm.slug,
-                                {
-                                  nlFuzzy: props.nlFuzzy,
-                                  toneValues: dm.toneValues,
-                                },
-                              );
-                              const readingMc = rec?.rmc?.[dm.slug]?.[index];
-                              const entry = readingMc
-                                ? mcByPosition.get(readingMc)
-                                : undefined;
-                              const selected = detailIndex === index;
-                              const highlighted = Boolean(
-                                highlightMc && readingMc === highlightMc,
-                              );
-                              return (
-                                <span
-                                  key={`${r}-${index}`}
-                                  className="inline-flex items-baseline"
-                                >
-                                  {index > 0 && (
-                                    <span className="mx-1 text-ink-muted" aria-hidden="true">·</span>
-                                  )}
-                                  <button
-                                    type="button"
-                                    aria-expanded={selected}
-                                    aria-label={
-                                      readingMc
-                                        ? `${l("音韻地位", "音韵地位", "Guangyun position")} ${entry?.key ?? ""} ${readingMc} → ${display}`
-                                        : display
-                                    }
-                                    title={
-                                      readingMc
-                                        ? `${entry?.key ?? ""} ${readingMc}${entry?.fanqie ? `（${entry.fanqie}）` : ""} → ${display}`
-                                        : undefined
-                                    }
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      const nextSelected = !selected;
-                                      setMcDetail(
-                                        nextSelected
-                                          ? { slug: dm.slug, index }
-                                          : null,
-                                      );
-                                      setHighlightMc(
-                                        nextSelected && readingMc ? readingMc : null,
-                                      );
-                                    }}
-                                    className={`rounded-sm text-left transition-colors hover:underline hover:decoration-dotted hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60 ${
-                                      highlighted
-                                        ? "underline decoration-seal decoration-2 underline-offset-4"
-                                        : ""
-                                    }`}
-                                  >
-                                    {display}
-                                    {showMcAlignment && readingMc && (
-                                      <span className={`ml-1 ${mcKeyClass(highlighted)}`}>
-                                        {entry?.key ?? ""}
-                                      </span>
-                                    )}
-                                  </button>
-                                </span>
-                              );
-                            })}
-                          </div>
-                          {detailReading && (
-                            <div
-                              className="mt-1.5 font-sans text-[11px] leading-snug text-ink-muted"
-                              role="note"
-                            >
-                              {detailMc ? (
-                                <>
-                                  <span className={mcKeyClass(highlightMc === detailMc)}>
-                                    {detailEntry?.key ?? ""}
-                                  </span>{" "}
-                                  <span className="font-serif text-ink-secondary">
-                                    {detailMc}
-                                  </span>
-                                  {detailEntry?.fanqie && (
-                                    <span>
-                                      （{l("反切", "反切", "Fanqie")}{" "}
-                                      <span className="font-serif">
-                                        {detailEntry.fanqie}
-                                      </span>
-                                      ）
-                                    </span>
-                                  )}
-                                  <span className="mx-1" aria-hidden="true">→</span>
-                                  <span className="font-ipa text-ink-secondary">
-                                    {detailDisplay}
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <span className="font-ipa text-ink-secondary">
-                                    {detailDisplay}
-                                  </span>
-                                  <span>
-                                    （
-                                    {l(
-                                      "尚無中古對齊",
-                                      "尚无中古对齐",
-                                      "No Guangyun alignment",
-                                    )}
-                                    ）
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-ink-muted">—</span>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap py-2.5 pr-4 text-xs text-ink-secondary">
-                      {toneDesc || <span className="text-ink-muted">—</span>}
-                    </td>
-                    {showIpaContrast && (
-                      <td className="hidden whitespace-nowrap py-2.5 font-ipa text-[13px] text-ink-muted sm:table-cell">
-                        {list.length > 0
-                          ? list
-                              .map((r) =>
-                                formatHppSequence(r, "ipa_value", dm.slug, {
-                                  nlFuzzy: props.nlFuzzy,
-                                  toneValues: dm.toneValues,
-                                }),
-                              )
-                              .join(" · ")
-                          : "—"}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })
+          </h3>
+          <span className="text-[11px] text-ink-muted">
+            {l(
+              "點擊可篩選讀音及地圖",
+              "点击可筛选读音及地图",
+              "Select to filter readings and the map",
             )}
-          </tbody>
-        </table>
+          </span>
+        </div>
+        <ul className="mt-2 space-y-1 border-t border-paper-border/60 pt-2">
+          {mcLegend.map((entry) => {
+            const parts = parseMcPosition(entry.position);
+            return (
+              <li key={entry.position}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={highlightMc === entry.position}
+                    title={l(
+                      "套用此音韻地位篩選讀音",
+                      "应用此音韵地位筛选读音",
+                      "Filter readings by this position",
+                    )}
+                    onClick={() => toggleHighlight(entry.position)}
+                    className="inline-flex flex-wrap items-baseline gap-x-2 rounded-md px-0.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+                  >
+                    <span className={mcKeyClass(highlightMc === entry.position)}>
+                      {entry.key}
+                    </span>
+                    <span className="font-serif text-[13px] text-ink">
+                      {entry.position}
+                    </span>
+                    {entry.fanqie && (
+                      <span className="text-ink-muted">
+                        {l("反切", "反切", "Fanqie")}{" "}
+                        <span className="font-serif">{entry.fanqie}</span>
+                      </span>
+                    )}
+                  </button>
+                  {parts && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:justify-end">
+                      {parts.map((val, i) => {
+                        const isLabialKaiheNa =
+                          i === 4 && !val && LABIAL_INITIALS.has(parts[0]);
+                        return (
+                          <span
+                            key={mcLabels[i]}
+                            title={
+                              isLabialKaiheNa
+                                ? l(
+                                    "唇音傳統不計開合",
+                                    "唇音传统不计开合",
+                                    "Labials traditionally unmarked for rounding",
+                                  )
+                                : undefined
+                            }
+                          >
+                            <span className="text-ink-muted">
+                              {mcLabels[i]}
+                            </span>{" "}
+                            <span
+                              className={`font-serif ${
+                                isLabialKaiheNa
+                                  ? "text-ink-muted"
+                                  : "font-medium text-ink"
+                              }`}
+                            >
+                              {isLabialKaiheNa
+                                ? l("不計", "不计", "n/a")
+                                : val || "—"}
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-
-      {rec && missingDialects.length > 0 && (
-        <p className="mt-3 text-[11px] text-ink-muted">
-          {l(
-            `未收錄（${missingDialects.length}）：`,
-            `未收录（${missingDialects.length}）：`,
-            `Unattested (${missingDialects.length}): `,
-          )}
-          {missingDialects.map((d) => formatDialectName(d, locale)).join(" · ")}
-        </p>
-      )}
-    </section>
-  );
+    ) : null;
 
   if (
     recLoaded &&
@@ -1515,7 +1321,6 @@ export function CharDetailPage(props: Props) {
           meta: dm,
           hpps: rec?.r?.[dm.slug] ?? [],
         }))}
-        hideDialectStrip={dialectsFirst}
         activeDialect={props.activeDialect}
         onSelectDialect={props.setActiveDialect}
         nlFuzzy={props.nlFuzzy}
@@ -1531,19 +1336,8 @@ export function CharDetailPage(props: Props) {
         onReport={openContributeReading}
       />
 
-      {dialectsFirst ? (
-        <>
-          {dialectsSection}
-          {compoundsSection}
-          {glossesSection}
-        </>
-      ) : (
-        <>
-          {glossesSection}
-          {compoundsSection}
-          {dialectsSection}
-        </>
-      )}
+      {glossesSection}
+      {compoundsSection}
 
       {/* Zero-cost Homophones section */}
       {hasHomophones && (
@@ -1588,19 +1382,27 @@ export function CharDetailPage(props: Props) {
         </section>
       )}
 
-      {/* 231-Variety Interactive Micro-Map + Reflex Distribution Bar + Folded CLDF Table */}
+      {/* One readings-and-distribution section: one map and one readings table. */}
       {hasCldf && (
         <section
-          id="cldf"
+          id="dialects"
           ref={mapSectionRef}
           className="scroll-mt-24 space-y-4 border-t border-paper-border pt-6"
         >
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-              {t.microMapTitle}
+              {l("讀音與分佈", "读音与分布", "Readings & distribution")}
             </h2>
-            {t.microMapSub && <p className="mt-1 text-xs text-ink-muted">{t.microMapSub}</p>}
+            <p className="mt-1 text-xs text-ink-muted">
+              {l(
+                "核心精校 11 腔 · CLDF 231 比較點",
+                "核心精校 11 腔 · CLDF 231 比较点",
+                "11 curated core varieties · 231 CLDF comparison points",
+              )}
+            </p>
           </div>
+
+          {guangyunLegend}
 
           <Suspense
             fallback={
@@ -1621,6 +1423,8 @@ export function CharDetailPage(props: Props) {
               activeBucket={mapActiveBucket}
               onActiveBucketChange={setMapActiveBucket}
               focusRequest={focusRequest}
+              mcFilter={highlightMc}
+              mcKeys={mcKeyByPosition}
               onSelectVariety={(name) => {
                 setSubgroupFilter("all");
                 setFilterText(name);
@@ -1632,9 +1436,9 @@ export function CharDetailPage(props: Props) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
                 {l(
-                  `${t.allVarietiesTitle} · ${filteredGroups.length} 點（${filteredReadingCount} 條讀音${filteredFoldedCount > 0 ? `，含 ${filteredFoldedCount} 個折疊歷史年份` : ""}）`,
-                  `${t.allVarietiesTitle} · ${filteredGroups.length} 点（${filteredReadingCount} 条读音${filteredFoldedCount > 0 ? `，含 ${filteredFoldedCount} 个折叠历史年份` : ""}）`,
-                  `${t.allVarietiesTitle} · ${filteredGroups.length} points (${filteredReadingCount} readings${filteredFoldedCount > 0 ? `, ${filteredFoldedCount} folded historical` : ""})`,
+                  `讀音總表 · ${activeScopeLabel} ${filteredGroups.length} 點有讀音 · ${filteredReadingCount} 條讀音${filteredFoldedCount > 0 ? `（另含 ${filteredFoldedCount} 個折疊歷史年份）` : ""}`,
+                  `读音总表 · ${activeScopeLabel} ${filteredGroups.length} 点有读音 · ${filteredReadingCount} 条读音${filteredFoldedCount > 0 ? `（另含 ${filteredFoldedCount} 个折叠历史年份）` : ""}`,
+                  `Readings · ${activeScopeLabel} ${filteredGroups.length} points with readings · ${filteredReadingCount} readings${filteredFoldedCount > 0 ? ` (${filteredFoldedCount} folded historical)` : ""}`,
                 )}
               </h3>
               <input
@@ -1674,11 +1478,139 @@ export function CharDetailPage(props: Props) {
                     <span className="font-ipa">{mapActiveBucket}</span> ×
                   </button>
                 )}
+                {highlightMc && (
+                  <button
+                    type="button"
+                    onClick={() => setHighlightMc(null)}
+                    className="inline-flex h-6 shrink-0 self-center items-center gap-1 rounded bg-seal-soft px-2 text-[11px] font-medium leading-none text-seal transition-opacity hover:opacity-80"
+                  >
+                    <span className="font-mono">
+                      {mcKeyByPosition.get(highlightMc) ?? ""}
+                    </span>
+                    <span className="font-serif">{highlightMc}</span> ×
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* On phones the same row data becomes compact, wrapped cards. */}
+            {visibleGroups.length > 0 && (
+              <div className="space-y-2 sm:hidden">
+                {visibleGroups.map((g) => {
+                  const foldedYears = g.foldedSnapshots
+                    .map((snapshot) => (snapshot.year ? String(snapshot.year) : snapshot.name))
+                    .join(" · ");
+                  const unaligned = g.readings.filter((r) => !r.mc);
+                  return (
+                    <article
+                      key={g.lidx}
+                      className={`rounded-lg border border-paper-border bg-paper p-3 text-xs ${
+                        focusRequest?.lidx === g.lidx ? "border-seal/50 bg-seal-soft/30" : ""
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => focusVarietyOnMap(g)}
+                          disabled={!g.hasCoords}
+                          className="inline-flex min-w-0 items-start gap-1 rounded text-left font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+                        >
+                          {g.hasCoords && (
+                            <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-ink-muted" />
+                          )}
+                          <span>{g.v.name}</span>
+                        </button>
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {g.v.isHist && (
+                            <span className="rounded bg-ochre-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-ochre">
+                              {l("歷史", "历史", "Hist.")}
+                            </span>
+                          )}
+                          {g.v.isShe && (
+                            <span className="rounded bg-malachite-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-malachite">
+                              {l("畬", "畲", "She")}
+                            </span>
+                          )}
+                          {(g.v.tier === "standard" || g.v.tier === "core") && (
+                            <span className="rounded bg-seal-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-seal">
+                              {l("精校", "精校", "Curated")}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="mt-1 text-[11px] text-ink-muted">
+                        {g.v.loc || g.v.subgroup}
+                      </div>
+                      {foldedYears && (
+                        <div className="mt-0.5 text-[11px] text-ink-muted">
+                          {l(`另見 ${foldedYears}`, `另见 ${foldedYears}`, `Also ${foldedYears}`)}
+                        </div>
+                      )}
+                      <div className="mt-2.5 space-y-1.5">
+                        {mcLegend.map((entry) => {
+                          const readings = g.readings.filter((r) => r.mc === entry.position);
+                          if (readings.length === 0) return null;
+                          return (
+                            <div
+                              key={entry.position}
+                              className={`flex items-baseline gap-1.5 rounded ${
+                                highlightMc === entry.position ? "bg-seal-soft/50" : ""
+                              }`}
+                            >
+                              <span className={mcKeyClass(highlightMc === entry.position)}>
+                                {entry.key}
+                              </span>
+                              <span className="w-[4.7rem] shrink-0 font-serif text-[11px] text-ink-muted">
+                                {entry.position}
+                              </span>
+                              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                                {readings.map((r, idx) => (
+                                  <ReadingLine
+                                    key={`${r.val}-${r.ipa}-${r.mc}-${idx}`}
+                                    reading={r}
+                                    variety={g.v}
+                                    locale={locale}
+                                  />
+                                ))}
+                              </span>
+                            </div>
+                          );
+                        })}
+                        {unaligned.length > 0 && (
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="w-[4.7rem] shrink-0 text-[11px] text-ink-muted">
+                              {l("未對齊", "未对齐", "Unaligned")}
+                            </span>
+                            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                              {unaligned.map((r, idx) => (
+                                <ReadingLine
+                                  key={`${r.val}-${r.ipa}-unaligned-${idx}`}
+                                  reading={r}
+                                  variety={g.v}
+                                  locale={locale}
+                                />
+                              ))}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      {g.v.year && (
+                        <div className="mt-2 text-right font-mono text-[10px] text-ink-muted">
+                          {g.v.year}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
             )}
 
             {/* Flat hairline CLDF table (temporal snapshots folded cleanly) */}
-            <div className="overflow-x-auto">
+            <div
+              className={`${
+                visibleGroups.length > 0 ? "hidden sm:block" : ""
+              } overflow-x-auto`}
+            >
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-paper-border text-[11px] text-ink-muted">
@@ -1688,16 +1620,57 @@ export function CharDetailPage(props: Props) {
                     <th className="hidden sm:table-cell py-2.5 pr-4 font-medium">
                       {l("地區 / 支系", "地区 / 支系", "Region / Subgroup")}
                     </th>
-                    <th className="py-2.5 pr-4 font-medium">
-                      {l("讀音", "读音", "Reading")}
+                    {mcLegend.map((entry) => (
+                      <th
+                        key={entry.position}
+                        className={`py-2.5 pl-3 pr-3 align-bottom font-medium ${
+                          highlightMc === entry.position ? "bg-seal-soft/40" : ""
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={highlightMc === entry.position}
+                          title={l(
+                            `以 ${entry.position} 篩選`,
+                            `以 ${entry.position} 筛选`,
+                            `Filter by ${entry.position}`,
+                          )}
+                          onClick={() => toggleHighlight(entry.position)}
+                          className="inline-flex flex-col items-start gap-0.5 rounded text-left hover:text-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+                        >
+                          <span className="inline-flex items-baseline gap-1">
+                            <span className={mcKeyClass(highlightMc === entry.position)}>
+                              {entry.key}
+                            </span>
+                            <span className="whitespace-nowrap font-serif text-[12px] text-ink">
+                              {entry.position}
+                            </span>
+                          </span>
+                          {entry.fanqie && (
+                            <span className="font-serif text-[10px] font-normal text-ink-muted">
+                              {entry.fanqie}
+                            </span>
+                          )}
+                        </button>
+                      </th>
+                    ))}
+                    {hasUnalignedReadings && (
+                      <th className="py-2.5 pl-3 pr-3 align-bottom font-medium">
+                        {l("未對齊", "未对齐", "Unaligned")}
+                      </th>
+                    )}
+                    <th className="hidden py-2.5 pl-3 font-medium lg:table-cell">
+                      {l("年份", "年份", "Year")}
                     </th>
-                    <th className="py-2.5 font-medium">{l("年份", "年份", "Year")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-paper-border/60">
                   {visibleGroups.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-xs text-ink-muted">
+                      <td
+                        colSpan={3 + mcLegend.length + (hasUnalignedReadings ? 1 : 0)}
+                        className="py-8 text-center text-xs text-ink-muted"
+                      >
                         <div className="space-y-2.5">
                           <p>
                             {l(
@@ -1712,6 +1685,7 @@ export function CharDetailPage(props: Props) {
                               setFilterText("");
                               setSubgroupFilter("all");
                               setMapActiveBucket(null);
+                              setHighlightMc(null);
                             }}
                             className={btnClass("secondary", "md")}
                           >
@@ -1776,6 +1750,11 @@ export function CharDetailPage(props: Props) {
                               {l("畬", "畲", "She")}
                             </span>
                           )}
+                          {(g.v.tier === "standard" || g.v.tier === "core") && (
+                            <span className="ml-1.5 inline-block rounded bg-seal-soft px-1.5 py-0.5 align-baseline text-[11px] font-medium leading-none text-seal">
+                              {l("精校", "精校", "Curated")}
+                            </span>
+                          )}
                           {foldedYears && (
                             <div className="mt-0.5 pl-4 text-[11px] font-normal text-ink-muted">
                               {l(`另見 ${foldedYears}`, `另见 ${foldedYears}`, `Also ${foldedYears}`)}
@@ -1788,33 +1767,55 @@ export function CharDetailPage(props: Props) {
                         <td className="hidden sm:table-cell py-2.5 pr-4 text-ink-muted">
                           {g.v.loc || g.v.subgroup}
                         </td>
-                        <td className="py-2.5 pr-4">
-                          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                            {g.readings.map((r, idx) => {
-                              const rawRef = !IPA_MODES.has(props.notation) ? r.val || r.ipa : r.ipa;
-                              const strippedVal = stripTone(r.val).replace(/\s+/g, "");
-                              const showRef = !IPA_MODES.has(props.notation)
-                                ? Boolean(rawRef) && rawRef !== r.display
-                                : Boolean(r.ipa) && r.ipa.replace(/\s+/g, "") !== strippedVal;
-                              return (
-                                <span
-                                  key={`${r.val}-${r.ipa}-${idx}`}
-                                  className="inline-flex items-baseline gap-1"
-                                >
-                                  <span className="font-ipa text-[13px] font-medium text-seal">
-                                    {r.display}
-                                  </span>
-                                  {showRef && (
-                                    <span className="font-ipa text-[11px] text-ink-muted">
-                                      /{rawRef}/
-                                    </span>
-                                  )}
-                                </span>
-                              );
-                            })}
-                          </div>
+                        {mcLegend.map((entry) => {
+                          const readings = g.readings.filter((r) => r.mc === entry.position);
+                          return (
+                            <td
+                              key={entry.position}
+                              className={`py-2.5 px-3 align-top ${
+                                highlightMc === entry.position ? "bg-seal-soft/30" : ""
+                              }`}
+                            >
+                              {readings.length > 0 ? (
+                                <div className="space-y-1">
+                                  {readings.map((r, idx) => (
+                                    <ReadingLine
+                                      key={`${r.val}-${r.ipa}-${r.mc}-${idx}`}
+                                      reading={r}
+                                      variety={g.v}
+                                      locale={locale}
+                                    />
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-ink-muted">—</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                        {hasUnalignedReadings && (
+                          <td className="py-2.5 px-3 align-top">
+                            {g.readings.some((r) => !r.mc) ? (
+                              <div className="space-y-1">
+                                {g.readings
+                                  .filter((r) => !r.mc)
+                                  .map((r, idx) => (
+                                    <ReadingLine
+                                      key={`${r.val}-${r.ipa}-unaligned-${idx}`}
+                                      reading={r}
+                                      variety={g.v}
+                                      locale={locale}
+                                    />
+                                  ))}
+                              </div>
+                            ) : (
+                              <span className="text-ink-muted">—</span>
+                            )}
+                          </td>
+                        )}
+                        <td className="hidden py-2.5 pl-3 font-mono text-ink-muted lg:table-cell">
+                          {g.v.year ?? "—"}
                         </td>
-                        <td className="py-2.5 font-mono text-ink-muted">{g.v.year ?? "—"}</td>
                       </tr>
                     );
                   })
@@ -1822,6 +1823,19 @@ export function CharDetailPage(props: Props) {
                 </tbody>
               </table>
             </div>
+
+            {subgroupFilter === "core" && missingCoreDialects.length > 0 && (
+              <p className="text-[11px] text-ink-muted">
+                {l(
+                  `核心精校 11 腔中，本詞典暫未收錄（${missingCoreDialects.length}）：`,
+                  `核心精校 11 腔中，本词典暂未收录（${missingCoreDialects.length}）：`,
+                  `Not yet recorded in this dictionary (${missingCoreDialects.length} of the 11 curated core varieties): `,
+                )}
+                {missingCoreDialects
+                  .map((dialect) => formatDialectName(dialect, locale))
+                  .join(" · ")}
+              </p>
+            )}
 
             {!hasActiveListFilter && filteredGroups.length > INITIAL_CLDF_COUNT && (
               <button

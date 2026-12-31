@@ -530,6 +530,32 @@ const TONE_CLASS_DESC: Record<string, { zhHant: string; zhHans: string; en: stri
   "8": { zhHant: "陽入", zhHans: "阳入", en: "Yang Ru" },
 };
 
+/** Format one form's tone class and citation-tone value without deduplicating. */
+export function formatFormTone(
+  toneClass: string,
+  toneContour: string,
+  toneValues: Record<string, string>,
+  locale: Locale = "zh-Hant",
+): string {
+  const cleanTone = toneClass.trim();
+  const entry = TONE_CLASS_DESC[cleanTone];
+  const value = (toneContour || toneValues[cleanTone] || "").trim();
+  if (!entry) return value;
+  const label =
+    cleanTone === "5" && toneValues["6"]
+      ? locale === "en"
+        ? "Yin Qu"
+        : locale === "zh-Hans"
+          ? "阴去"
+          : "陰去"
+      : locale === "en"
+        ? entry.en
+        : locale === "zh-Hans"
+          ? entry.zhHans
+          : entry.zhHant;
+  return value ? `${label} ${value}` : label;
+}
+
 /**
  * Format only the tone class(es) and Chao pitch value(s) actually realized by a
  * character's reading(s) in a given dialect (e.g. `陰入 [1]`, `陽平 [11] · 去聲 [52]`).
