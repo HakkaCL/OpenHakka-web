@@ -1,6 +1,6 @@
 import type { Locale } from "../types";
 
-export type MapColorMode = "initial" | "coda" | "tone";
+export type MapColorMode = "reading" | "initial" | "coda" | "tone";
 
 /**
  * Canonical IPA onsets ordered longest-first so aspirated stops/affricates (`pʰ`, `tʰ`, `kʰ`, `tsʰ`, `tʃʰ`, …)
@@ -109,7 +109,9 @@ export function classifyFormBucket(
   ipa: string,
   mode: MapColorMode,
   locale: Locale = "zh-Hant",
+  reading = "",
 ): string {
+  if (mode === "reading") return reading || val;
   if (mode === "coda") return extractCodaBucket(ipa || val);
   if (mode === "tone") return extractToneBucket(val, locale);
   return extractInitialBucket(ipa || val);

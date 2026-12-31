@@ -317,7 +317,7 @@ interface PointDatum {
   buckets: string[];
   primaryBucket: string;
   color: string;
-  labelShort: string;
+  labelText: string;
   isCore: boolean;
 }
 
@@ -361,7 +361,7 @@ export function DialectMicroMap({
   const [mapReady, setMapReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
-  const [internalColorMode, setInternalColorMode] = useState<MapColorMode>("initial");
+  const [internalColorMode, setInternalColorMode] = useState<MapColorMode>("reading");
   const [internalActiveBucket, setInternalActiveBucket] = useState<string | null>(null);
   const colorMode = controlledColorMode ?? internalColorMode;
   const activeBucket =
@@ -421,12 +421,36 @@ export function DialectMicroMap({
       arr.push({ val, ipa, mc, toneClass, toneContour, source, license });
     }
 
+    const mcOrder = (mc: string) => {
+      const key = mc ? mcKeys?.get(mc) : undefined;
+      return key ? key.charCodeAt(0) : 999;
+    };
+    const orderedByLang = new Map<number, Array<MapFormDatum & { display: string }>>();
+    for (const [lidx, list] of byLang.entries()) {
+      const v = varieties[lidx];
+      if (!v) continue;
+      const orderedList = [...list].sort((a, b) => mcOrder(a.mc) - mcOrder(b.mc));
+      orderedByLang.set(
+        lidx,
+        orderedList.map((item) => ({
+          ...item,
+          display: formatCldfReading(item.val, item.ipa, v, notation, nlFuzzy),
+        })),
+      );
+    }
+
     const bucketCounts = new Map<string, number>();
     const bucketsByLang = new Map<number, string[]>();
-    for (const [lidx, list] of byLang.entries()) {
+    for (const [lidx, list] of orderedByLang.entries()) {
       const uniqueBuckets: string[] = [];
       for (const item of list) {
-        const b = classifyFormBucket(item.val, item.ipa, colorMode, locale);
+        const b = classifyFormBucket(
+          item.val,
+          item.ipa,
+          colorMode,
+          locale,
+          item.display,
+        );
         if (!uniqueBuckets.includes(b)) uniqueBuckets.push(b);
       }
       bucketsByLang.set(lidx, uniqueBuckets);
@@ -445,39 +469,19 @@ export function DialectMicroMap({
 
     const pts: PointDatum[] = [];
     const lookup = new Map<number, PointDatum>();
-    for (const [lidx, list] of byLang.entries()) {
+    for (const [lidx, list] of orderedByLang.entries()) {
       const v = varieties[lidx];
       if (!v || v.lat == null || v.lng == null) continue;
       const buckets = bucketsByLang.get(lidx) ?? ["∅"];
       const primaryBucket = buckets[0];
-      const mcOrder = (mc: string) => {
-        const key = mc ? mcKeys?.get(mc) : undefined;
-        return key ? key.charCodeAt(0) : 999;
-      };
-      const orderedList = [...list].sort((a, b) => mcOrder(a.mc) - mcOrder(b.mc));
-      const formattedList = orderedList.map((item) => ({
-        ...item,
-        display: formatCldfReading(item.val, item.ipa, v, notation, nlFuzzy),
-      }));
-      const short1 = (formattedList[0]?.display || "").split(/[,;\s]+/)[0].slice(0, 11);
-      let labelShort = short1;
-      if (formattedList.length > 1) {
-        if (formattedList.length === 2) {
-          const short2 = (formattedList[1]?.display || "").split(/[,;\s]+/)[0].slice(0, 11);
-          const combined = short2 && short2 !== short1 ? `${short1}/${short2}` : short1;
-          labelShort = combined.length <= 10 ? combined : `${short1}…`;
-        } else {
-          labelShort = `${short1}…`;
-        }
-      }
       const datum: PointDatum = {
         lidx,
         v,
-        allForms: formattedList,
+        allForms: list,
         buckets,
         primaryBucket,
         color: colorOf.get(primaryBucket) ?? (dark ? "#96a8b8" : "#556673"),
-        labelShort,
+        labelText: buckets.join("/"),
         isCore: v.tier === "standard" || v.tier === "core",
       };
       pts.push(datum);
@@ -596,10 +600,10 @@ export function DialectMicroMap({
       // 2. Register reading label sprites if labels are visible
       if (showLabels) {
         for (const pt of points) {
-          if (!pt.labelShort) continue;
-          const sid = `lbl-${dark ? "d" : "l"}-${pt.labelShort}`;
+          if (!pt.labelText) continue;
+          const sid = `lbl-${dark ? "d" : "l"}-${pt.labelText}`;
           if (!map.hasImage(sid)) {
-            const img = renderReadingSprite(pt.labelShort, dark);
+            const img = renderReadingSprite(pt.labelText, dark);
             if (img) map.addImage(sid, img, { pixelRatio: 2 });
           }
         }
@@ -638,7 +642,7 @@ export function DialectMicroMap({
                     ? "#1e1c19"
                     : "#f6f2ea",
             strokeWidth: isPinned ? 2.4 : pt.isCore || pt.allForms.length > 1 ? 1.45 : 0.7,
-            labelIcon: pt.labelShort ? `lbl-${dark ? "d" : "l"}-${pt.labelShort}` : "",
+            labelIcon: pt.labelText ? `lbl-${dark ? "d" : "l"}-${pt.labelText}` : "",
             labelVisible: showLabels && matchesFilter ? 1 : 0,
             sortKey: isPinned ? 3 : pt.isCore ? 2 : matchesFilter ? 1 : 0,
           },
@@ -854,6 +858,7 @@ export function DialectMicroMap({
         <div className="inline-flex items-stretch gap-5">
           {(
             [
+              ["reading", t("按讀音", "按读音", "Reading")],
               ["initial", t("按聲母", "按声母", "Initial")],
               ["coda", t("按韻尾", "按韵尾", "Coda")],
               ["tone", t("按聲調", "按声调", "Tone")],

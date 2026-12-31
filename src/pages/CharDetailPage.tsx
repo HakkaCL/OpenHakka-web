@@ -198,7 +198,7 @@ export function CharDetailPage(props: Props) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
   const [readingFilter, setReadingFilter] = useState<string | null>(null);
-  const [mapColorMode, setMapColorMode] = useState<MapColorMode>("initial");
+  const [mapColorMode, setMapColorMode] = useState<MapColorMode>("reading");
   const [mapActiveBucket, setMapActiveBucket] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ lidx: number; seq: number } | null>(null);
   const [highlightMc, setHighlightMc] = useState<string | null>(null);
@@ -541,7 +541,9 @@ export function CharDetailPage(props: Props) {
       }
       if (mapActiveBucket) {
         const hitBucket = g.readings.some(
-          (r) => classifyFormBucket(r.val, r.ipa, mapColorMode, locale) === mapActiveBucket,
+          (r) =>
+            classifyFormBucket(r.val, r.ipa, mapColorMode, locale, r.display) ===
+            mapActiveBucket,
         );
         if (!hitBucket) return false;
       }

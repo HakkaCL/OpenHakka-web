@@ -48,5 +48,8 @@ describe("mapGrouping dialectological buckets", () => {
     expect(classifyFormBucket("fat7", "fat", "coda", "zh-Hant")).toBe("-t");
     expect(classifyFormBucket("fat7", "fat", "tone", "zh-Hant")).toBe("7 陰入");
     expect(classifyFormBucket("fat7", "fat", "initial", "zh-Hant")).toBe("f");
+    expect(
+      classifyFormBucket("fat7", "fat", "reading", "zh-Hant", "fad7"),
+    ).toBe("fad7");
   });
 });
