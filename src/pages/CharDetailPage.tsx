@@ -32,6 +32,7 @@ import {
   stripTone,
 } from "../engine/phonology";
 import { generateHakkaVariants } from "../engine/variants";
+import { parseMcPosition } from "../engine/mcPosition";
 import {
   loadShowMcAlignment,
   saveShowMcAlignment,
@@ -685,7 +686,10 @@ export function CharDetailPage(props: Props) {
           )}
           className="inline-flex items-baseline gap-1.5 font-serif text-sm font-medium text-seal underline-offset-4 hover:underline"
         >
-          <span>《{l("廣韻", "广韵", "Guangyun")}》{rec.mc}</span>
+          <span>
+            《{l("廣韻", "广韵", "Guangyun")}》
+            {l("中古音", "中古音", "Middle Chinese")}
+          </span>
           {mcCount > 1 && (
             <span className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] font-normal text-ink-secondary">
               {l(`共 ${mcCount} 音`, `共 ${mcCount} 音`, `${mcCount} readings`)}
@@ -1108,107 +1112,45 @@ export function CharDetailPage(props: Props) {
         )}
       </div>
 
-      {/* Inline Middle Chinese Historical Anchor Strip */}
-      {rec?.mc && rec.mp && (
+      {/* Middle Chinese legend: every reading is presented as a peer. */}
+      {rec?.mc && (
         <div id="guangyun" className="scroll-mt-24 border-b border-paper-border/70 py-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
-            <div className="flex flex-wrap items-baseline gap-2">
-              <button
-                type="button"
-                aria-pressed={highlightMc === rec.mc}
-                title={l(
-                  "點擊高亮對應的方言讀音",
-                  "点击高亮对应的方言读音",
-                  "Highlight readings aligned to this position",
-                )}
-                onClick={() => toggleHighlight(rec.mc!)}
-                className="inline-flex items-baseline gap-1.5 rounded-md px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
-              >
-                <span className={mcKeyClass(highlightMc === rec.mc)}>A</span>
-                <span className="font-serif text-sm font-semibold text-seal">
-                  《{l("廣韻", "广韵", "Guangyun")}》{rec.mc}
-                </span>
-              </button>
-              {rec.mcf && (
-                <span className="text-xs text-ink-muted">
-                  {l("反切", "反切", "Fanqie")}{" "}
-                  <span className="font-serif text-ink-secondary">{rec.mcf}</span>
-                </span>
-              )}
-              {mcCount > 1 && (
-                <span
-                  className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary"
-                  title={l(
-                    `《廣韻》共 ${mcCount} 音，全部列於本節`,
-                    `《广韵》共 ${mcCount} 音，全部列于本节`,
-                    `${mcCount} Guangyun readings, all listed here`,
-                  )}
-                >
-                  {l(`共 ${mcCount} 音`, `共 ${mcCount} 音`, `${mcCount} readings`)}
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              {rec.mp.map((val, i) => {
-                const isLabialKaiheNa = i === 4 && !val && LABIAL_INITIALS.has(rec.mp![0]);
-                return (
-                  <span
-                    key={mcLabels[i]}
-                    title={
-                      isLabialKaiheNa
-                        ? l(
-                            "唇音傳統不計開合",
-                            "唇音传统不计开合",
-                            "Labials traditionally unmarked for rounding",
-                          )
-                        : undefined
-                    }
-                  >
-                    <span className="text-ink-muted">{mcLabels[i]}</span>{" "}
-                    <span
-                      className={`font-serif ${
-                        isLabialKaiheNa ? "text-ink-muted" : "font-medium text-ink"
-                      }`}
-                    >
-                      {isLabialKaiheNa ? l("不計", "不计", "n/a") : val || "—"}
-                    </span>
-                  </span>
-                );
-              })}
-            </div>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="font-serif text-sm font-semibold text-seal">
+              《{l("廣韻", "广韵", "Guangyun")}》
+              {l("中古音", "中古音", "Middle Chinese")}
+            </span>
           </div>
-          {mcLegend.length > 1 && (
-            <ul className="mt-2 space-y-1 border-t border-paper-border/60 pt-2">
-              {mcLegend.slice(1).map((entry) => (
-                <li key={entry.position}>
-                  <button
-                    type="button"
-                    aria-pressed={highlightMc === entry.position}
-                    title={l(
-                      "點擊高亮對應的方言讀音",
-                      "点击高亮对应的方言读音",
-                      "Highlight readings aligned to this position",
-                    )}
-                    onClick={() => toggleHighlight(entry.position)}
-                    className="inline-flex flex-wrap items-baseline gap-x-2 rounded-md px-0.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
-                  >
-                    <span className={mcKeyClass(highlightMc === entry.position)}>
-                      {entry.key}
+          <ul className="mt-2 space-y-1 border-t border-paper-border/60 pt-2">
+            {mcLegend.map((entry) => (
+              <li key={entry.position}>
+                <button
+                  type="button"
+                  aria-pressed={highlightMc === entry.position}
+                  title={l(
+                    "點擊高亮對應的方言讀音",
+                    "点击高亮对应的方言读音",
+                    "Highlight readings aligned to this position",
+                  )}
+                  onClick={() => toggleHighlight(entry.position)}
+                  className="inline-flex flex-wrap items-baseline gap-x-2 rounded-md px-0.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+                >
+                  <span className={mcKeyClass(highlightMc === entry.position)}>
+                    {entry.key}
+                  </span>
+                  <span className="font-serif text-[13px] text-ink">
+                    {entry.position}
+                  </span>
+                  {entry.fanqie && (
+                    <span className="text-ink-muted">
+                      {l("反切", "反切", "Fanqie")}{" "}
+                      <span className="font-serif">{entry.fanqie}</span>
                     </span>
-                    <span className="font-serif text-[13px] text-ink">
-                      {entry.position}
-                    </span>
-                    {entry.fanqie && (
-                      <span className="text-ink-muted">
-                        {l("反切", "反切", "Fanqie")}{" "}
-                        <span className="font-serif">{entry.fanqie}</span>
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -1252,6 +1194,9 @@ export function CharDetailPage(props: Props) {
                 const detailEntry = detailMc
                   ? mcByPosition.get(detailMc)
                   : undefined;
+                const detailParts = detailMc
+                  ? parseMcPosition(detailMc)
+                  : null;
                 return (
                   <tr
                     key={dm.slug}
@@ -1389,6 +1334,45 @@ export function CharDetailPage(props: Props) {
                                     "No Guangyun alignment",
                                   )}
                                 </span>
+                              )}
+                              {detailParts && (
+                                <div className="mt-0.5 flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                  {detailParts.map((val, i) => {
+                                    const isLabialKaiheNa =
+                                      i === 4 &&
+                                      !val &&
+                                      LABIAL_INITIALS.has(detailParts[0]);
+                                    return (
+                                      <span
+                                        key={mcLabels[i]}
+                                        title={
+                                          isLabialKaiheNa
+                                            ? l(
+                                                "唇音傳統不計開合",
+                                                "唇音传统不计开合",
+                                                "Labials traditionally unmarked for rounding",
+                                              )
+                                            : undefined
+                                        }
+                                      >
+                                        <span className="text-ink-muted">
+                                          {mcLabels[i]}
+                                        </span>{" "}
+                                        <span
+                                          className={`font-serif ${
+                                            isLabialKaiheNa
+                                              ? "text-ink-muted"
+                                              : "text-ink-secondary"
+                                          }`}
+                                        >
+                                          {isLabialKaiheNa
+                                            ? l("不計", "不计", "n/a")
+                                            : val || "—"}
+                                        </span>
+                                      </span>
+                                    );
+                                  })}
+                                </div>
                               )}
                             </div>
                           )}

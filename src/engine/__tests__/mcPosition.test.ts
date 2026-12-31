@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import type { CharRecord } from "../../types";
+import { parseMcPosition } from "../mcPosition";
+
+const fsSpec = "node:" + "fs";
+const { readFileSync } = (await import(/* @vite-ignore */ fsSpec)) as {
+  readFileSync: (path: string, encoding: "utf8") => string;
+};
+
+describe("Guangyun position parser", () => {
+  it("parses all six display components", () => {
+    expect(parseMcPosition("云合三B支平")).toEqual([
+      "云", "次濁", "止", "三", "合", "平",
+    ]);
+    expect(parseMcPosition("見開二肴去")).toEqual([
+      "見", "全清", "效", "二", "開", "去",
+    ]);
+    expect(parseMcPosition("澄三鍾平")).toEqual([
+      "澄", "全濁", "通", "三", "", "平",
+    ]);
+  });
+
+  it("agrees with every primary MC decomposition in the shipped core chars", () => {
+    const chars = JSON.parse(
+      readFileSync("public/data/core_chars.json", "utf8"),
+    ) as Record<string, CharRecord>;
+    for (const [ch, rec] of Object.entries(chars)) {
+      if (!rec.mc || !rec.mp) continue;
+      expect(parseMcPosition(rec.mc), ch).toEqual(rec.mp);
+    }
+  });
+
+  it("rejects non-Guangyun strings", () => {
+    expect(parseMcPosition("")).toBeNull();
+    expect(parseMcPosition("foo")).toBeNull();
+  });
+});
