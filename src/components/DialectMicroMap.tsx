@@ -270,7 +270,12 @@ function renderWatermarkImage(text: string, color: string) {
   return { width: w, height: h, data: new Uint8Array(img.data.buffer) };
 }
 
-function renderReadingSprite(text: string, dark: boolean) {
+interface LabelPart {
+  text: string;
+  active: boolean;
+}
+
+function renderReadingSprite(parts: LabelPart[], dark: boolean) {
   const ratio = 2;
   const fontSize = 11.5 * ratio;
   const padX = 4 * ratio;
@@ -280,22 +285,45 @@ function renderReadingSprite(text: string, dark: boolean) {
   if (!ctx) return null;
   const font = `600 ${fontSize}px "HakkaAtlas IPA", "Charis SIL", "JetBrains Mono", "Noto Sans TC", sans-serif`;
   ctx.font = font;
-  const tw = Math.ceil(ctx.measureText(text).width);
+  const tokens: LabelPart[] = [];
+  parts.forEach((part, index) => {
+    if (index > 0) tokens.push({ text: "/", active: false });
+    tokens.push(part);
+  });
+  const widths = tokens.map((token) => Math.ceil(ctx.measureText(token.text).width));
+  const tw = widths.reduce((sum, width) => sum + width, 0);
+  if (!tw) return null;
   const w = Math.max(14 * ratio, tw + padX * 2);
   const h = Math.ceil(fontSize + padY * 2);
   canvas.width = w;
   canvas.height = h;
 
   ctx.font = font;
-  ctx.textAlign = "center";
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
   ctx.miterLimit = 2;
   ctx.lineWidth = 3.8 * ratio;
-  ctx.strokeStyle = dark ? "rgba(24, 22, 20, 0.92)" : "rgba(248, 245, 238, 0.96)";
-  ctx.strokeText(text, w / 2, h / 2 + 0.5);
-  ctx.fillStyle = dark ? "#f2ece1" : "#242a30";
-  ctx.fillText(text, w / 2, h / 2 + 0.5);
+  let x = (w - tw) / 2;
+  tokens.forEach((token, index) => {
+    ctx.strokeStyle = token.active
+      ? dark
+        ? "rgba(24, 22, 20, 0.92)"
+        : "rgba(248, 245, 238, 0.96)"
+      : dark
+        ? "rgba(24, 22, 20, 0.3)"
+        : "rgba(248, 245, 238, 0.4)";
+    ctx.fillStyle = token.active
+      ? dark
+        ? "#f2ece1"
+        : "#242a30"
+      : dark
+        ? "rgba(242, 236, 225, 0.36)"
+        : "rgba(36, 42, 48, 0.36)";
+    ctx.strokeText(token.text, x, h / 2 + 0.5);
+    ctx.fillText(token.text, x, h / 2 + 0.5);
+    x += widths[index];
+  });
   const img = ctx.getImageData(0, 0, w, h);
   return { width: w, height: h, data: new Uint8Array(img.data.buffer) };
 }
@@ -317,7 +345,6 @@ interface PointDatum {
   buckets: string[];
   primaryBucket: string;
   color: string;
-  labelText: string;
   isCore: boolean;
 }
 
@@ -393,6 +420,11 @@ export function DialectMicroMap({
 
   const t = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
+  const formIsActive = (form: MapFormDatum & { display: string }) =>
+    (!mcFilter || form.mc === mcFilter) &&
+    (activeBucket === null ||
+      classifyFormBucket(form.val, form.ipa, colorMode, locale, form.display) ===
+        activeBucket);
 
   const { points, legend, pointsByLidx, totalUniqueVarieties, totalDedupedReadings } = useMemo(() => {
     const byLang = new Map<number, MapFormDatum[]>();
@@ -485,7 +517,6 @@ export function DialectMicroMap({
         buckets,
         primaryBucket,
         color: colorOf.get(primaryBucket) ?? (dark ? "#96a8b8" : "#556673"),
-        labelText: buckets.join("/"),
         isCore: v.tier === "standard" || v.tier === "core",
       };
       pts.push(datum);
@@ -614,14 +645,46 @@ export function DialectMicroMap({
         });
       }
 
-      // 2. Register reading label sprites if labels are visible
+      // 2. Register label sprites. A label can contain several reading
+      // categories; only categories matching every active filter stay bright.
+      const labelInfos = new Map<
+        number,
+        { parts: LabelPart[]; imageId: string; matchesFilter: boolean }
+      >();
+      for (const pt of points) {
+        const activeBuckets = new Set<string>();
+        for (const form of pt.allForms) {
+          if (!formIsActive(form)) continue;
+          const bucket = classifyFormBucket(
+            form.val,
+            form.ipa,
+            colorMode,
+            locale,
+            form.display,
+          );
+          activeBuckets.add(bucket);
+        }
+        const parts = pt.buckets.map((text) => ({
+          text,
+          active: activeBuckets.has(text),
+        }));
+        const imageId = parts.length
+          ? `lbl-${dark ? "d" : "l"}-${parts
+              .map((part) => `${part.active ? "a" : "i"}:${part.text}`)
+              .join("|")}`
+          : "";
+        labelInfos.set(pt.lidx, {
+          parts,
+          imageId,
+          matchesFilter: activeBuckets.size > 0,
+        });
+      }
       if (showLabels) {
-        for (const pt of points) {
-          if (!pt.labelText) continue;
-          const sid = `lbl-${dark ? "d" : "l"}-${pt.labelText}`;
-          if (!map.hasImage(sid)) {
-            const img = renderReadingSprite(pt.labelText, dark);
-            if (img) map.addImage(sid, img, { pixelRatio: 2 });
+        for (const info of labelInfos.values()) {
+          if (!info.matchesFilter || !info.imageId) continue;
+          if (!map.hasImage(info.imageId)) {
+            const img = renderReadingSprite(info.parts, dark);
+            if (img) map.addImage(info.imageId, img, { pixelRatio: 2 });
           }
         }
       }
@@ -629,9 +692,8 @@ export function DialectMicroMap({
       // 3. Dialect points GeoJSON source
       const legendColorMap = new Map(legend.map((item) => [item.label, item.color]));
       const features = points.map((pt) => {
-        const matchesMc = !mcFilter || pt.allForms.some((form) => form.mc === mcFilter);
-        const matchesFilter =
-          matchesMc && (activeBucket === null || pt.buckets.includes(activeBucket));
+        const labelInfo = labelInfos.get(pt.lidx);
+        const matchesFilter = labelInfo?.matchesFilter ?? false;
         const isPinned = pinnedLidx === pt.lidx;
         const displayColor =
           activeBucket !== null && matchesFilter
@@ -659,7 +721,8 @@ export function DialectMicroMap({
                     ? "#1e1c19"
                     : "#f6f2ea",
             strokeWidth: isPinned ? 2.4 : pt.isCore || pt.allForms.length > 1 ? 1.45 : 0.7,
-            labelIcon: pt.labelText ? `lbl-${dark ? "d" : "l"}-${pt.labelText}` : "",
+            labelIcon:
+              showLabels && matchesFilter ? labelInfo?.imageId ?? "" : "",
             labelVisible: showLabels && matchesFilter ? 1 : 0,
             sortKey: isPinned ? 3 : pt.isCore ? 2 : matchesFilter ? 1 : 0,
           },
@@ -724,7 +787,17 @@ export function DialectMicroMap({
         );
       }
     },
-    [points, legend, dark, locale, showLabels, activeBucket, pinnedLidx, mcFilter],
+    [
+      points,
+      legend,
+      dark,
+      locale,
+      showLabels,
+      activeBucket,
+      pinnedLidx,
+      mcFilter,
+      colorMode,
+    ],
   );
 
   const syncRef = useRef(syncOverlays);
@@ -994,7 +1067,20 @@ export function DialectMicroMap({
                 )}
               </div>
               <div className="font-ipa text-[13px] font-medium text-seal">
-                {hoverDatum.allForms.map((f) => f.display).join(" · ")}
+                {hoverDatum.allForms.map((form, index) => {
+                  const inactive =
+                    (Boolean(mcFilter) || activeBucket !== null) &&
+                    !formIsActive(form);
+                  return (
+                    <span
+                      key={`${form.val}-${form.ipa}-${form.mc}-${index}`}
+                      className={inactive ? "opacity-35" : ""}
+                    >
+                      {index > 0 && " · "}
+                      {form.display}
+                    </span>
+                  );
+                })}
               </div>
               {showRawRef && (
                 <div className="font-ipa text-[11px] text-ink-muted">
@@ -1056,11 +1142,15 @@ export function DialectMicroMap({
                   locale,
                 );
                 const provenance = [f.source, f.license].filter(Boolean).join(" · ");
+                const dimmed =
+                  (mcFilter !== null && mcFilter !== undefined) ||
+                  activeBucket !== null;
+                const inactive = dimmed && !formIsActive(f);
                 return (
                   <div
                     key={`${f.val}-${f.ipa}-${f.mc}-${idx}`}
                     title={provenance || undefined}
-                    className="space-y-0.5"
+                    className={`space-y-0.5 ${inactive ? "opacity-35" : ""}`}
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-ipa text-[15px] font-semibold text-seal">
@@ -1229,11 +1319,15 @@ export function DialectMicroMap({
                 locale,
               );
               const provenance = [f.source, f.license].filter(Boolean).join(" · ");
+              const dimmed =
+                (mcFilter !== null && mcFilter !== undefined) ||
+                activeBucket !== null;
+              const inactive = dimmed && !formIsActive(f);
               return (
                 <div
                   key={`m-${f.val}-${f.ipa}-${f.mc}-${idx}`}
                   title={provenance || undefined}
-                  className="space-y-0.5"
+                  className={`space-y-0.5 ${inactive ? "opacity-35" : ""}`}
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-ipa text-[15px] font-semibold text-seal">{f.display}</span>
