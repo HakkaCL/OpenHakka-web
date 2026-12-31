@@ -32,5 +32,10 @@ describe("shipped CLDF character forms", () => {
     const huiyang = manifest.cldfVarieties.find((variety) => variety.id === "huiyang");
     expect(huiyang?.toneValues?.["1"]).toBe("44");
     expect(huiyang?.toneValues?.["5"]).toBe("53");
+    const hongKong = manifest.cldfVarieties.find(
+      (variety) => variety.id === "hongkong-newterritories",
+    );
+    expect(hongKong?.toneValues?.["1"]).toBe("13");
+    expect(hongKong?.toneValues?.["5"]).toBe("53");
   });
 });

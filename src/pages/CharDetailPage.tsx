@@ -632,7 +632,6 @@ export function CharDetailPage(props: Props) {
   const hasCompounds = Boolean(rec?.cw && rec.cw.length > 0);
   const hasHomophones = homophoneEntries.length > 0;
   const hasCldf = cldfForms.length > 0;
-  const hasUnalignedReadings = cldfForms.some((form) => !form[3]);
 
   const tocItems: EntryTocItem[] = [];
   tocItems.push({ id: "glosses", label: t.glossTitle });
@@ -1493,124 +1492,8 @@ export function CharDetailPage(props: Props) {
               </div>
             )}
 
-            {/* On phones the same row data becomes compact, wrapped cards. */}
-            {visibleGroups.length > 0 && (
-              <div className="space-y-2 sm:hidden">
-                {visibleGroups.map((g) => {
-                  const foldedYears = g.foldedSnapshots
-                    .map((snapshot) => (snapshot.year ? String(snapshot.year) : snapshot.name))
-                    .join(" · ");
-                  const unaligned = g.readings.filter((r) => !r.mc);
-                  return (
-                    <article
-                      key={g.lidx}
-                      className={`rounded-lg border border-paper-border bg-paper p-3 text-xs ${
-                        focusRequest?.lidx === g.lidx ? "border-seal/50 bg-seal-soft/30" : ""
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => focusVarietyOnMap(g)}
-                          disabled={!g.hasCoords}
-                          className="inline-flex min-w-0 items-start gap-1 rounded text-left font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
-                        >
-                          {g.hasCoords && (
-                            <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-ink-muted" />
-                          )}
-                          <span>{g.v.name}</span>
-                        </button>
-                        <div className="flex flex-wrap justify-end gap-1">
-                          {g.v.isHist && (
-                            <span className="rounded bg-ochre-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-ochre">
-                              {l("歷史", "历史", "Hist.")}
-                            </span>
-                          )}
-                          {g.v.isShe && (
-                            <span className="rounded bg-malachite-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-malachite">
-                              {l("畬", "畲", "She")}
-                            </span>
-                          )}
-                          {(g.v.tier === "standard" || g.v.tier === "core") && (
-                            <span className="rounded bg-seal-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-seal">
-                              {l("精校", "精校", "Curated")}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="mt-1 text-[11px] text-ink-muted">
-                        {g.v.loc || g.v.subgroup}
-                      </div>
-                      {foldedYears && (
-                        <div className="mt-0.5 text-[11px] text-ink-muted">
-                          {l(`另見 ${foldedYears}`, `另见 ${foldedYears}`, `Also ${foldedYears}`)}
-                        </div>
-                      )}
-                      <div className="mt-2.5 space-y-1.5">
-                        {mcLegend.map((entry) => {
-                          const readings = g.readings.filter((r) => r.mc === entry.position);
-                          if (readings.length === 0) return null;
-                          return (
-                            <div
-                              key={entry.position}
-                              className={`flex items-baseline gap-1.5 rounded ${
-                                highlightMc === entry.position ? "bg-seal-soft/50" : ""
-                              }`}
-                            >
-                              <span className={mcKeyClass(highlightMc === entry.position)}>
-                                {entry.key}
-                              </span>
-                              <span className="w-[4.7rem] shrink-0 font-serif text-[11px] text-ink-muted">
-                                {entry.position}
-                              </span>
-                              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                                {readings.map((r, idx) => (
-                                  <ReadingLine
-                                    key={`${r.val}-${r.ipa}-${r.mc}-${idx}`}
-                                    reading={r}
-                                    variety={g.v}
-                                    locale={locale}
-                                  />
-                                ))}
-                              </span>
-                            </div>
-                          );
-                        })}
-                        {unaligned.length > 0 && (
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="w-[4.7rem] shrink-0 text-[11px] text-ink-muted">
-                              {l("未對齊", "未对齐", "Unaligned")}
-                            </span>
-                            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                              {unaligned.map((r, idx) => (
-                                <ReadingLine
-                                  key={`${r.val}-${r.ipa}-unaligned-${idx}`}
-                                  reading={r}
-                                  variety={g.v}
-                                  locale={locale}
-                                />
-                              ))}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      {g.v.year && (
-                        <div className="mt-2 text-right font-mono text-[10px] text-ink-muted">
-                          {g.v.year}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-
             {/* Flat hairline CLDF table (temporal snapshots folded cleanly) */}
-            <div
-              className={`${
-                visibleGroups.length > 0 ? "hidden sm:block" : ""
-              } overflow-x-auto`}
-            >
+            <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-paper-border text-[11px] text-ink-muted">
@@ -1620,46 +1503,10 @@ export function CharDetailPage(props: Props) {
                     <th className="hidden sm:table-cell py-2.5 pr-4 font-medium">
                       {l("地區 / 支系", "地区 / 支系", "Region / Subgroup")}
                     </th>
-                    {mcLegend.map((entry) => (
-                      <th
-                        key={entry.position}
-                        className={`py-2.5 pl-3 pr-3 align-bottom font-medium ${
-                          highlightMc === entry.position ? "bg-seal-soft/40" : ""
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          aria-pressed={highlightMc === entry.position}
-                          title={l(
-                            `以 ${entry.position} 篩選`,
-                            `以 ${entry.position} 筛选`,
-                            `Filter by ${entry.position}`,
-                          )}
-                          onClick={() => toggleHighlight(entry.position)}
-                          className="inline-flex flex-col items-start gap-0.5 rounded text-left hover:text-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
-                        >
-                          <span className="inline-flex items-baseline gap-1">
-                            <span className={mcKeyClass(highlightMc === entry.position)}>
-                              {entry.key}
-                            </span>
-                            <span className="whitespace-nowrap font-serif text-[12px] text-ink">
-                              {entry.position}
-                            </span>
-                          </span>
-                          {entry.fanqie && (
-                            <span className="font-serif text-[10px] font-normal text-ink-muted">
-                              {entry.fanqie}
-                            </span>
-                          )}
-                        </button>
-                      </th>
-                    ))}
-                    {hasUnalignedReadings && (
-                      <th className="py-2.5 pl-3 pr-3 align-bottom font-medium">
-                        {l("未對齊", "未对齐", "Unaligned")}
-                      </th>
-                    )}
-                    <th className="hidden py-2.5 pl-3 font-medium lg:table-cell">
+                    <th className="py-2.5 pr-4 font-medium">
+                      {l("讀音（今調類・單字調值）", "读音（今调类・单字调值）", "Reading (tone class · citation tone)")}
+                    </th>
+                    <th className="hidden py-2.5 font-medium lg:table-cell">
                       {l("年份", "年份", "Year")}
                     </th>
                   </tr>
@@ -1668,7 +1515,7 @@ export function CharDetailPage(props: Props) {
                   {visibleGroups.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={3 + mcLegend.length + (hasUnalignedReadings ? 1 : 0)}
+                        colSpan={4}
                         className="py-8 text-center text-xs text-ink-muted"
                       >
                         <div className="space-y-2.5">
@@ -1700,6 +1547,11 @@ export function CharDetailPage(props: Props) {
                     const foldedYears = g.foldedSnapshots
                       .map((s) => (s.year ? String(s.year) : s.name))
                       .join(" · ");
+                    const sortedReadings = [...g.readings].sort((a, b) => {
+                      const aKey = a.mc ? mcKeyByPosition.get(a.mc) : undefined;
+                      const bKey = b.mc ? mcKeyByPosition.get(b.mc) : undefined;
+                      return (aKey?.charCodeAt(0) ?? 999) - (bKey?.charCodeAt(0) ?? 999);
+                    });
                     return (
                       <tr
                         key={g.lidx}
@@ -1760,59 +1612,32 @@ export function CharDetailPage(props: Props) {
                               {l(`另見 ${foldedYears}`, `另见 ${foldedYears}`, `Also ${foldedYears}`)}
                             </div>
                           )}
-                          <div className="sm:hidden mt-0.5 pl-4 text-[11px] font-normal text-ink-muted whitespace-normal">
-                            {g.v.loc || g.v.subgroup}
-                          </div>
                         </td>
                         <td className="hidden sm:table-cell py-2.5 pr-4 text-ink-muted">
                           {g.v.loc || g.v.subgroup}
                         </td>
-                        {mcLegend.map((entry) => {
-                          const readings = g.readings.filter((r) => r.mc === entry.position);
-                          return (
-                            <td
-                              key={entry.position}
-                              className={`py-2.5 px-3 align-top ${
-                                highlightMc === entry.position ? "bg-seal-soft/30" : ""
-                              }`}
-                            >
-                              {readings.length > 0 ? (
-                                <div className="space-y-1">
-                                  {readings.map((r, idx) => (
-                                    <ReadingLine
-                                      key={`${r.val}-${r.ipa}-${r.mc}-${idx}`}
-                                      reading={r}
-                                      variety={g.v}
-                                      locale={locale}
-                                    />
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-ink-muted">—</span>
-                              )}
-                            </td>
-                          );
-                        })}
-                        {hasUnalignedReadings && (
-                          <td className="py-2.5 px-3 align-top">
-                            {g.readings.some((r) => !r.mc) ? (
-                              <div className="space-y-1">
-                                {g.readings
-                                  .filter((r) => !r.mc)
-                                  .map((r, idx) => (
-                                    <ReadingLine
-                                      key={`${r.val}-${r.ipa}-unaligned-${idx}`}
-                                      reading={r}
-                                      variety={g.v}
-                                      locale={locale}
-                                    />
-                                  ))}
-                              </div>
-                            ) : (
-                              <span className="text-ink-muted">—</span>
-                            )}
-                          </td>
-                        )}
+                        <td className="py-2.5 pr-4">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                            {sortedReadings.map((r, idx) => (
+                              <span
+                                key={`${r.val}-${r.ipa}-${r.mc}-${idx}`}
+                                className="inline-flex items-baseline gap-x-1.5"
+                              >
+                                {idx > 0 && (
+                                  <span className="text-ink-muted" aria-hidden="true">
+                                    ·
+                                  </span>
+                                )}
+                                <ReadingLine reading={r} variety={g.v} locale={locale} />
+                                {!r.mc && (
+                                  <span className="text-[10px] text-ink-muted">
+                                    {l("未對齊", "未对齐", "unaligned")}
+                                  </span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
                         <td className="hidden py-2.5 pl-3 font-mono text-ink-muted lg:table-cell">
                           {g.v.year ?? "—"}
                         </td>

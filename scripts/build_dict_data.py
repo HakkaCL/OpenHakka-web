@@ -1740,6 +1740,15 @@ def main(argv: list[str] | None = None) -> None:
                     "toneValues": tone_values,
                 }
             )
+    curated_tone_values = {
+        str(d["cldfId"]): d["toneValues"]
+        for d in CORE_DIALECTS
+        if d["toneValues"]
+    }
+    for lang in cldf_langs:
+        curated = curated_tone_values.get(str(lang["id"]))
+        if curated:
+            lang["toneValues"] = curated
 
     param_id_to_char: dict[str, str] = {}
     with cldf_params_p.open(encoding="utf-8-sig") as f:
