@@ -8,8 +8,14 @@ import type {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Compass, Minus, Plus, Type, X } from "lucide-react";
-import type { CldfFormTuple, CldfVarietyMeta, Locale, NotationMode } from "../types";
-import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
+import type { CldfReading, CldfVarietyMeta, Locale, NotationMode } from "../types";
+import type { MapColorMode } from "../engine/mapGrouping";
+import {
+  readingBucket,
+  readingMatchesFilter,
+  type DisplayReading,
+  type ReadingFilter,
+} from "../engine/readingFilters";
 import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
 import { formatCldfReading, formatFormTone } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
@@ -328,20 +334,10 @@ function renderReadingSprite(parts: LabelPart[], dark: boolean) {
   return { width: w, height: h, data: new Uint8Array(img.data.buffer) };
 }
 
-interface MapFormDatum {
-  val: string;
-  ipa: string;
-  mc: string;
-  toneClass: string;
-  toneContour: string;
-  source: string;
-  license: string;
-}
-
 interface PointDatum {
   lidx: number;
   v: CldfVarietyMeta;
-  allForms: Array<MapFormDatum & { display: string }>;
+  allReadings: DisplayReading[];
   buckets: string[];
   primaryBucket: string;
   color: string;
@@ -350,7 +346,7 @@ interface PointDatum {
 
 interface Props {
   varieties: CldfVarietyMeta[];
-  forms: CldfFormTuple[];
+  readings: CldfReading[];
   dark: boolean;
   notation: NotationMode;
   setNotation?: (mode: NotationMode) => void;
@@ -363,11 +359,12 @@ interface Props {
   focusRequest?: { lidx: number; seq: number } | null;
   mcFilter?: string | null;
   mcKeys?: ReadonlyMap<string, string>;
+  onClearMcFilter?: () => void;
 }
 
 export function DialectMicroMap({
   varieties,
-  forms,
+  readings,
   dark,
   notation,
   nlFuzzy,
@@ -379,6 +376,7 @@ export function DialectMicroMap({
   focusRequest,
   mcFilter,
   mcKeys,
+  onClearMcFilter,
 }: Props) {
   const { locale, t: msgs } = useI18n();
   const announce = useAnnounce();
@@ -420,48 +418,45 @@ export function DialectMicroMap({
 
   const t = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
-  const formIsActive = (form: MapFormDatum & { display: string }) =>
-    (!mcFilter || form.mc === mcFilter) &&
-    (activeBucket === null ||
-      classifyFormBucket(form.val, form.ipa, colorMode, locale, form.display) ===
-        activeBucket);
+  const varietyIndexById = useMemo(
+    () => new Map(varieties.map((variety, index) => [variety.id, index])),
+    [varieties],
+  );
+  const readingFilter: ReadingFilter = {
+    mc: mcFilter ?? null,
+    bucket: activeBucket,
+    colorMode,
+    locale,
+  };
 
   const { points, legend, pointsByLidx, totalUniqueVarieties, totalDedupedReadings } = useMemo(() => {
-    const byLang = new Map<number, MapFormDatum[]>();
-    const seenPair = new Map<number, Set<string>>();
+    const byLang = new Map<number, CldfReading[]>();
+    const seenIds = new Map<number, Set<string>>();
     let dedupedTotal = 0;
-    for (const [
-      lidx,
-      val,
-      ipa,
-      mc,
-      toneClass,
-      toneContour,
-      source,
-      license,
-    ] of forms) {
-      let set = seenPair.get(lidx);
+    for (const reading of readings) {
+      const lidx = varietyIndexById.get(reading.varietyId);
+      if (lidx === undefined) continue;
+      let set = seenIds.get(lidx);
       if (!set) {
         set = new Set();
-        seenPair.set(lidx, set);
+        seenIds.set(lidx, set);
       }
-      const key = `${val}\0${ipa}\0${mc}\0${toneClass}\0${toneContour}`;
-      if (set.has(key)) continue;
-      set.add(key);
+      if (set.has(reading.id)) continue;
+      set.add(reading.id);
       dedupedTotal += 1;
       let arr = byLang.get(lidx);
       if (!arr) {
         arr = [];
         byLang.set(lidx, arr);
       }
-      arr.push({ val, ipa, mc, toneClass, toneContour, source, license });
+      arr.push(reading);
     }
 
     const mcOrder = (mc: string) => {
       const key = mc ? mcKeys?.get(mc) : undefined;
       return key ? key.charCodeAt(0) : 999;
     };
-    const orderedByLang = new Map<number, Array<MapFormDatum & { display: string }>>();
+    const orderedByLang = new Map<number, DisplayReading[]>();
     for (const [lidx, list] of byLang.entries()) {
       const v = varieties[lidx];
       if (!v) continue;
@@ -470,7 +465,7 @@ export function DialectMicroMap({
         lidx,
         orderedList.map((item) => ({
           ...item,
-          display: formatCldfReading(item.val, item.ipa, v, notation, nlFuzzy),
+          display: formatCldfReading(item.value, item.form, v, notation, nlFuzzy),
         })),
       );
     }
@@ -480,13 +475,7 @@ export function DialectMicroMap({
     for (const [lidx, list] of orderedByLang.entries()) {
       const uniqueBuckets: string[] = [];
       for (const item of list) {
-        const b = classifyFormBucket(
-          item.val,
-          item.ipa,
-          colorMode,
-          locale,
-          item.display,
-        );
+        const b = readingBucket(item, colorMode, locale);
         if (!uniqueBuckets.includes(b)) uniqueBuckets.push(b);
       }
       bucketsByLang.set(lidx, uniqueBuckets);
@@ -502,6 +491,7 @@ export function DialectMicroMap({
       .map(([k]) => k);
     const colorOf = new Map<string, string>();
     topBuckets.forEach((b, i) => colorOf.set(b, activePalette[i]));
+    const neutralColor = dark ? "#96a8b8" : "#556673";
 
     const pts: PointDatum[] = [];
     const lookup = new Map<number, PointDatum>();
@@ -513,10 +503,13 @@ export function DialectMicroMap({
       const datum: PointDatum = {
         lidx,
         v,
-        allForms: list,
+        allReadings: list,
         buckets,
         primaryBucket,
-        color: colorOf.get(primaryBucket) ?? (dark ? "#96a8b8" : "#556673"),
+        color:
+          colorMode === "reading"
+            ? neutralColor
+            : colorOf.get(primaryBucket) ?? neutralColor,
         isCore: v.tier === "standard" || v.tier === "core",
       };
       pts.push(datum);
@@ -534,15 +527,63 @@ export function DialectMicroMap({
         color: colorOf.get(b) ?? (dark ? "#96a8b8" : "#556673"),
       })),
     };
-  }, [varieties, forms, colorMode, locale, notation, nlFuzzy, dark, mcKeys]);
+  }, [
+    varieties,
+    readings,
+    varietyIndexById,
+    colorMode,
+    locale,
+    notation,
+    nlFuzzy,
+    dark,
+    mcKeys,
+  ]);
 
   const pinned = pinnedLidx != null ? (pointsByLidx.get(pinnedLidx) ?? null) : null;
   const hoverDatum = hoverInfo != null ? (pointsByLidx.get(hoverInfo.lidx) ?? null) : null;
+  const readingFilterActive = Boolean(mcFilter) || activeBucket !== null;
+  const matching = useMemo(() => {
+    let matchedPoints = 0;
+    let matchedReadings = 0;
+    for (const point of points) {
+      const count = point.allReadings.filter((reading) =>
+        readingMatchesFilter(reading, readingFilter),
+      ).length;
+      if (count > 0) matchedPoints += 1;
+      matchedReadings += count;
+    }
+    return { matchedPoints, matchedReadings };
+  }, [points, mcFilter, activeBucket, colorMode, locale]);
+  const activeFilterLabel = [
+    mcFilter ? `${mcKeys?.get(mcFilter) ?? ""} ${mcFilter}`.trim() : "",
+    activeBucket ?? "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  useEffect(() => {
+    if (!readingFilterActive) return;
+    announce(
+      t(
+        `已篩選 ${activeFilterLabel}：命中 ${matching.matchedPoints} 個點、${matching.matchedReadings} 條讀音。`,
+        `已筛选 ${activeFilterLabel}：命中 ${matching.matchedPoints} 个点、${matching.matchedReadings} 条读音。`,
+        `Filtered by ${activeFilterLabel}: ${matching.matchedPoints} points and ${matching.matchedReadings} readings match.`,
+      ),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    readingFilterActive,
+    activeFilterLabel,
+    matching.matchedPoints,
+    matching.matchedReadings,
+    announce,
+    locale,
+  ]);
 
   useEffect(() => {
     if (!pinned) return;
-    const readings = pinned.allForms.map((f) => f.display).join(" / ");
-    announce(`${pinned.v.name}${pinned.v.loc ? ` (${pinned.v.loc})` : ""}: ${readings}`);
+    const readingList = pinned.allReadings.map((reading) => reading.display).join(" / ");
+    announce(`${pinned.v.name}${pinned.v.loc ? ` (${pinned.v.loc})` : ""}: ${readingList}`);
     const shouldScroll = !skipMobileInspectorScrollRef.current;
     skipMobileInspectorScrollRef.current = false;
     if (shouldScroll && typeof window !== "undefined" && window.innerWidth < 640) {
@@ -570,7 +611,7 @@ export function DialectMicroMap({
     setPinnedLidx(null);
     setHoverInfo(null);
     setInternalActiveBucket(null);
-  }, [forms]);
+  }, [readings]);
 
   useEffect(() => {
     setInternalActiveBucket(null);
@@ -653,16 +694,9 @@ export function DialectMicroMap({
       >();
       for (const pt of points) {
         const activeBuckets = new Set<string>();
-        for (const form of pt.allForms) {
-          if (!formIsActive(form)) continue;
-          const bucket = classifyFormBucket(
-            form.val,
-            form.ipa,
-            colorMode,
-            locale,
-            form.display,
-          );
-          activeBuckets.add(bucket);
+        for (const reading of pt.allReadings) {
+          if (!readingMatchesFilter(reading, readingFilter)) continue;
+          activeBuckets.add(readingBucket(reading, colorMode, locale));
         }
         const parts = pt.buckets.map((text) => ({
           text,
@@ -696,9 +730,15 @@ export function DialectMicroMap({
         const matchesFilter = labelInfo?.matchesFilter ?? false;
         const isPinned = pinnedLidx === pt.lidx;
         const displayColor =
-          activeBucket !== null && matchesFilter
-            ? legendColorMap.get(activeBucket) ?? pt.color
-            : pt.color;
+          colorMode === "reading"
+            ? readingFilterActive && matchesFilter
+              ? dark
+                ? "#e36b56"
+                : "#b83b28"
+              : pt.color
+            : activeBucket !== null && matchesFilter
+              ? legendColorMap.get(activeBucket) ?? pt.color
+              : pt.color;
         return {
           type: "Feature" as const,
           geometry: { type: "Point" as const, coordinates: [pt.v.lng!, pt.v.lat!] },
@@ -711,7 +751,7 @@ export function DialectMicroMap({
               ? dark
                 ? "#f2ece1"
                 : "#1c1b19"
-              : pt.allForms.length > 1
+              : pt.allReadings.length > 1
                 ? dark
                   ? "#f2ece1"
                   : "#1c1b19"
@@ -720,7 +760,7 @@ export function DialectMicroMap({
                   : dark
                     ? "#1e1c19"
                     : "#f6f2ea",
-            strokeWidth: isPinned ? 2.4 : pt.isCore || pt.allForms.length > 1 ? 1.45 : 0.7,
+            strokeWidth: isPinned ? 2.4 : pt.isCore || pt.allReadings.length > 1 ? 1.45 : 0.7,
             labelIcon:
               showLabels && matchesFilter ? labelInfo?.imageId ?? "" : "",
             labelVisible: showLabels && matchesFilter ? 1 : 0,
@@ -971,23 +1011,49 @@ export function DialectMicroMap({
             );
           })}
         </div>
-        <span className="pb-2 font-mono text-[11px] text-ink-muted">
-          {points.length === totalUniqueVarieties
-            ? t(
-                `${points.length} 點 · ${totalDedupedReadings} 讀`,
-                `${points.length} 点 · ${totalDedupedReadings} 读`,
-                `${points.length} pts · ${totalDedupedReadings} readings`,
-              )
-            : t(
-                `${points.length} 定位點 / 共 ${totalUniqueVarieties} 點 · ${totalDedupedReadings} 讀`,
-                `${points.length} 定位点 / 共 ${totalUniqueVarieties} 点 · ${totalDedupedReadings} 读`,
-                `${points.length} mapped / ${totalUniqueVarieties} pts · ${totalDedupedReadings} readings`,
+        <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+          {mcFilter && (
+            <button
+              type="button"
+              onClick={() => onClearMcFilter?.()}
+              disabled={!onClearMcFilter}
+              aria-label={t(
+                `清除《廣韻》音韻地位篩選：${mcFilter}`,
+                `清除《广韵》音韵地位筛选：${mcFilter}`,
+                `Clear Guangyun position filter: ${mcFilter}`,
               )}
-        </span>
+              className="inline-flex h-6 items-center gap-1 rounded bg-seal-soft px-2 text-[11px] font-medium leading-none text-seal transition-opacity hover:opacity-80 disabled:opacity-60"
+            >
+              {mcKeys?.get(mcFilter) && (
+                <span className="font-mono">{mcKeys.get(mcFilter)}</span>
+              )}
+              <span className="font-serif">{mcFilter}</span> ×
+            </button>
+          )}
+          <span className="font-mono text-[11px] text-ink-muted">
+            {readingFilterActive
+              ? t(
+                  `命中 ${matching.matchedPoints}/${points.length} 點 · ${matching.matchedReadings}/${totalDedupedReadings} 讀`,
+                  `命中 ${matching.matchedPoints}/${points.length} 点 · ${matching.matchedReadings}/${totalDedupedReadings} 读`,
+                  `${matching.matchedPoints}/${points.length} pts · ${matching.matchedReadings}/${totalDedupedReadings} readings match`,
+                )
+              : points.length === totalUniqueVarieties
+                ? t(
+                    `${points.length} 點 · ${totalDedupedReadings} 讀`,
+                    `${points.length} 点 · ${totalDedupedReadings} 读`,
+                    `${points.length} pts · ${totalDedupedReadings} readings`,
+                  )
+                : t(
+                    `${points.length} 定位點 / 共 ${totalUniqueVarieties} 點 · ${totalDedupedReadings} 讀`,
+                    `${points.length} 定位点 / 共 ${totalUniqueVarieties} 点 · ${totalDedupedReadings} 读`,
+                    `${points.length} mapped / ${totalUniqueVarieties} pts · ${totalDedupedReadings} readings`,
+                  )}
+          </span>
+        </div>
       </div>
 
       {/* Proportional stacked reflex distribution bar (synced with legend & table) */}
-      {legend.length > 0 && (() => {
+      {colorMode !== "reading" && legend.length > 0 && (() => {
         const legendTotal = legend.reduce((sum, item) => sum + item.count, 0) || 1;
         return (
           <div className="flex w-full items-center gap-[2px]">
@@ -1060,20 +1126,20 @@ export function DialectMicroMap({
             >
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-ink">{hoverDatum.v.name}</span>
-                {hoverDatum.allForms.length > 1 && (
+                {hoverDatum.allReadings.length > 1 && (
                   <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-muted">
-                    {t(`${hoverDatum.allForms.length} 讀`, `${hoverDatum.allForms.length} 读`, `${hoverDatum.allForms.length}x`)}
+                    {t(`${hoverDatum.allReadings.length} 讀`, `${hoverDatum.allReadings.length} 读`, `${hoverDatum.allReadings.length}x`)}
                   </span>
                 )}
               </div>
               <div className="font-ipa text-[13px] font-medium text-seal">
-                {hoverDatum.allForms.map((form, index) => {
+                {hoverDatum.allReadings.map((form, index) => {
                   const inactive =
                     (Boolean(mcFilter) || activeBucket !== null) &&
-                    !formIsActive(form);
+                    !readingMatchesFilter(form, readingFilter);
                   return (
                     <span
-                      key={`${form.val}-${form.ipa}-${form.mc}-${index}`}
+                      key={`${form.value}-${form.form}-${form.mc}-${index}`}
                       className={inactive ? "opacity-35" : ""}
                     >
                       {index > 0 && " · "}
@@ -1084,7 +1150,7 @@ export function DialectMicroMap({
               </div>
               {showRawRef && (
                 <div className="font-ipa text-[11px] text-ink-muted">
-                  /{hoverDatum.allForms.map((f) => f.val || f.ipa).join(" · ")}/
+                  /{hoverDatum.allReadings.map((f) => f.value || f.form).join(" · ")}/
                 </div>
               )}
             </div>
@@ -1100,9 +1166,9 @@ export function DialectMicroMap({
                   <span className="font-serif text-[15px] font-semibold text-ink">
                     {pinned.v.name}
                   </span>
-                  {pinned.allForms.length > 1 && (
+                  {pinned.allReadings.length > 1 && (
                     <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-secondary">
-                      {t(`${pinned.allForms.length} 讀`, `${pinned.allForms.length} 读`, `${pinned.allForms.length} readings`)}
+                      {t(`${pinned.allReadings.length} 讀`, `${pinned.allReadings.length} 读`, `${pinned.allReadings.length} readings`)}
                     </span>
                   )}
                   {pinned.v.isHist && (
@@ -1131,8 +1197,8 @@ export function DialectMicroMap({
             </div>
 
             <div className="space-y-1.5 border-t border-paper-border/70 pt-2">
-              {pinned.allForms.map((f, idx) => {
-                const rawRef = !IPA_MODES.has(notation) ? f.val || f.ipa : f.ipa;
+              {pinned.allReadings.map((f, idx) => {
+                const rawRef = !IPA_MODES.has(notation) ? f.value || f.form : f.form;
                 const showRef = Boolean(rawRef) && rawRef !== f.display;
                 const mcKey = f.mc ? mcKeys?.get(f.mc) : undefined;
                 const tone = formatFormTone(
@@ -1145,10 +1211,10 @@ export function DialectMicroMap({
                 const dimmed =
                   (mcFilter !== null && mcFilter !== undefined) ||
                   activeBucket !== null;
-                const inactive = dimmed && !formIsActive(f);
+                const inactive = dimmed && !readingMatchesFilter(f, readingFilter);
                 return (
                   <div
-                    key={`${f.val}-${f.ipa}-${f.mc}-${idx}`}
+                    key={`${f.value}-${f.form}-${f.mc}-${idx}`}
                     title={provenance || undefined}
                     className={`space-y-0.5 ${inactive ? "opacity-35" : ""}`}
                   >
@@ -1170,6 +1236,13 @@ export function DialectMicroMap({
                         <span>{t("未對齊", "未对齐", "Unaligned")}</span>
                       )}
                       {tone && <span>{tone}</span>}
+                      {dimmed && (
+                        <span className="sr-only">
+                          {inactive
+                            ? t("不符合目前篩選", "不符合当前筛选", "does not match current filter")
+                            : t("符合目前篩選", "符合当前筛选", "matches current filter")}
+                        </span>
+                      )}
                     </div>
                   </div>
                 );
@@ -1278,9 +1351,9 @@ export function DialectMicroMap({
                 <span className="font-serif text-[15px] font-semibold text-ink">
                   {pinned.v.name}
                 </span>
-                {pinned.allForms.length > 1 && (
+                {pinned.allReadings.length > 1 && (
                   <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-secondary">
-                    {t(`${pinned.allForms.length} 讀`, `${pinned.allForms.length} 读`, `${pinned.allForms.length} readings`)}
+                    {t(`${pinned.allReadings.length} 讀`, `${pinned.allReadings.length} 读`, `${pinned.allReadings.length} readings`)}
                   </span>
                 )}
                 {pinned.v.isHist && (
@@ -1308,8 +1381,8 @@ export function DialectMicroMap({
             </button>
           </div>
           <div className="space-y-1.5 border-t border-paper-border/70 pt-2">
-            {pinned.allForms.map((f, idx) => {
-              const rawRef = !IPA_MODES.has(notation) ? f.val || f.ipa : f.ipa;
+            {pinned.allReadings.map((f, idx) => {
+              const rawRef = !IPA_MODES.has(notation) ? f.value || f.form : f.form;
               const showRef = Boolean(rawRef) && rawRef !== f.display;
               const mcKey = f.mc ? mcKeys?.get(f.mc) : undefined;
               const tone = formatFormTone(
@@ -1322,10 +1395,10 @@ export function DialectMicroMap({
               const dimmed =
                 (mcFilter !== null && mcFilter !== undefined) ||
                 activeBucket !== null;
-              const inactive = dimmed && !formIsActive(f);
+              const inactive = dimmed && !readingMatchesFilter(f, readingFilter);
               return (
                 <div
-                  key={`m-${f.val}-${f.ipa}-${f.mc}-${idx}`}
+                  key={`m-${f.value}-${f.form}-${f.mc}-${idx}`}
                   title={provenance || undefined}
                   className={`space-y-0.5 ${inactive ? "opacity-35" : ""}`}
                 >
@@ -1345,6 +1418,13 @@ export function DialectMicroMap({
                       <span>{t("未對齊", "未对齐", "Unaligned")}</span>
                     )}
                     {tone && <span>{tone}</span>}
+                    {dimmed && (
+                      <span className="sr-only">
+                        {inactive
+                          ? t("不符合目前篩選", "不符合当前筛选", "does not match current filter")
+                          : t("符合目前篩選", "符合当前筛选", "matches current filter")}
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -1367,35 +1447,42 @@ export function DialectMicroMap({
 
       {/* Interactive Consonant-Group Filter Legend + Attribution */}
       <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-          {legend.map((item) => {
-            const active = activeBucket === item.label;
-            const dimmed = activeBucket !== null && !active;
-            return (
-              <button
-                key={item.label}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setActiveBucket((cur) => (cur === item.label ? null : item.label))}
-                className={`inline-flex h-7 items-center gap-1.5 rounded px-1.5 text-xs leading-none transition-colors ${
-                  active
-                    ? "bg-seal-soft font-medium text-ink ring-1 ring-inset ring-seal/35"
-                    : dimmed
-                      ? "opacity-40 hover:opacity-80"
-                      : "text-ink-secondary hover:bg-paper-warm/70 hover:text-ink"
-                }`}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-                <span className="font-ipa">{item.label}</span>
-                <span className="text-[11px] text-ink-muted">({item.count})</span>
-              </button>
-            );
-          })}
-          <span className="ml-auto font-mono text-[11px] text-ink-muted">
-            {t("邊界參考：DataV.GeoAtlas · Natural Earth", "边界参考：DataV.GeoAtlas · Natural Earth", "Basemap: DataV.GeoAtlas · Natural Earth")}
-          </span>
-        </div>
-        {points.some((p) => p.allForms.length > 1) && (
+        {colorMode === "reading" ? (
+          <p className="text-[11px] text-ink-muted">
+            {t(
+              "按讀音：標籤顯示完整讀音；套用《廣韻》音韻地位篩選後，命中讀音保持明亮。",
+              "按读音：标签显示完整读音；应用《广韵》音韵地位筛选后，命中读音保持明亮。",
+              "Reading mode: labels show complete readings; after a Guangyun-position filter, matching readings stay bright.",
+            )}
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+            {legend.map((item) => {
+              const active = activeBucket === item.label;
+              const dimmed = activeBucket !== null && !active;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setActiveBucket((cur) => (cur === item.label ? null : item.label))}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded px-1.5 text-xs leading-none transition-colors ${
+                    active
+                      ? "bg-seal-soft font-medium text-ink ring-1 ring-inset ring-seal/35"
+                      : dimmed
+                        ? "opacity-40 hover:opacity-80"
+                        : "text-ink-secondary hover:bg-paper-warm/70 hover:text-ink"
+                  }`}
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+                  <span className="font-ipa">{item.label}</span>
+                  <span className="text-[11px] text-ink-muted">({item.count})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {colorMode !== "reading" && points.some((p) => p.allReadings.length > 1) && (
           <p className="text-[11px] text-ink-muted">
             {t(
               "註：多讀方言點會分別計入各對應類別，因此圖例計數合計可能高於點位總數。",
@@ -1404,6 +1491,9 @@ export function DialectMicroMap({
             )}
           </p>
         )}
+        <div className="text-right font-mono text-[11px] text-ink-muted">
+          {t("邊界參考：DataV.GeoAtlas · Natural Earth", "边界参考：DataV.GeoAtlas · Natural Earth", "Basemap: DataV.GeoAtlas · Natural Earth")}
+        </div>
       </div>
     </div>
   );

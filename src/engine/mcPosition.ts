@@ -73,3 +73,9 @@ export function sortMcEntries<T extends { position: string }>(entries: T[]): T[]
     .sort((a, b) => a.tone - b.tone || a.index - b.index)
     .map(({ entry }) => entry);
 }
+
+export function sortReadingsByMc<T extends { mc: string }>(readings: T[]): T[] {
+  return sortMcEntries(readings.map((reading) => ({ reading, position: reading.mc }))).map(
+    ({ reading }) => reading,
+  );
+}

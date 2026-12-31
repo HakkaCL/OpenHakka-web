@@ -430,6 +430,22 @@ export function formatMoeReading(
   return matchedAny ? convertedParts.join(" / ") : rawReading;
 }
 
+export interface MoeReadingPart {
+  reading: string;
+  marker?: "文" | "白";
+}
+
+/** Split slash-separated MOE readings without dropping source 文/白 markers. */
+export function splitMoeReadingMarkers(raw: string): MoeReadingPart[] {
+  return raw.split("/").map((part) => {
+    const trimmed = part.trim();
+    const match = /^(.*?)([文白])$/.exec(trimmed);
+    return match
+      ? { reading: match[1].trim(), marker: match[2] as "文" | "白" }
+      : { reading: trimmed };
+  });
+}
+
 const CERT_DIALECT_TO_SLUG: Record<string, string> = {
   四縣: "tw-sixian",
   海陸: "tw-hailu",

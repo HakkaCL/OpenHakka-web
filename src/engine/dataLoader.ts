@@ -1,7 +1,7 @@
 import type {
   AnnotatorLexicon,
   CharRecord,
-  CldfFormTuple,
+  CldfReading,
   HakkaCertEntry,
   HistLexEntry,
   Manifest,
@@ -67,9 +67,9 @@ export async function loadWordRecord(headword: string): Promise<WordRecord | nul
   return bucket[headword] ?? null;
 }
 
-export async function loadCldfCharForms(ch: string): Promise<CldfFormTuple[]> {
+export async function loadCldfCharReadings(ch: string): Promise<CldfReading[]> {
   const b = padBucket(charBucketIndex(ch));
-  const bucket = await fetchJson<Record<string, CldfFormTuple[]>>(`cldf_buckets/c${b}.json`);
+  const bucket = await fetchJson<Record<string, CldfReading[]>>(`cldf_buckets/c${b}.json`);
   return bucket[ch] ?? [];
 }
 
@@ -140,7 +140,7 @@ export function prefetchWord(headword: string): void {
 
 export function prefetchChar(ch: string): void {
   if (!ch) return;
-  void loadCldfCharForms(ch).catch(() => {});
+  void loadCldfCharReadings(ch).catch(() => {});
   void loadMoeEntry(ch).catch(() => {});
   if (hakkaCertNcndEnabled !== false) void loadHakkaCertEntry(ch).catch(() => {});
   void loadHistLexEntry(ch).catch(() => {});

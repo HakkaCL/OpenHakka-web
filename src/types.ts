@@ -68,6 +68,7 @@ export interface RecommendPool {
 export interface Manifest {
   version: string;
   builtAt: string;
+  cldfRelease?: string;
   counts: {
     words: number;
     searchHot?: number;
@@ -189,21 +190,58 @@ export type SearchRow = [
   string?,
 ];
 
+export interface ReadingSense {
+  /** Original source-language gloss, when the source supplies one. */
+  g?: string;
+  /** Source-structured Chinese reference gloss, when distinct from `g`. */
+  gZh?: string;
+  /** English gloss supplied by the source, never an inferred translation. */
+  en?: string;
+  source: string;
+  ref?: string;
+  license?: string;
+}
+
+export type ReadingUsageKind =
+  | "literary"
+  | "colloquial"
+  | "base"
+  | "alternate"
+  | "special";
+
+export interface ReadingUsageLabel {
+  kind: ReadingUsageKind;
+  /** The source's literal marker, e.g. 文/白/本讀/口語/又讀. */
+  raw: string;
+  source: string;
+  ref?: string;
+  license?: string;
+}
+
 /**
- * A CLDF form as shipped in the character buckets.
- * [language index, value, form, MC position, tone class, tone contour,
- *  source, license]
+ * One pronunciation record for a character in one variety. `id` is the
+ * upstream CLDF form ID and is the stable identity used across table, map,
+ * annotations, and future sense bindings.
  */
-export type CldfFormTuple = [
-  number,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-];
+export interface CldfReading {
+  id: string;
+  varietyId: string;
+  value: string;
+  form: string;
+  mc: string;
+  toneClass: string;
+  toneContour: string;
+  source: string;
+  license: string;
+  /**
+   * Optional. Populate only from a license-compatible source that identifies
+   * this exact variety and reading. None of the current verbatim MOE or
+   * certification sources may be merged here.
+   */
+  senses?: ReadingSense[];
+  /** Optional. Same provenance rule as `senses`. */
+  usageLabels?: ReadingUsageLabel[];
+}
 
 export interface AnnotatorLexicon {
   dialect: string;

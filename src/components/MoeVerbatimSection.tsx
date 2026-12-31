@@ -1,6 +1,6 @@
 import type { MoeEntry, NotationMode } from "../types";
 import { matchMoeHeteronym } from "../engine/entryHelpers";
-import { formatMoeReading } from "../engine/phonology";
+import { formatMoeReading, splitMoeReadingMarkers } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "./DictSourceBlock";
 
@@ -180,8 +180,28 @@ export function MoeVerbatimSection({
                           <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] font-medium leading-none text-ink-secondary">
                             {it.tag}
                           </span>
-                          <span className="font-ipa text-[14px] text-ink">
-                            {formatMoeReading(it.tag, it.reading, notation, nlFuzzy)}
+                          <span className="inline-flex flex-wrap items-center gap-x-1 font-ipa text-[14px] text-ink">
+                            {splitMoeReadingMarkers(it.reading).map((part, partIdx) => (
+                              <span
+                                key={`${part.reading}-${partIdx}`}
+                                className="inline-flex items-center gap-1"
+                              >
+                                {partIdx > 0 && <span className="text-ink-muted">/</span>}
+                                {formatMoeReading(it.tag, part.reading, notation, nlFuzzy)}
+                                {part.marker && (
+                                  <span
+                                    title={l(
+                                      `原典標記：${part.marker === "文" ? "文讀" : "白讀"}`,
+                                      `原典标记：${part.marker === "文" ? "文读" : "白读"}`,
+                                      `Original label: ${part.marker === "文" ? "literary reading" : "colloquial reading"}`,
+                                    )}
+                                    className="rounded bg-paper-warm px-1 py-0.5 font-sans text-[10px] font-medium leading-none text-ink-secondary"
+                                  >
+                                    {part.marker}
+                                  </span>
+                                )}
+                              </span>
+                            ))}
                           </span>
                         </span>
                       ))}

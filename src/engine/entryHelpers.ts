@@ -163,7 +163,7 @@ export interface FoldedVarietySnapshot<R> {
 }
 
 export type CollapsedVariety<
-  T extends { lidx: number; v: CldfVarietyMeta; readings: Array<{ val: string; ipa: string; display: string }> },
+  T extends { lidx: number; v: CldfVarietyMeta; readings: Array<{ display: string }> },
 > = T & {
   foldedSnapshots: Array<FoldedVarietySnapshot<T["readings"]>>;
 };
@@ -175,7 +175,7 @@ const YEAR_SUFFIX_RE = /^(.+?)[（(](\d{4})[）)]$/;
  * base modern variety row (`梅縣`) when the base row exists in the same subgroup.
  */
 export function collapseTemporalVarieties<
-  T extends { lidx: number; v: CldfVarietyMeta; readings: Array<{ val: string; ipa: string; display: string }> },
+  T extends { lidx: number; v: CldfVarietyMeta; readings: Array<{ display: string }> },
 >(groups: T[]): Array<CollapsedVariety<T>> {
   const baseByKey = new Map<string, CollapsedVariety<T>>();
   const pending: Array<{ item: CollapsedVariety<T>; baseName: string | null }> = [];

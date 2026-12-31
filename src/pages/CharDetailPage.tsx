@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, MapPin } from "lucide-react";
 import type {
   CharRecord,
-  CldfFormTuple,
+  CldfReading,
   CldfVarietyMeta,
   GlossSource,
   HakkaCertEntry,
@@ -18,13 +18,13 @@ import { buildEntryBibtex } from "../engine/citation";
 import { copyToClipboard } from "../engine/clipboard";
 import { AppLink } from "../components/AppLink";
 import { btnClass, inputClass, underlineTabClass } from "../components/ui/controls";
-import { loadCldfCharForms, loadHakkaCertEntry, loadHistLexEntry, loadMoeEntry } from "../engine/dataLoader";
+import { loadCldfCharReadings, loadHakkaCertEntry, loadHistLexEntry, loadMoeEntry } from "../engine/dataLoader";
 import {
   collapseTemporalVarieties,
   extractHppOnsetToIpaBucket,
   resolveGlossLayers,
 } from "../engine/entryHelpers";
-import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
+import type { MapColorMode } from "../engine/mapGrouping";
 import { searchClient } from "../engine/searchClient";
 import {
   formatFormTone,
@@ -32,7 +32,15 @@ import {
   formatHppSequence,
 } from "../engine/phonology";
 import { generateHakkaVariants } from "../engine/variants";
-import { parseMcPosition, sortMcEntries } from "../engine/mcPosition";
+import {
+  parseMcPosition,
+  sortMcEntries,
+  sortReadingsByMc,
+} from "../engine/mcPosition";
+import {
+  readingMatchesFilter,
+  type DisplayReading,
+} from "../engine/readingFilters";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "../components/DictSourceBlock";
@@ -68,20 +76,11 @@ type SubgroupFilter = "all" | "core" | "yuetai" | "tingzhou" | "taiwan" | "islan
 interface GroupedVariety {
   lidx: number;
   v: CldfVarietyMeta;
-  readings: Array<{
-    val: string;
-    ipa: string;
-    display: string;
-    mc: string;
-    toneClass: string;
-    toneContour: string;
-    source: string;
-    license: string;
-  }>;
+  readings: DisplayReading[];
   hasCoords: boolean;
 }
 
-type GroupedReading = GroupedVariety["readings"][number];
+type GroupedReading = DisplayReading;
 
 function ReadingLine({
   reading,
@@ -99,9 +98,21 @@ function ReadingLine({
     locale,
   );
   const provenance = [reading.source, reading.license].filter(Boolean).join(" · ");
+  const senseText = (reading.senses ?? [])
+    .map((sense) =>
+      locale === "en"
+        ? sense.en ?? sense.g ?? sense.gZh
+        : sense.gZh ?? sense.g ?? sense.en,
+    )
+    .filter(Boolean)
+    .join(" · ");
+  const usageLabels = reading.usageLabels ?? [];
+  const title = [senseText, usageLabels.map((label) => label.raw).join("/"), provenance]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <span
-      title={provenance || undefined}
+      title={title || undefined}
       className="inline-flex flex-wrap items-baseline gap-x-1.5"
     >
       <span className="whitespace-nowrap font-ipa text-[13px] font-medium text-seal">
@@ -110,6 +121,15 @@ function ReadingLine({
       {tone && (
         <span className="whitespace-nowrap text-[11px] text-ink-muted">{tone}</span>
       )}
+      {usageLabels.map((label, index) => (
+        <span
+          key={`${label.kind}-${label.raw}-${index}`}
+          title={`${label.raw} · ${label.source}${label.ref ? ` · ${label.ref}` : ""}`}
+          className="rounded bg-paper-warm px-1 py-0.5 text-[10px] leading-none text-ink-secondary"
+        >
+          {label.raw}
+        </span>
+      ))}
     </span>
   );
 }
@@ -183,7 +203,7 @@ function matchesSubgroup(v: CldfVarietyMeta, filter: SubgroupFilter): boolean {
 export function CharDetailPage(props: Props) {
   const { t, locale } = useI18n();
   const announce = useAnnounce();
-  const [cldfForms, setCldfForms] = useState<CldfFormTuple[]>([]);
+  const [cldfReadings, setCldfReadings] = useState<CldfReading[]>([]);
   const [moeEntry, setMoeEntry] = useState<MoeEntry | null>(null);
   const [hakkaCertEntry, setHakkaCertEntry] = useState<HakkaCertEntry | null>(null);
   const [histLexEntry, setHistLexEntry] = useState<HistLexEntry | null>(null);
@@ -205,6 +225,10 @@ export function CharDetailPage(props: Props) {
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
+  const cldfVarietyIndexById = useMemo(
+    () => new Map(props.manifest.cldfVarieties.map((variety, index) => [variety.id, index])),
+    [props.manifest.cldfVarieties],
+  );
 
   useEffect(() => {
     setHighlightMc(null);
@@ -249,16 +273,17 @@ export function CharDetailPage(props: Props) {
     setFocusRequest(null);
     setReadingFilter(null);
     setMapActiveBucket(null);
+    setCldfReadings([]);
     setMoeEntry(null);
     setHakkaCertEntry(null);
     setHistLexEntry(null);
     Promise.all([
-      loadCldfCharForms(props.char)
+      loadCldfCharReadings(props.char)
         .then((forms) => {
-          if (alive) setCldfForms(forms);
+          if (alive) setCldfReadings(forms);
         })
         .catch(() => {
-          if (alive) setCldfForms([]);
+          if (alive) setCldfReadings([]);
         }),
       loadMoeEntry(props.char)
         .then((moe) => {
@@ -295,7 +320,19 @@ export function CharDetailPage(props: Props) {
   }, [props.activeDialect]);
 
   const activeDialectMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
-  const activeReadings = rec?.r?.[props.activeDialect] ?? [];
+  const activeCldfVariety = activeDialectMeta
+    ? props.manifest.cldfVarieties.find((v) => v.id === activeDialectMeta.cldfId)
+    : undefined;
+  const activeReadings = useMemo(() => {
+    if (!activeDialectMeta || !activeCldfVariety) return [];
+    return sortReadingsByMc(
+      cldfReadings.filter((reading) => reading.varietyId === activeDialectMeta.cldfId),
+    )
+      .map((reading) =>
+        formatCldfReading(reading.value, reading.form, activeCldfVariety, "hpp"),
+      )
+      .filter(Boolean);
+  }, [activeCldfVariety, activeDialectMeta, cldfReadings]);
 
   useEffect(() => {
     let alive = true;
@@ -375,13 +412,29 @@ export function CharDetailPage(props: Props) {
   }, [props.char, rec?.s, rec?.v, tradForms]);
 
   const attestedChips = useMemo(() => {
-    const attested: typeof props.manifest.dialects = [];
-    for (const dm of props.manifest.dialects) {
-      const list = rec?.r?.[dm.slug] ?? [];
-      if (list.length > 0) attested.push(dm);
+    const byVariety = new Map<string, CldfReading[]>();
+    for (const reading of cldfReadings) {
+      const list = byVariety.get(reading.varietyId);
+      if (list) list.push(reading);
+      else byVariety.set(reading.varietyId, [reading]);
     }
-    return attested;
-  }, [props.manifest.dialects, rec?.r]);
+    const chips: Array<{ meta: (typeof props.manifest.dialects)[number]; hpps: string[] }> = [];
+    for (const dialect of props.manifest.dialects) {
+      const list = byVariety.get(dialect.cldfId);
+      const variety = props.manifest.cldfVarieties[cldfVarietyIndexById.get(dialect.cldfId) ?? -1];
+      if (!list?.length || !variety) continue;
+      const hpps = sortReadingsByMc(list)
+        .map((reading) => formatCldfReading(reading.value, reading.form, variety, "hpp"))
+        .filter(Boolean);
+      if (hpps.length > 0) chips.push({ meta: dialect, hpps });
+    }
+    return chips;
+  }, [
+    cldfReadings,
+    cldfVarietyIndexById,
+    props.manifest.cldfVarieties,
+    props.manifest.dialects,
+  ]);
 
   const charGlosses: GlossSource[] = useMemo(() => {
     if (!rec || (!rec.zh && !rec.en)) return [];
@@ -452,27 +505,19 @@ export function CharDetailPage(props: Props) {
 
   const groupedVarieties = useMemo(() => {
     const map = new Map<number, GroupedVariety>();
-    const seenPair = new Map<number, Set<string>>();
-    for (const [
-      lidx,
-      val,
-      ipa,
-      mc,
-      toneClass,
-      toneContour,
-      source,
-      license,
-    ] of cldfForms) {
+    const seenIds = new Map<number, Set<string>>();
+    for (const reading of cldfReadings) {
+      const lidx = cldfVarietyIndexById.get(reading.varietyId);
+      if (lidx === undefined) continue;
       const v = props.manifest.cldfVarieties[lidx];
       if (!v) continue;
-      let pairSet = seenPair.get(lidx);
-      if (!pairSet) {
-        pairSet = new Set();
-        seenPair.set(lidx, pairSet);
+      let idSet = seenIds.get(lidx);
+      if (!idSet) {
+        idSet = new Set();
+        seenIds.set(lidx, idSet);
       }
-      const key = `${val}\0${ipa}\0${mc}\0${toneClass}\0${toneContour}`;
-      if (pairSet.has(key)) continue;
-      pairSet.add(key);
+      if (idSet.has(reading.id)) continue;
+      idSet.add(reading.id);
 
       let entry = map.get(lidx);
       if (!entry) {
@@ -480,29 +525,36 @@ export function CharDetailPage(props: Props) {
         map.set(lidx, entry);
       }
       entry.readings.push({
-        val,
-        ipa,
-        display: formatCldfReading(val, ipa, v, props.notation, props.nlFuzzy),
-        mc,
-        toneClass,
-        toneContour,
-        source,
-        license,
+        ...reading,
+        display: formatCldfReading(
+          reading.value,
+          reading.form,
+          v,
+          props.notation,
+          props.nlFuzzy,
+        ),
       });
     }
     return [...map.values()];
-  }, [cldfForms, props.manifest.cldfVarieties, props.notation, props.nlFuzzy]);
+  }, [
+    cldfReadings,
+    cldfVarietyIndexById,
+    props.manifest.cldfVarieties,
+    props.notation,
+    props.nlFuzzy,
+  ]);
 
   const queryText = filterText.trim().toLowerCase();
   const normQuery = normalizeFilterText(queryText);
   const explicitYearSearch = /\b(18|19|20)\d{2}\b/.test(queryText);
+  const hasFormFilter = Boolean(highlightMc || mapActiveBucket !== null);
 
   const displayVarieties = useMemo(() => {
-    if (explicitYearSearch) {
+    if (explicitYearSearch || hasFormFilter || queryText) {
       return groupedVarieties.map((g) => ({ ...g, foldedSnapshots: [] }));
     }
     return collapseTemporalVarieties(groupedVarieties);
-  }, [groupedVarieties, explicitYearSearch]);
+  }, [groupedVarieties, explicitYearSearch, hasFormFilter, queryText]);
   const missingCoreDialects = useMemo(() => {
     const presentIds = new Set(groupedVarieties.map((group) => group.v.id));
     return props.manifest.dialects.filter((dialect) => !presentIds.has(dialect.cldfId));
@@ -531,20 +583,22 @@ export function CharDetailPage(props: Props) {
   ).filter((pill) => pill.key === "all" || (subgroupCounts.get(pill.key) ?? 0) > 0);
   const activeScopeLabel =
     subgroupPills.find((pill) => pill.key === subgroupFilter)?.label ?? subgroupFilter;
+  const formFilter = {
+    mc: highlightMc,
+    bucket: mapActiveBucket,
+    colorMode: mapColorMode,
+    locale,
+  };
+  const formFilterActive = Boolean(highlightMc || mapActiveBucket !== null);
 
   const filteredGroups = useMemo(() => {
     return displayVarieties.filter((g) => {
       if (!matchesSubgroup(g.v, subgroupFilter)) return false;
-      if (highlightMc && !g.readings.some((r) => r.mc === highlightMc)) {
+      if (
+        (highlightMc || mapActiveBucket !== null) &&
+        !g.readings.some((reading) => readingMatchesFilter(reading, formFilter))
+      ) {
         return false;
-      }
-      if (mapActiveBucket) {
-        const hitBucket = g.readings.some(
-          (r) =>
-            classifyFormBucket(r.val, r.ipa, mapColorMode, locale, r.display) ===
-            mapActiveBucket,
-        );
-        if (!hitBucket) return false;
       }
       if (!normQuery) return true;
       return (
@@ -555,8 +609,8 @@ export function CharDetailPage(props: Props) {
         g.readings.some(
           (r) =>
             r.display.toLowerCase().includes(queryText) ||
-            r.val.toLowerCase().includes(queryText) ||
-            r.ipa.toLowerCase().includes(queryText) ||
+            r.value.toLowerCase().includes(queryText) ||
+            r.form.toLowerCase().includes(queryText) ||
             r.mc.toLowerCase().includes(queryText),
         )
       );
@@ -573,8 +627,16 @@ export function CharDetailPage(props: Props) {
   ]);
 
   const filteredReadingCount = useMemo(
-    () => filteredGroups.reduce((sum, g) => sum + g.readings.length, 0),
-    [filteredGroups],
+    () =>
+      filteredGroups.reduce(
+        (sum, g) =>
+          sum +
+          (formFilterActive
+            ? g.readings.filter((reading) => readingMatchesFilter(reading, formFilter)).length
+            : g.readings.length),
+        0,
+      ),
+    [filteredGroups, formFilterActive, highlightMc, mapActiveBucket, mapColorMode, locale],
   );
   const filteredFoldedCount = useMemo(
     () => filteredGroups.reduce((sum, g) => sum + g.foldedSnapshots.length, 0),
@@ -600,7 +662,7 @@ export function CharDetailPage(props: Props) {
       mode: "char-correction",
       headword: props.char,
       dialect: props.activeDialect,
-      currentReading: rec?.r?.[props.activeDialect]?.[0] ?? rec?.r?.huiyang?.[0] ?? "",
+      currentReading: activeReadings[0] ?? "",
     });
 
   const openContributeGloss = () =>
@@ -608,7 +670,7 @@ export function CharDetailPage(props: Props) {
       mode: "new-gloss",
       headword: props.char,
       dialect: props.activeDialect,
-      currentReading: rec?.r?.[props.activeDialect]?.[0] ?? rec?.r?.huiyang?.[0] ?? "",
+      currentReading: activeReadings[0] ?? "",
     });
 
   const bibtex = buildEntryBibtex({
@@ -628,7 +690,7 @@ export function CharDetailPage(props: Props) {
 
   const hasCompounds = Boolean(rec?.cw && rec.cw.length > 0);
   const hasHomophones = homophoneEntries.length > 0;
-  const hasCldf = cldfForms.length > 0;
+  const hasCldf = cldfReadings.length > 0;
 
   const tocItems: EntryTocItem[] = [];
   tocItems.push({ id: "glosses", label: t.glossTitle });
@@ -652,8 +714,8 @@ export function CharDetailPage(props: Props) {
       known.add(position);
       entries.push({ position, fanqie });
     });
-    for (const form of cldfForms) {
-      const position = form[3];
+    for (const reading of cldfReadings) {
+      const position = reading.mc;
       if (position && !known.has(position)) {
         known.add(position);
         entries.push({ position, fanqie: "" });
@@ -663,7 +725,7 @@ export function CharDetailPage(props: Props) {
       ...entry,
       key: String.fromCharCode(65 + index),
     }));
-  }, [rec, cldfForms]);
+  }, [rec, cldfReadings]);
   const mcCount = mcLegend.length;
   const mcKeyByPosition = useMemo(
     () => new Map(mcLegend.map((entry) => [entry.position, entry.key])),
@@ -1237,7 +1299,7 @@ export function CharDetailPage(props: Props) {
     recLoaded &&
     extrasLoaded &&
     !rec &&
-    cldfForms.length === 0 &&
+    cldfReadings.length === 0 &&
     !moeEntry &&
     !hakkaCertEntry &&
     !histLexEntry
@@ -1313,10 +1375,7 @@ export function CharDetailPage(props: Props) {
         onCopyPron={() => copyText("pron", copyPronText)}
         copiedPron={copiedKey === "pron"}
         copyPronFailed={copyFailedKey === "pron"}
-        dialectChips={attestedChips.map((dm) => ({
-          meta: dm,
-          hpps: rec?.r?.[dm.slug] ?? [],
-        }))}
+        dialectChips={attestedChips}
         activeDialect={props.activeDialect}
         onSelectDialect={props.setActiveDialect}
         nlFuzzy={props.nlFuzzy}
@@ -1408,7 +1467,7 @@ export function CharDetailPage(props: Props) {
             >
               <DialectMicroMap
                 varieties={props.manifest.cldfVarieties}
-                forms={cldfForms}
+                readings={cldfReadings}
                 dark={props.dark}
                 notation={props.notation}
                 setNotation={props.setNotation}
@@ -1420,6 +1479,7 @@ export function CharDetailPage(props: Props) {
                 focusRequest={focusRequest}
                 mcFilter={highlightMc}
                 mcKeys={mcKeyByPosition}
+                onClearMcFilter={() => setHighlightMc(null)}
                 onSelectVariety={(name) => {
                   setSubgroupFilter("all");
                   setFilterText(name);
@@ -1431,9 +1491,15 @@ export function CharDetailPage(props: Props) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
                 {l(
-                  `讀音總表 · ${activeScopeLabel} ${filteredGroups.length} 點有讀音 · ${filteredReadingCount} 條讀音${filteredFoldedCount > 0 ? `（另含 ${filteredFoldedCount} 個折疊歷史年份）` : ""}`,
-                  `读音总表 · ${activeScopeLabel} ${filteredGroups.length} 点有读音 · ${filteredReadingCount} 条读音${filteredFoldedCount > 0 ? `（另含 ${filteredFoldedCount} 个折叠历史年份）` : ""}`,
-                  `Readings · ${activeScopeLabel} ${filteredGroups.length} points with readings · ${filteredReadingCount} readings${filteredFoldedCount > 0 ? ` (${filteredFoldedCount} folded historical)` : ""}`,
+                  formFilterActive
+                    ? `讀音總表 · ${activeScopeLabel} ${filteredGroups.length} 點符合篩選 · ${filteredReadingCount} 條符合讀音`
+                    : `讀音總表 · ${activeScopeLabel} ${filteredGroups.length} 點有讀音 · ${filteredReadingCount} 條讀音${filteredFoldedCount > 0 ? `（另含 ${filteredFoldedCount} 個折疊歷史年份）` : ""}`,
+                  formFilterActive
+                    ? `读音总表 · ${activeScopeLabel} ${filteredGroups.length} 点符合筛选 · ${filteredReadingCount} 条符合读音`
+                    : `读音总表 · ${activeScopeLabel} ${filteredGroups.length} 点有读音 · ${filteredReadingCount} 条读音${filteredFoldedCount > 0 ? `（另含 ${filteredFoldedCount} 个折叠历史年份）` : ""}`,
+                  formFilterActive
+                    ? `Readings · ${activeScopeLabel} ${filteredGroups.length} points match · ${filteredReadingCount} matching readings`
+                    : `Readings · ${activeScopeLabel} ${filteredGroups.length} points with readings · ${filteredReadingCount} readings${filteredFoldedCount > 0 ? ` (${filteredFoldedCount} folded historical)` : ""}`,
                 )}
               </h3>
               <input
@@ -1614,10 +1680,15 @@ export function CharDetailPage(props: Props) {
                         </td>
                         <td className="py-2.5 pr-4">
                           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                            {sortedReadings.map((r, idx) => (
+                            {sortedReadings.map((r, idx) => {
+                              const inactive =
+                                formFilterActive && !readingMatchesFilter(r, formFilter);
+                              return (
                               <span
-                                key={`${r.val}-${r.ipa}-${r.mc}-${idx}`}
-                                className="inline-flex items-baseline gap-x-1.5"
+                                key={`${r.id}-${r.display}-${idx}`}
+                                className={`inline-flex items-baseline gap-x-1.5 ${
+                                  inactive ? "opacity-35" : ""
+                                }`}
                               >
                                 {idx > 0 && (
                                   <span className="text-ink-muted" aria-hidden="true">
@@ -1630,8 +1701,16 @@ export function CharDetailPage(props: Props) {
                                     {l("未對齊", "未对齐", "unaligned")}
                                   </span>
                                 )}
+                                {formFilterActive && (
+                                  <span className="sr-only">
+                                    {inactive
+                                      ? l("不符合目前篩選", "不符合当前筛选", "does not match current filter")
+                                      : l("符合目前篩選", "符合当前筛选", "matches current filter")}
+                                  </span>
+                                )}
                               </span>
-                            ))}
+                              );
+                            })}
                           </div>
                         </td>
                         <td className="hidden py-2.5 pl-3 font-mono text-ink-muted lg:table-cell">

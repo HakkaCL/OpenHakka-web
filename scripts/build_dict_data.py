@@ -1775,7 +1775,9 @@ def main(argv: list[str] | None = None) -> None:
                 meta["mcReadings"] = mc_readings
             chars_meta[ch] = meta
 
-    cldf_buckets: list[dict[str, list[list[object]]]] = [defaultdict(list) for _ in range(NUM_BUCKETS)]
+    cldf_buckets: list[dict[str, list[dict[str, object]]]] = [
+        defaultdict(list) for _ in range(NUM_BUCKETS)
+    ]
     core_dialect_slugs = {str(d["slug"]) for d in CORE_DIALECTS}
     cldf_form_mc: dict[str, dict[str, list[tuple[int, str, str]]]] = defaultdict(
         lambda: defaultdict(list)
@@ -1793,17 +1795,21 @@ def main(argv: list[str] | None = None) -> None:
             if not raw_val and not ipa_val:
                 continue
             bidx = ord(ch) % NUM_BUCKETS
+            # Reading objects carry CLDF factual fields and the stable form ID.
+            # Source-isolated MOE / certification glosses are deliberately not
+            # copied into them (see NOTICE.md).
             cldf_buckets[bidx][ch].append(
-                [
-                    lidx,
-                    raw_val,
-                    ipa_val,
-                    (row.get("MC_Pos") or "").strip(),
-                    (row.get("Tone_Class") or "").strip(),
-                    (row.get("Tone_Contour") or "").strip(),
-                    (row.get("Source") or "").strip(),
-                    (row.get("Provenance_License") or "").strip(),
-                ]
+                {
+                    "id": (row.get("ID") or "").strip(),
+                    "varietyId": lang_id,
+                    "value": raw_val,
+                    "form": ipa_val,
+                    "mc": (row.get("MC_Pos") or "").strip(),
+                    "toneClass": (row.get("Tone_Class") or "").strip(),
+                    "toneContour": (row.get("Tone_Contour") or "").strip(),
+                    "source": (row.get("Source") or "").strip(),
+                    "license": (row.get("Provenance_License") or "").strip(),
+                }
             )
             if lang_id in core_dialect_slugs:
                 seq_text = row.get("ID", "").rsplit("_", 1)[-1]
@@ -2652,7 +2658,7 @@ def main(argv: list[str] | None = None) -> None:
     cldf_variety_counts: dict[str, int] = {}
     for bucket in cldf_buckets:
         for ch, tuples in bucket.items():
-            cldf_variety_counts[ch] = len({t[0] for t in tuples})  # type: ignore[index,union-attr]
+            cldf_variety_counts[ch] = len({str(t["varietyId"]) for t in tuples})
 
     char_scored: list[tuple[float, int, str]] = []
     for ch, rec in core_chars_out.items():
@@ -2750,6 +2756,7 @@ def main(argv: list[str] | None = None) -> None:
     manifest = {
         "version": "1.0.0",
         "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "cldfRelease": CLDF_RELEASE_TAG,
         "counts": {
             "words": len(words_readings),
             "searchHot": len(search_hot),

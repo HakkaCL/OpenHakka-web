@@ -11,6 +11,7 @@
    - [`HakkaCL/Hakka-Char-Tables`](https://github.com/HakkaCL/Hakka-Char-Tables) — 10 core Hakka character tables (incl. `惠陽1987` & `惠陽淡水` archived separately)
    - [`HakkaCL/Hakka-Word-Tables`](https://github.com/HakkaCL/Hakka-Word-Tables) — 9 core fieldwork word tables
    - [`HakkaCL/Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) — CLDF 1.2 comparative dataset across 231 Hakka & She varieties (1860–2024) and Middle Chinese positions
+   - Character-page readings retain the per-form CLDF form ID as their stable identity. The old core `r`/`rmc` arrays remain for search compatibility only and are no longer the source of character-page reading tables or mastheads.
    - `data/glossary/core_hakka_glossary.tsv` & `data/glossary/panhakka_original_glossary.tsv` — Original OpenHakka entries and synsets (unified as `OpenHakka 詞義庫`)
 2. **Hong Kong New Territories Word/Char Source (MIT)**
    - [`hkilang/TTS`](https://github.com/hkilang/TTS) via `Hakka-Char-Tables` / `Hakka-Word-Tables`
@@ -22,10 +23,12 @@
    - **Hakka Wikipedia (`hak.wikipedia.org`)** (CC BY-SA 4.0) — Real KWIC contextual sentences (when present during build)
 4. **Public Domain Historical Lexica & Structured Edition (Public Domain / CC BY 4.0)**
    - **Charles Rey (1926), *Dictionnaire Chinois–Français, dialecte Hac-ka*** & **Donald MacIver (1926), *A Chinese–English Dictionary: Hakka-Dialect*** via [`HakkaCL/Hakka-Historical-Dicts`](https://github.com/HakkaCL/Hakka-Historical-Dicts) — Original dictionary content is **Public Domain**; structured dataset organization and Traditional Chinese reference glosses (`gZh`) are licensed **CC BY 4.0** and stored in `public/data/hist_lex/`.
+   - These historical glosses are reading-grouped but describe Jiaying 1926, not a CLDF variety. They stay in the dedicated historical-lexicon panel and are not merged into CLDF reading records.
 5. **Isolated Read-Only Verbatim Reference — CC BY-ND 3.0 TW**
    - **《臺灣客語辭典》（原《臺灣客家語常用詞辭典》）** via [`g0v/moedict-data-hakka`](https://github.com/g0v/moedict-data-hakka) (`dict-hakka.json`, **CC BY-ND 3.0 臺灣** — Attribution-NoDerivatives).
    - Stored strictly isolated in `public/data/moe_nd/m{00..31}.json` as unmodified verbatim JSON entries; **never** modified, truncated, converted to Simplified Chinese, re-romanized, or merged into `word_buckets/`, `core_chars.json`, `search_*.json`, `annotator/`, `review_queue.json`, or any derivative MIT / CC BY 4.0 / CC BY-SA 4.0 dataset.
    - Displayed only inside a dedicated, read-only, `lang="zh-Hant"` verbatim panel (`MoeVerbatimSection.tsx`) with full attribution and links back to the official website and Moedict.
+   - The source's explicit `文`/`白` reading markers are shown verbatim inside that isolated panel. Its definitions are not copied into CLDF reading objects or the unified character table.
 6. **Isolated Read-Only Non-Commercial Verbatim Reference — CC BY-NC-ND 3.0 TW**
    - **客家委員會《115 年度客語能力認證基本詞彙》**（基礎級／初級／中級／中高級，四縣／海陸／大埔／饒平／詔安五腔，20 份官方 `.ods` 檔）via [哈客網路學院](https://elearning.hakka.gov.tw/hakka/download-files)（對應出版品 ISBN `978-986-05-6080-0`、`978-986-05-6353-5`，版權頁標註「臺灣創用CC授權條款」**姓名標示－非商業性－禁止改作** / **CC BY-NC-ND 3.0 臺灣**）。
    - Stored strictly isolated in `public/data/hakka_cert_ncnd/h{000..255}.json` as unmodified verbatim entries; **never** modified, truncated, converted to Simplified Chinese, re-romanized, or merged into `word_buckets/`, `core_chars.json`, `search_*.bin`, `search_*.json`, `annotator/`, `seo_top_entries.json`, `review_queue.json`, or any derivative dataset.

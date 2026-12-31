@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharRecord } from "../../types";
-import { parseMcPosition, sortMcEntries } from "../mcPosition";
+import { parseMcPosition, sortMcEntries, sortReadingsByMc } from "../mcPosition";
 
 const fsSpec = "node:" + "fs";
 const { readFileSync } = (await import(/* @vite-ignore */ fsSpec)) as {
@@ -50,5 +50,14 @@ describe("Guangyun position parser", () => {
       "見開二肴去",
       "見開二肴入",
     ]);
+  });
+
+  it("orders CLDF readings by their Guangyun tone", () => {
+    const readings = [
+      { id: "b", mc: "見開二肴去" },
+      { id: "a", mc: "見開二肴平" },
+      { id: "c", mc: "疑開三B真上" },
+    ];
+    expect(sortReadingsByMc(readings).map((reading) => reading.id)).toEqual(["a", "c", "b"]);
   });
 });

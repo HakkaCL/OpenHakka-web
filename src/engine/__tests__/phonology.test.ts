@@ -8,6 +8,7 @@ import {
   formatHppSequence,
   formatHppSyllable,
   formatMoeReading,
+  splitMoeReadingMarkers,
   fuzzyPinyinKey,
   getNotationFamily,
   NOTATION_FAMILIES,
@@ -284,5 +285,16 @@ describe("phonology engine", () => {
     ).toBe("陰去 54");
     expect(formatFormTone("3", "31", {}, "zh-Hans")).toBe("上声 31");
     expect(formatFormTone("", "5", {}, "zh-Hant")).toBe("5");
+  });
+
+  it("preserves explicit MOE literary/colloquial markers", () => {
+    expect(splitMoeReadingMarkers("fa⁵⁵文")).toEqual([
+      { reading: "fa⁵⁵", marker: "文" },
+    ]);
+    expect(splitMoeReadingMarkers("fa⁵⁵文/vag⁵白")).toEqual([
+      { reading: "fa⁵⁵", marker: "文" },
+      { reading: "vag⁵", marker: "白" },
+    ]);
+    expect(splitMoeReadingMarkers("gau²⁴")).toEqual([{ reading: "gau²⁴" }]);
   });
 });
