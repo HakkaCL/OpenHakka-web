@@ -25,6 +25,7 @@ import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "../components/DictSourceBlock";
 import { AppLink } from "../components/AppLink";
+import { btnClass } from "../components/ui/controls";
 import { EntryLayout, EntryMasthead, type EntryTocItem } from "../components/EntryShell";
 import { HakkaCertVerbatimSection } from "../components/HakkaCertVerbatimSection";
 import { HistLexVerbatimSection } from "../components/HistLexVerbatimSection";
@@ -333,7 +334,7 @@ export function WordDetailPage(props: Props) {
                 <button
                   type="button"
                   onClick={() => props.navigate("/")}
-                  className="inline-flex items-center rounded-full border border-paper-control bg-paper px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-seal"
+                  className={btnClass("secondary", "lg")}
                 >
                   {t.backToDict}
                 </button>
@@ -346,7 +347,7 @@ export function WordDetailPage(props: Props) {
                       dialect: props.activeDialect,
                     })
                   }
-                  className="inline-flex items-center rounded-full bg-seal px-4 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                  className={btnClass("primary", "lg")}
                 >
                   {locale === "en" ? "Contribute this word" : locale === "zh-Hans" ? "贡献这个词条" : "貢獻這個詞條"}
                 </button>
@@ -974,7 +975,7 @@ export function WordDetailPage(props: Props) {
       onReport={openCorrection}
       externalLinks={externalLinksContent}
       mobileFooter={
-        <details className="rounded-xl border border-paper-border bg-paper px-4 py-3">
+        <details className="rounded-lg border border-paper-border bg-paper px-4 py-3">
           <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
             {t.externalRefsTitle}
           </summary>

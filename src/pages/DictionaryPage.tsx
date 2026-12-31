@@ -24,6 +24,7 @@ import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { GradeBadge } from "../components/GradeBadge";
 import { AppLink } from "../components/AppLink";
+import { btnClass, selectClass, underlineTabClass } from "../components/ui/controls";
 
 interface Props {
   manifest: Manifest;
@@ -495,7 +496,7 @@ export function DictionaryPage(props: Props) {
             className={
               inWorkspace
                 ? "group flex h-[54px] items-center gap-3 rounded-none border border-transparent bg-transparent px-0 shadow-none transition-[height,border-color,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
-                : "group rounded-2xl border border-paper-control bg-paper-elevated shadow-sheet transition-[border-color,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10 motion-reduce:duration-0"
+                : "group rounded-lg border border-paper-control bg-paper-elevated shadow-sheet transition-[border-color,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10 motion-reduce:duration-0"
             }
           >
             <div
@@ -572,7 +573,7 @@ export function DictionaryPage(props: Props) {
                     searchInputRef.current?.focus();
                   }}
                   aria-label={t.clearSearchAria}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full p-1.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -581,13 +582,13 @@ export function DictionaryPage(props: Props) {
                 <button
                   type="submit"
                   aria-label={t.submitSearchAria}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </button>
               )}
               {!inWorkspace && !draft.trim() && (
-                <span className="hidden sm:inline-block shrink-0 rounded-full bg-paper-warm px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
+                <span className="hidden sm:inline-block shrink-0 rounded bg-paper-warm px-2 py-1 text-[11px] font-medium leading-none text-ink-secondary">
                   {activeDialectLabel}
                 </span>
               )}
@@ -613,7 +614,7 @@ export function DictionaryPage(props: Props) {
                     onClick={handleShuffleRecs}
                     aria-label={t.shuffleQuickTryAria}
                     title={t.shuffleQuickTryAria}
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
                   >
                     <RefreshCw className="h-3 w-3" />
                     <span>{t.shuffleLabel}</span>
@@ -689,7 +690,7 @@ export function DictionaryPage(props: Props) {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="inline-flex items-center gap-1 rounded-full border border-seal/35 bg-seal-soft px-2.5 py-0.5 text-[11px] font-medium text-seal hover:bg-seal hover:text-seal-on transition-colors"
+                  className="inline-flex h-6 items-center gap-1 rounded border border-seal/35 bg-seal-soft px-2 text-[11px] font-medium leading-none text-seal hover:bg-seal hover:text-seal-on transition-colors"
                 >
                   <span>
                     {[
@@ -720,7 +721,7 @@ export function DictionaryPage(props: Props) {
               onClick={handleShuffleRecs}
               aria-label={t.shuffleQuickTryAria}
               title={t.shuffleQuickTryAria}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
+              className="inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[12px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
             >
               <RefreshCw className="h-3 w-3" />
               <span>{t.shuffleLabel}</span>
@@ -785,12 +786,12 @@ export function DictionaryPage(props: Props) {
       {inWorkspace && hasActiveQuery && (
         /* Search Results View — Jisho.org 2:1 Borderless Split */
         <div className="animate-rise">
-          {/* Single clean facet bar */}
+          {/* Single clean Zero-Box editorial facet bar */}
           <div className="border-b border-paper-border bg-paper/65">
-        <div className="mx-auto flex max-w-[1140px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs sm:px-6">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Recessed segmented capsule for type */}
-            <div className="inline-flex items-center rounded-full border border-paper-border/80 bg-paper-warm p-0.5">
+        <div className="mx-auto flex max-w-[1140px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 text-xs sm:px-6">
+          <div className="flex flex-wrap items-center gap-5">
+            {/* Zero-Box underline tabs for type */}
+            <div className="inline-flex items-stretch gap-5">
               {(["all", "word", "char"] as const).map((tp) => {
                 const active = typeFilter === tp;
                 const label = tp === "all" ? t.typeAll : tp === "word" ? t.typeWord : t.typeChar;
@@ -800,11 +801,7 @@ export function DictionaryPage(props: Props) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setTypeFilter(tp)}
-                    className={`rounded-full px-3 py-0.5 transition-all ${
-                      active
-                        ? "bg-paper-elevated font-medium text-seal shadow-sheet"
-                        : "text-ink-secondary hover:text-ink"
-                    }`}
+                    className={underlineTabClass(active, "bar")}
                   >
                     {label}
                   </button>
@@ -817,7 +814,7 @@ export function DictionaryPage(props: Props) {
               value={dialectFilter}
               onChange={(e) => setDialectFilter(e.target.value)}
               aria-label={t.filterDialectAria}
-              className="rounded-full border border-paper-control bg-paper-elevated px-2.5 py-1 text-ink-secondary focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+              className={`${selectClass("md")} my-1`}
             >
               <option value="ALL">
                 {locale === "en" ? "All dialects" : locale === "zh-Hans" ? "全部方言" : "全部方言"}
@@ -845,7 +842,7 @@ export function DictionaryPage(props: Props) {
                     : t.resultsCount(results.length)}
             </span>
             {!props.searchStatus.extendedReady && (
-              <span className="rounded-full bg-paper-warm px-2 py-0.5 text-[11px] text-ink-muted">
+              <span className="rounded bg-paper-warm px-2 py-0.5 text-[11px] leading-none text-ink-muted">
                 {t.loadingExtended}
               </span>
             )}
@@ -885,12 +882,12 @@ export function DictionaryPage(props: Props) {
 
           {results.length === 0 ? (
             currentIndexError ? (
-              <div role="alert" className="my-10 space-y-3 rounded-xl border border-seal/30 bg-seal-soft p-6 text-center text-sm text-seal">
+              <div role="alert" className="my-10 space-y-3 rounded-lg border border-seal/30 bg-seal-soft p-6 text-center text-sm text-seal">
                 <p className="font-medium">{t.loadErrorLabel}</p>
                 <button
                   type="button"
                   onClick={() => searchClient.retry()}
-                  className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                  className={btnClass("primary", "lg")}
                 >
                   {t.retryLabel}
                 </button>
@@ -912,7 +909,7 @@ export function DictionaryPage(props: Props) {
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                    className={btnClass("primary", "lg")}
                   >
                     {resetFiltersLabel}
                   </button>
@@ -926,7 +923,7 @@ export function DictionaryPage(props: Props) {
                           dialect: props.activeDialect,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full border border-paper-borderStrong bg-paper px-4 py-2 text-xs font-medium text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
+                      className={btnClass("secondary", "lg")}
                     >
                       {locale === "en"
                         ? `Contribute "${activeQuery.trim()}"`
@@ -951,7 +948,7 @@ export function DictionaryPage(props: Props) {
                           dialect: props.activeDialect,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full border border-seal/40 bg-seal-soft px-4 py-1.5 text-xs font-medium text-seal transition-colors hover:bg-seal hover:text-seal-on"
+                      className={btnClass("sealSoft", "lg")}
                     >
                       {locale === "en"
                         ? `Missing "${activeQuery.trim()}"? Contribute it →`
@@ -1004,7 +1001,7 @@ export function DictionaryPage(props: Props) {
                 <button
                   type="button"
                   onClick={() => setVisibleCount((n) => n + INITIAL_VISIBLE_COUNT)}
-                  className="mt-4 w-full rounded-lg border border-paper-border bg-paper py-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
+                  className={`${btnClass("subtle", "lg")} mt-4 w-full`}
                 >
                   {locale === "en"
                     ? `Show more (${results.length - visibleCount})`
@@ -1097,7 +1094,7 @@ export function DictionaryPage(props: Props) {
                 <button
                   type="button"
                   onClick={() => setVisibleCount((n) => n + INITIAL_VISIBLE_COUNT)}
-                  className="mt-4 w-full rounded-lg border border-paper-border bg-paper py-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
+                  className={`${btnClass("subtle", "lg")} mt-4 w-full`}
                 >
                   {locale === "en"
                     ? `Show more (${primaryList.length - visibleCount})`

@@ -9,6 +9,13 @@ import { formatDialectName, formatShortDialectTag } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { useDialogFocus } from "../engine/a11y";
 import { AppLink } from "./AppLink";
+import {
+  btnClass,
+  iconBtnClass,
+  SEGMENTED_TRACK,
+  segmentedItemClass,
+  underlineTabClass,
+} from "./ui/controls";
 
 export type RouteName = "dict" | "word" | "char" | "guide" | "annotate" | "review" | "about" | "notfound";
 
@@ -85,12 +92,7 @@ export function Header(props: HeaderProps) {
 
   const isDictActive = props.route === "dict" || props.route === "word" || props.route === "char";
 
-  const pillClass = (active: boolean) =>
-    `inline-flex items-center rounded-full px-3.5 py-1 text-[13px] transition-all whitespace-nowrap border ${
-      active
-        ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
-        : "border-transparent text-ink-secondary hover:text-ink"
-    }`;
+  const pillClass = (active: boolean) => underlineTabClass(active, "header", true);
 
   return (
     <header className="no-print sticky top-0 z-30 border-b border-paper-border bg-paper/95 backdrop-blur-md">
@@ -99,7 +101,7 @@ export function Header(props: HeaderProps) {
         <AppLink
           to="/"
           onNavigate={props.navigate}
-          className="group flex min-w-0 flex-1 items-center gap-2 rounded-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60 sm:flex-none sm:shrink-0 sm:gap-2.5"
+          className="group flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60 sm:flex-none sm:shrink-0 sm:gap-2.5"
         >
           <img
             src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
@@ -113,10 +115,10 @@ export function Header(props: HeaderProps) {
           </span>
         </AppLink>
 
-        {/* Center: HakkaAtlas Recessed Segmented Capsule Nav */}
+        {/* Center: Zero-Box Editorial Underline Nav */}
         <nav
           aria-label={t.primaryNavAria}
-          className="hidden lg:flex items-center gap-0.5 rounded-full border border-paper-border/80 bg-paper-warm p-1"
+          className="hidden lg:flex h-14 items-stretch gap-6"
         >
           <AppLink
             to="/"
@@ -163,11 +165,7 @@ export function Header(props: HeaderProps) {
               aria-haspopup="dialog"
               aria-controls="header-prefs-dialog"
               aria-label={`${t.settingsLabel}: ${dialectSummary} · ${notationSummary}`}
-              className={`inline-flex min-h-[40px] sm:min-h-[32px] items-center gap-1 rounded-full border px-2 py-1 text-xs transition-colors whitespace-nowrap sm:gap-1.5 sm:px-3 sm:py-1.5 ${
-                prefsOpen
-                  ? "border-seal/50 bg-seal-soft text-seal"
-                  : "border-paper-border bg-paper-elevated text-ink-secondary hover:border-seal/40 hover:text-ink"
-              }`}
+              className={`${btnClass(prefsOpen ? "sealSoft" : "subtle", "md")} h-9 sm:h-8 px-2.5 sm:px-3 font-normal`}
               title={t.settingsLabel}
             >
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
@@ -190,7 +188,7 @@ export function Header(props: HeaderProps) {
                 role="dialog"
                 aria-modal="true"
                 aria-label={t.settingsLabel}
-                className="absolute left-3 right-3 top-full mt-2 max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-contain rounded-xl border border-paper-borderStrong bg-paper-elevated p-4 shadow-card z-50 space-y-4 sm:left-auto sm:right-0 sm:w-[340px] sm:max-h-[calc(100dvh-80px)]"
+                className="absolute left-3 right-3 top-full mt-2 max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-contain rounded-lg border border-paper-borderStrong bg-paper-elevated p-4 shadow-card z-50 space-y-4 sm:left-auto sm:right-0 sm:w-[340px] sm:max-h-[calc(100dvh-80px)]"
               >
                 <div className="flex items-center justify-between border-b border-paper-border pb-2.5 sm:hidden">
                   <span className="text-xs font-semibold text-ink">{t.settingsLabel}</span>
@@ -198,7 +196,7 @@ export function Header(props: HeaderProps) {
                     type="button"
                     onClick={() => setPrefsOpen(false)}
                     aria-label={t.closeLabel}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+                    className={iconBtnClass("lg")}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -220,10 +218,10 @@ export function Header(props: HeaderProps) {
                           type="button"
                           aria-pressed={active}
                           onClick={() => props.setLocale(loc)}
-                          className={`rounded-full border px-2.5 py-1.5 text-xs transition-colors ${
+                          className={`inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-xs leading-none transition-colors ${
                             active
-                              ? "border-seal/50 bg-seal-soft font-medium text-seal"
-                              : "border-paper-border bg-paper/60 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                              ? "border-seal/40 bg-seal-soft font-medium text-seal"
+                              : "border-transparent bg-transparent text-ink-secondary hover:bg-paper-warm/70 hover:text-ink"
                           }`}
                         >
                           {label}
@@ -245,10 +243,10 @@ export function Header(props: HeaderProps) {
                           type="button"
                           aria-pressed={active}
                           onClick={() => props.setActiveDialect(d.slug)}
-                          className={`rounded-full border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                          className={`inline-flex h-8 items-center justify-start rounded-md border px-2.5 text-left text-xs leading-none transition-colors ${
                             active
-                              ? "border-seal/50 bg-seal-soft font-medium text-seal"
-                              : "border-paper-border bg-paper/60 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                              ? "border-seal/40 bg-seal-soft font-medium text-seal"
+                              : "border-transparent bg-transparent text-ink-secondary hover:bg-paper-warm/70 hover:text-ink"
                           }`}
                         >
                           {formatDialectName(d, locale)}
@@ -288,10 +286,10 @@ export function Header(props: HeaderProps) {
                           onClick={() => {
                             if (!isActive) props.setNotation(family.styles[0].mode);
                           }}
-                          className={`rounded-full border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                          className={`inline-flex h-8 items-center justify-start rounded-md border px-2.5 text-left text-xs leading-none transition-colors ${
                             isActive
-                              ? "border-seal/50 bg-seal-soft font-medium text-seal"
-                              : "border-paper-border bg-paper/60 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                              ? "border-seal/40 bg-seal-soft font-medium text-seal"
+                              : "border-transparent bg-transparent text-ink-secondary hover:bg-paper-warm/70 hover:text-ink"
                           }`}
                         >
                           {label}
@@ -303,7 +301,7 @@ export function Header(props: HeaderProps) {
                     const activeFamily = getNotationFamily(props.notation);
                     if (activeFamily.styles.length <= 1) return null;
                     return (
-                      <div className="mt-2.5 rounded-lg bg-paper-warm/70 p-2 space-y-1.5">
+                      <div className="mt-2.5 rounded-md bg-paper-warm/60 p-2 space-y-1.5">
                         <div className="text-[11px] font-medium tracking-[0.06em] text-ink-muted">
                           {locale === "en"
                             ? "Tone / Detail Style"
@@ -326,10 +324,10 @@ export function Header(props: HeaderProps) {
                                 type="button"
                                 aria-pressed={active}
                                 onClick={() => props.setNotation(styleOpt.mode)}
-                                className={`inline-flex items-baseline gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                                className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] leading-none transition-colors ${
                                   active
-                                    ? "border-seal/50 bg-paper-elevated font-medium text-seal shadow-sheet"
-                                    : "border-paper-border bg-paper/70 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                                    ? "border-seal/40 bg-paper-elevated font-medium text-seal shadow-sheet"
+                                    : "border-transparent text-ink-secondary hover:bg-paper-elevated/60 hover:text-ink"
                                 }`}
                               >
                                 <span>{label}</span>
@@ -387,7 +385,7 @@ export function Header(props: HeaderProps) {
                       <div
                         role="radiogroup"
                         aria-label={locale === "en" ? "Theme" : locale === "zh-Hans" ? "外观" : "外觀"}
-                        className="inline-flex items-center rounded-full border border-paper-border/80 bg-paper-warm p-0.5 text-[11px]"
+                        className={`${SEGMENTED_TRACK} text-[11px]`}
                       >
                         {options.map(({ mode, zh, zhHans, en, Icon }, idx) => {
                           const active = props.themeMode === mode;
@@ -416,11 +414,7 @@ export function Header(props: HeaderProps) {
                                   themeRadioRefs.current[nextMode]?.focus();
                                 }
                               }}
-                              className={`inline-flex min-h-[32px] sm:min-h-[26px] items-center gap-1 rounded-full px-2 py-0.5 transition-all whitespace-nowrap ${
-                                active
-                                  ? "bg-paper-elevated font-medium text-seal shadow-sheet"
-                                  : "text-ink-muted hover:text-ink"
-                              }`}
+                              className={`${segmentedItemClass(active)} px-2`}
                             >
                               <Icon className="h-3 w-3 shrink-0" />
                               <span>{locale === "en" ? en : locale === "zh-Hans" ? zhHans : zh}</span>
@@ -436,11 +430,13 @@ export function Header(props: HeaderProps) {
             )}
           </div>
 
-          {/* Recessed Locale Switcher */}
+          <span aria-hidden="true" className="hidden sm:block h-4 w-px bg-paper-border" />
+
+          {/* Borderless Editorial Locale Switcher */}
           <div
             role="group"
             aria-label={t.localeGroupAria}
-            className="hidden items-center gap-0.5 rounded-full border border-paper-border/70 bg-paper-warm p-0.5 text-[11px] sm:inline-flex"
+            className="hidden h-8 items-center gap-0.5 text-xs sm:inline-flex"
           >
             {(["zh-Hant", "zh-Hans", "en"] as Locale[]).map((loc) => (
               <button
@@ -448,9 +444,9 @@ export function Header(props: HeaderProps) {
                 type="button"
                 aria-pressed={props.locale === loc}
                 onClick={() => props.setLocale(loc)}
-                className={`inline-flex min-h-[38px] min-w-[30px] sm:min-h-[28px] sm:min-w-[28px] items-center justify-center rounded-full px-1.5 sm:px-2 py-1 transition-all ${
+                className={`inline-flex h-7 min-w-[26px] items-center justify-center rounded-md px-1.5 leading-none transition-colors ${
                   props.locale === loc
-                    ? "bg-paper-elevated font-medium text-ink shadow-sheet"
+                    ? "bg-paper-warm font-semibold text-ink"
                     : "text-ink-muted hover:text-ink"
                 }`}
               >
@@ -485,7 +481,7 @@ export function Header(props: HeaderProps) {
                 onClick={props.cycleTheme}
                 aria-label={themeLabel}
                 title={themeLabel}
-                className="hidden h-8 w-8 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary transition-colors hover:border-paper-borderStrong hover:text-ink sm:inline-flex"
+                className={`hidden sm:inline-flex ${iconBtnClass("md")} text-ink-secondary`}
               >
                 {props.themeMode === "system" ? (
                   <Monitor className="h-3.5 w-3.5" />
@@ -500,20 +496,16 @@ export function Header(props: HeaderProps) {
         </div>
       </div>
 
-      {/* Slim Mobile-only Route Tabs */}
+      {/* Slim Mobile-only Underline Route Tabs */}
       <nav
         aria-label={t.mobileNavAria}
-        className="flex lg:hidden items-center gap-1 overflow-x-auto border-t border-paper-border/70 px-4 py-1.5"
+        className="flex lg:hidden items-stretch gap-5 overflow-x-auto border-t border-paper-border/70 px-4"
       >
         <AppLink
           to="/"
           onNavigate={props.navigate}
           aria-current={isDictActive ? "page" : undefined}
-          className={`inline-flex shrink-0 min-h-[40px] items-center rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
-            isDictActive
-              ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
-              : "border-transparent text-ink-secondary hover:text-ink"
-          }`}
+          className={underlineTabClass(isDictActive, "mobileHeader", true)}
         >
           {t.navDict}
         </AppLink>
@@ -521,11 +513,7 @@ export function Header(props: HeaderProps) {
           to="/guide"
           onNavigate={props.navigate}
           aria-current={props.route === "guide" ? "page" : undefined}
-          className={`inline-flex shrink-0 min-h-[40px] items-center rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
-            props.route === "guide"
-              ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
-              : "border-transparent text-ink-secondary hover:text-ink"
-          }`}
+          className={underlineTabClass(props.route === "guide", "mobileHeader", true)}
         >
           {t.navGuide}
         </AppLink>
@@ -533,11 +521,7 @@ export function Header(props: HeaderProps) {
           to="/annotate"
           onNavigate={props.navigate}
           aria-current={props.route === "annotate" ? "page" : undefined}
-          className={`inline-flex shrink-0 min-h-[40px] items-center rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
-            props.route === "annotate"
-              ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
-              : "border-transparent text-ink-secondary hover:text-ink"
-          }`}
+          className={underlineTabClass(props.route === "annotate", "mobileHeader", true)}
         >
           {t.navAnnotate}
         </AppLink>
@@ -545,11 +529,7 @@ export function Header(props: HeaderProps) {
           to="/review"
           onNavigate={props.navigate}
           aria-current={props.route === "review" ? "page" : undefined}
-          className={`inline-flex shrink-0 min-h-[40px] items-center rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
-            props.route === "review"
-              ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
-              : "border-transparent text-ink-secondary hover:text-ink"
-          }`}
+          className={underlineTabClass(props.route === "review", "mobileHeader", true)}
         >
           {t.navReview}
         </AppLink>

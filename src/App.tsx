@@ -22,6 +22,7 @@ import {
 import type { ContributionTrigger } from "./engine/contribution";
 import { I18nContext, MESSAGES } from "./i18n/messages";
 import { Header, type RouteName } from "./components/Header";
+import { btnClass } from "./components/ui/controls";
 import { SearchStrip, type SearchStripTab } from "./components/SearchStrip";
 import { ContributionDrawer } from "./components/ContributionDrawer";
 import { AppLink } from "./components/AppLink";
@@ -113,7 +114,7 @@ class AppErrorBoundary extends Component<
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-sm font-medium text-seal-on transition-colors hover:bg-seal-hover"
+            className={`${btnClass("primary", "lg")} px-5 text-sm`}
           >
             {this.props.reloadLabel}
           </button>
@@ -123,7 +124,7 @@ class AppErrorBoundary extends Component<
               this.setState({ hasError: false });
               this.props.onBack();
             }}
-            className="inline-flex items-center rounded-full border border-paper-control bg-paper-elevated px-5 py-2 text-sm font-medium text-ink transition-colors hover:border-seal"
+            className={`${btnClass("secondary", "lg")} px-5 text-sm`}
           >
             {this.props.backLabel}
           </AppLink>
@@ -387,7 +388,7 @@ export function App() {
         <div className="flex min-h-dvh flex-col">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-seal focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-seal-on focus:shadow-card"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-seal focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-seal-on focus:shadow-card"
         >
           {t.skipToMain}
         </a>
@@ -450,7 +451,7 @@ export function App() {
           >
           {loadError ? (
             <div className="mx-auto max-w-xl px-4 py-20 text-center">
-              <div role="alert" className="space-y-4 rounded-xl border border-seal/30 bg-seal-soft p-6 text-sm text-seal">
+              <div role="alert" className="space-y-4 rounded-lg border border-seal/30 bg-seal-soft p-6 text-sm text-seal">
                 <p className="font-medium">{t.loadErrorLabel}</p>
                 <details className="text-left text-xs text-ink-secondary">
                   <summary className="cursor-pointer select-none text-center text-ink-muted hover:text-ink">
@@ -461,7 +462,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setManifestReloadSeq((n) => n + 1)}
-                  className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                  className={`${btnClass("primary", "lg")} px-5`}
                 >
                   {t.retryLabel}
                 </button>
@@ -481,7 +482,7 @@ export function App() {
                 <AppLink
                   to="/"
                   onNavigate={navigate}
-                  className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-sm font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                  className={`${btnClass("primary", "lg")} px-5 text-sm`}
                 >
                   {t.backToDict}
                 </AppLink>

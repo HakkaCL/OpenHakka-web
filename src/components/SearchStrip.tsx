@@ -225,7 +225,7 @@ export function SearchStrip(props: SearchStripProps) {
                   setOpen(false);
                 }}
                 aria-label={t.clearSearchAria}
-                className="inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-full p-1.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
+                className="inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-md p-1.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -233,7 +233,7 @@ export function SearchStrip(props: SearchStripProps) {
             <button
               type="submit"
               aria-label={t.submitSearchAria}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper-warm hover:text-seal transition-colors"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-paper-warm hover:text-seal transition-colors"
             >
               <ArrowRight className="h-4 w-4" />
             </button>
@@ -243,7 +243,7 @@ export function SearchStrip(props: SearchStripProps) {
           {showStatus && (
             <div
               role="status"
-              className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-xl border border-t-0 border-paper-borderStrong bg-paper-elevated px-4 py-3 text-xs text-ink-muted shadow-card sm:left-6 sm:right-auto sm:w-full"
+              className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-lg border border-t-0 border-paper-borderStrong bg-paper-elevated px-4 py-3 text-xs text-ink-muted shadow-card sm:left-6 sm:right-auto sm:w-full"
             >
               {!props.searchStatus.searchCoreReady
                 ? t.loadingIndex
@@ -258,7 +258,7 @@ export function SearchStrip(props: SearchStripProps) {
             <div
               id="ss-listbox"
               role="listbox"
-              className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-xl border border-t-0 border-paper-borderStrong bg-paper-elevated shadow-card sm:left-6 sm:right-auto sm:w-full"
+              className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-lg border border-t-0 border-paper-borderStrong bg-paper-elevated shadow-card sm:left-6 sm:right-auto sm:w-full"
             >
               <div className="divide-y divide-paper-border/70">
                 {suggestions.map((item, idx) => {

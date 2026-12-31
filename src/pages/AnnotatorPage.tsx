@@ -22,6 +22,12 @@ import {
 } from "../engine/exporters";
 import { useI18n } from "../i18n/messages";
 import { NotationPills } from "../components/NotationPills";
+import {
+  btnClass,
+  inputClass,
+  SEGMENTED_TRACK,
+  segmentedItemClass,
+} from "../components/ui/controls";
 
 const SAMPLES = [
   {
@@ -434,7 +440,7 @@ export function AnnotatorPage(props: Props) {
               type="button"
               disabled={!lexicon}
               onClick={handleCopyInline}
-              className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong disabled:opacity-50 disabled:cursor-not-allowed"
+              className={btnClass("subtle", "md")}
             >
               {copiedInline ? <Check className="h-3.5 w-3.5 text-malachite" /> : <Copy className="h-3.5 w-3.5 text-ink-muted" />}
               {copiedInline ? t.copied : t.annExportInline}
@@ -443,7 +449,7 @@ export function AnnotatorPage(props: Props) {
               type="button"
               disabled={!lexicon}
               onClick={handleDownloadHtml}
-              className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong disabled:opacity-50 disabled:cursor-not-allowed"
+              className={btnClass("subtle", "md")}
             >
               {exportedKind === "html" ? (
                 <Check className="h-3.5 w-3.5 text-malachite" />
@@ -457,7 +463,7 @@ export function AnnotatorPage(props: Props) {
                 type="button"
                 disabled={!lexicon}
                 onClick={handleDownloadSrt}
-                className="inline-flex items-center gap-1.5 rounded-full border border-ochre/35 bg-ochre-soft px-3.5 py-2 font-medium text-ochre transition-colors hover:bg-ochre hover:text-ochre-on disabled:opacity-50 disabled:cursor-not-allowed"
+                className={btnClass("ochreSoft", "md")}
               >
                 {exportedKind === "srt" ? <Check className="h-3.5 w-3.5" /> : <Subtitles className="h-3.5 w-3.5" />}
                 {exportedKind === "srt"
@@ -469,7 +475,7 @@ export function AnnotatorPage(props: Props) {
               type="button"
               disabled={!lexicon}
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong disabled:opacity-50 disabled:cursor-not-allowed"
+              className={btnClass("subtle", "md")}
             >
               <Printer className="h-3.5 w-3.5 text-ink-muted" />
               {t.annExportPrint}
@@ -478,7 +484,7 @@ export function AnnotatorPage(props: Props) {
               type="button"
               disabled={!lexicon}
               onClick={handleDownloadEpub}
-              className="inline-flex items-center gap-1.5 rounded-full bg-seal px-4 py-2 font-medium text-seal-on shadow-sheet transition-colors hover:bg-seal-hover disabled:border disabled:border-paper-control disabled:bg-paper-warm disabled:text-ink-muted disabled:cursor-not-allowed"
+              className={`${btnClass("primary", "md")} px-4 shadow-sheet`}
             >
               {exportedKind === "epub" ? <Check className="h-3.5 w-3.5" /> : <BookDown className="h-3.5 w-3.5" />}
               {exportedKind === "epub"
@@ -504,7 +510,7 @@ export function AnnotatorPage(props: Props) {
               <button
                 type="button"
                 onClick={() => setPendingLargeFile(null)}
-                className="rounded-full border border-ochre/35 bg-paper-elevated px-3 py-1 text-ink-secondary hover:text-ink"
+                className={btnClass("subtle", "sm")}
               >
                 {locale === "en" ? "Cancel" : "取消"}
               </button>
@@ -518,7 +524,7 @@ export function AnnotatorPage(props: Props) {
                   setIndexOverrides({});
                   setPendingLargeFile(null);
                 }}
-                className="rounded-full bg-ochre px-3 py-1 font-medium text-ochre-on hover:opacity-90"
+                className={btnClass("ochre", "sm")}
               >
                 {locale === "en" ? "Load file" : locale === "zh-Hans" ? "继续载入" : "繼續載入"}
               </button>
@@ -548,7 +554,7 @@ export function AnnotatorPage(props: Props) {
 
         {/* Recessed capsule controls strip */}
         <div className="no-print flex flex-wrap items-center gap-3 text-xs">
-          <div className="inline-flex items-center gap-0.5 rounded-full border border-paper-border/80 bg-paper-warm p-0.5">
+          <div className={SEGMENTED_TRACK}>
             {SAMPLES.map((s) => {
               const active = activeSample === s.labelHant;
               const label = locale === "en" ? s.labelEn : locale === "zh-Hans" ? s.labelHans : s.labelHant;
@@ -563,11 +569,7 @@ export function AnnotatorPage(props: Props) {
                     setIsSrtMode(false);
                     setIndexOverrides({});
                   }}
-                  className={`rounded-full px-3 py-1 transition-all border ${
-                    active
-                      ? "border-seal/30 bg-paper-elevated font-medium text-seal shadow-sheet"
-                      : "border-transparent text-ink-secondary hover:text-ink"
-                  }`}
+                  className={segmentedItemClass(active)}
                 >
                   {label}
                 </button>
@@ -580,7 +582,7 @@ export function AnnotatorPage(props: Props) {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3 py-1.5 text-ink-secondary transition-colors hover:border-paper-borderStrong hover:text-ink"
+            className={btnClass("subtle", "md")}
           >
             <Upload className="h-3.5 w-3.5" />
             {t.annUpload}
@@ -628,7 +630,7 @@ export function AnnotatorPage(props: Props) {
         {/* Split-pane Workbench */}
         <div className="grid gap-5 lg:grid-cols-2">
           {/* Input */}
-          <section className="no-print flex flex-col rounded-xl border border-paper-control/80 bg-paper-elevated">
+          <section className="no-print flex flex-col rounded-lg border border-paper-control/80 bg-paper-elevated">
             <div className="flex items-center justify-between border-b border-paper-border px-5 py-2.5 text-[11px] text-ink-muted">
               <label htmlFor="ann-source-textarea">{t.annInputLabel}</label>
               <span className="font-mono tabular-nums">
@@ -649,12 +651,12 @@ export function AnnotatorPage(props: Props) {
                 }
               }}
               spellCheck={false}
-              className="min-h-[360px] flex-1 resize-y rounded-b-xl bg-transparent p-5 font-serif text-lg leading-relaxed text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-seal/50 sm:p-6"
+              className="min-h-[360px] flex-1 resize-y rounded-b-lg bg-transparent p-5 font-serif text-lg leading-relaxed text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-seal/50 sm:p-6"
             />
           </section>
 
           {/* Archival Book-Proof Preview Sheet */}
-          <section className="print-sheet relative flex flex-col rounded-xl border border-paper-borderStrong bg-paper-elevated shadow-sheet">
+          <section className="print-sheet relative flex flex-col rounded-lg border border-paper-borderStrong bg-paper-elevated shadow-sheet">
             <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-paper-border px-5 py-2.5 text-[11px] text-ink-muted">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="shrink-0">{t.annPreviewLabel}</span>
@@ -667,7 +669,7 @@ export function AnnotatorPage(props: Props) {
                     value={docTitle}
                     onChange={(e) => setDocTitle(e.target.value)}
                     placeholder={defaultDocTitle}
-                    className="w-36 rounded border border-paper-control bg-paper px-2 py-0.5 text-[11px] text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30 sm:w-44"
+                    className={`${inputClass("sm")} w-36 sm:w-44`}
                   />
                 </label>
               </div>
@@ -699,7 +701,7 @@ export function AnnotatorPage(props: Props) {
             >
               <a
                 href="#ann-preview-end"
-                className="no-print sr-only focus:not-sr-only focus:inline-block focus:mb-3 focus:rounded-full focus:bg-paper-warm focus:px-3 focus:py-1 focus:font-sans focus:text-xs focus:text-seal"
+                className="no-print sr-only focus:not-sr-only focus:inline-block focus:mb-3 focus:rounded-md focus:bg-paper-warm focus:px-3 focus:py-1 focus:font-sans focus:text-xs focus:text-seal"
               >
                 {locale === "en"
                   ? "Skip annotated preview"
@@ -722,7 +724,7 @@ export function AnnotatorPage(props: Props) {
                   <button
                     type="button"
                     onClick={() => setLexiconReloadSeq((n) => n + 1)}
-                    className="rounded-full bg-seal px-4 py-1.5 text-xs font-medium text-seal-on hover:bg-seal-hover"
+                    className={btnClass("primary", "md")}
                   >
                     {t.retryLabel}
                   </button>
@@ -908,7 +910,7 @@ export function AnnotatorPage(props: Props) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="ann-modal-title"
-            className="w-full max-w-sm space-y-4 rounded-xl border border-paper-borderStrong bg-paper-elevated p-5 shadow-card"
+            className="w-full max-w-sm space-y-4 rounded-lg border border-paper-borderStrong bg-paper-elevated p-5 shadow-card"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between">
@@ -949,14 +951,14 @@ export function AnnotatorPage(props: Props) {
               <button
                 type="button"
                 onClick={() => props.navigate(`/char/${encodeURIComponent(selectedToken.char)}`)}
-                className="rounded-full border border-paper-border px-2.5 py-1 text-xs text-ink-secondary hover:border-seal hover:text-seal transition-colors"
+                className={btnClass("subtle", "sm")}
               >
                 {t.annOpenDict} ↗
               </button>
             </div>
 
             {selectedToken.candidates.length > 0 && (
-              <div className="divide-y divide-paper-border overflow-hidden rounded-lg border border-paper-border">
+              <div className="divide-y divide-paper-border overflow-hidden rounded-md border border-paper-border">
                 {selectedToken.candidates.map((cand) => (
                   <div
                     key={cand}
@@ -974,14 +976,14 @@ export function AnnotatorPage(props: Props) {
                       <button
                         type="button"
                         onClick={() => applyOne(selectedToken, cand)}
-                        className="min-h-[36px] sm:min-h-[28px] rounded-full border border-paper-border bg-paper-elevated px-2.5 py-1.5 sm:py-0.5 hover:border-seal hover:text-seal"
+                        className={`${btnClass("subtle", "sm")} h-9 sm:h-7`}
                       >
                         {t.annApplyOne}
                       </button>
                       <button
                         type="button"
                         onClick={() => applyAll(selectedToken, cand)}
-                        className="min-h-[36px] sm:min-h-[28px] rounded-full bg-seal px-2.5 py-1.5 sm:py-0.5 text-seal-on hover:bg-seal-hover"
+                        className={`${btnClass("primary", "sm")} h-9 sm:h-7`}
                       >
                         {t.annApplyAll}
                       </button>
@@ -1004,7 +1006,7 @@ export function AnnotatorPage(props: Props) {
                 onChange={(e) => setCustomPronInput(e.target.value)}
                 placeholder={t.annCustomPlaceholder}
                 aria-label={t.annCustomPlaceholder}
-                className="w-full rounded-full border border-paper-control bg-paper px-3 py-1.5 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                className={`${inputClass("md")} w-full font-mono`}
               />
               {customFormatHint && (
                 <p className="px-1 text-[11px] text-ochre">{customFormatHint}</p>
@@ -1013,7 +1015,7 @@ export function AnnotatorPage(props: Props) {
                 <button
                   type="submit"
                   disabled={!trimmedCustom}
-                  className="rounded-full border border-paper-border bg-paper-elevated px-3 py-1 text-xs disabled:opacity-40 hover:border-seal hover:text-seal"
+                  className={btnClass("subtle", "md")}
                 >
                   {t.annApplyOne}
                 </button>
@@ -1021,7 +1023,7 @@ export function AnnotatorPage(props: Props) {
                   type="button"
                   disabled={!trimmedCustom}
                   onClick={() => applyAll(selectedToken, trimmedCustom)}
-                  className="rounded-full bg-seal px-3 py-1 text-xs font-medium text-seal-on disabled:opacity-40 hover:bg-seal-hover"
+                  className={btnClass("primary", "md")}
                 >
                   {t.annApplyAll}
                 </button>
@@ -1033,7 +1035,7 @@ export function AnnotatorPage(props: Props) {
                 <button
                   type="button"
                   onClick={() => revertTokenOverride(selectedToken)}
-                  className="rounded-full border border-paper-border px-3 py-1 text-xs text-malachite hover:border-seal hover:text-seal"
+                  className={`${btnClass("subtle", "md")} text-malachite`}
                 >
                   {locale === "en"
                     ? "Revert to default"
@@ -1047,7 +1049,7 @@ export function AnnotatorPage(props: Props) {
               <button
                 type="button"
                 onClick={() => setSelectedToken(null)}
-                className="rounded-full px-3 py-1 text-xs text-ink-secondary hover:bg-paper-warm"
+                className={btnClass("ghost", "md")}
               >
                 {t.closeLabel}
               </button>

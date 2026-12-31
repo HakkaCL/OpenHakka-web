@@ -258,7 +258,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
             <button
               type="button"
               onClick={props.onCopyPron}
-              className="inline-flex min-h-[40px] min-w-[40px] sm:min-h-[32px] sm:min-w-[32px] items-center justify-center rounded-full p-2 -m-1 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+              className="inline-flex min-h-[40px] min-w-[40px] sm:min-h-[32px] sm:min-w-[32px] items-center justify-center rounded-md p-2 -m-1 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
               aria-label={t.copyPronAria}
               title={t.copyPronAria}
             >

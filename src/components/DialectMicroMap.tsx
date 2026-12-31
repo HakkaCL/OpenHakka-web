@@ -13,6 +13,7 @@ import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
 import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
 import { formatCldfReading } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
+import { btnClass, iconBtnClass, underlineTabClass } from "./ui/controls";
 
 const IPA_MODES = new Set<NotationMode>(["ipa", "ipa_narrow", "ipa_value", "ipa_chao"]);
 
@@ -818,9 +819,9 @@ export function DialectMicroMap({
 
   return (
     <div className="space-y-3">
-      {/* Feature-grouping switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="inline-flex items-center rounded-full border border-paper-border/90 bg-paper-warm p-0.5">
+      {/* Feature-grouping switcher (Zero-Box underline tabs) */}
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-paper-border">
+        <div className="inline-flex items-stretch gap-5">
           {(
             [
               ["initial", t("按聲母", "按声母", "Initial")],
@@ -835,18 +836,14 @@ export function DialectMicroMap({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setColorMode(modeKey)}
-                className={`rounded-full px-3 py-0.5 transition-all ${
-                  active
-                    ? "bg-paper-elevated font-medium text-seal shadow-sheet"
-                    : "text-ink-secondary hover:text-ink"
-                }`}
+                className={underlineTabClass(active, "sm")}
               >
                 {label}
               </button>
             );
           })}
         </div>
-        <span className="font-mono text-[11px] text-ink-muted">
+        <span className="pb-2 font-mono text-[11px] text-ink-muted">
           {points.length === totalUniqueVarieties
             ? t(
                 `${points.length} 點 · ${totalDedupedReadings} 讀`,
@@ -883,7 +880,7 @@ export function DialectMicroMap({
                 >
                   <span
                     style={{ backgroundColor: item.color }}
-                    className={`block h-2 w-full rounded-full transition-opacity ${dimmed ? "opacity-25 group-hover:opacity-70" : "opacity-100"}`}
+                    className={`block h-2 w-full rounded-sm transition-opacity ${dimmed ? "opacity-25 group-hover:opacity-70" : "opacity-100"}`}
                   />
                 </button>
               );
@@ -900,12 +897,12 @@ export function DialectMicroMap({
         )}
       </p>
 
-      <div className="dialect-map-stage relative isolate z-0 h-[380px] overflow-hidden rounded-xl border border-paper-border bg-paper sm:h-[440px]">
+      <div className="dialect-map-stage relative isolate z-0 h-[380px] overflow-hidden rounded-lg border border-paper-border bg-paper sm:h-[440px]">
         <div ref={containerRef} className="h-full w-full" />
 
         {/* Subtle Top-left Hint when nothing pinned */}
         {!pinned && (
-          <div className="pointer-events-none absolute left-3 top-3 max-w-[calc(100%-24px)] truncate rounded-full border border-paper-border/80 bg-paper-elevated/90 px-2.5 py-1 text-[11px] text-ink-muted backdrop-blur-sm">
+          <div className="pointer-events-none absolute left-3 top-3 max-w-[calc(100%-24px)] truncate rounded-md border border-paper-border/80 bg-paper-elevated/90 px-2.5 py-1 text-[11px] text-ink-muted backdrop-blur-sm">
             <span className="sm:hidden">
               {t("點擊圓點看詳情 · 雙指拖動縮放", "点击圆点看详情 · 双指拖动缩放", "Tap dot · Two fingers to pan & zoom")}
             </span>
@@ -930,7 +927,7 @@ export function DialectMicroMap({
           };
           return (
             <div
-              className="pointer-events-none absolute z-10 w-max max-w-[260px] rounded-lg border border-paper-borderStrong bg-paper-elevated/95 px-2.5 py-1.5 text-xs shadow-card backdrop-blur-sm"
+              className="pointer-events-none absolute z-10 w-max max-w-[260px] rounded-md border border-paper-borderStrong bg-paper-elevated/95 px-2.5 py-1.5 text-xs shadow-card backdrop-blur-sm"
               style={posStyle}
             >
               <div className="flex items-center gap-1.5">
@@ -955,7 +952,7 @@ export function DialectMicroMap({
 
         {/* Click-to-pin Inspector Card (floating on desktop; rendered below map on mobile) */}
         {pinned && (
-          <div className="hidden sm:block absolute right-3 top-3 z-20 w-[240px] rounded-xl border border-paper-borderStrong bg-paper-elevated/95 p-3.5 text-xs shadow-card backdrop-blur-sm space-y-2">
+          <div className="hidden sm:block absolute right-3 top-3 z-20 w-[240px] rounded-lg border border-paper-borderStrong bg-paper-elevated/95 p-3.5 text-xs shadow-card backdrop-blur-sm space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -986,7 +983,7 @@ export function DialectMicroMap({
                 type="button"
                 onClick={() => setPinnedLidx(null)}
                 aria-label={msgs.closeInspectorAria}
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper-warm hover:text-ink"
+                className={iconBtnClass("sm")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1016,7 +1013,7 @@ export function DialectMicroMap({
               <button
                 type="button"
                 onClick={() => onSelectVariety(pinned.v.name)}
-                className="w-full rounded-full border border-seal/35 bg-seal-soft py-1.5 text-[11px] font-medium text-seal transition-colors hover:bg-seal hover:text-seal-on"
+                className={`${btnClass("sealSoft", "sm")} w-full text-[11px]`}
               >
                 {t("篩選下方列表", "筛选下方列表", "Filter list below")}
               </button>
@@ -1024,35 +1021,37 @@ export function DialectMicroMap({
           </div>
         )}
 
-        {/* Bottom-left Camera Preset Bar (single scrollable row with fade mask on mobile) */}
-        <div className="absolute bottom-3 left-3 right-14 z-10 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 pr-6 [mask-image:linear-gradient(to_right,black_86%,transparent)] sm:flex-wrap sm:overflow-visible sm:pr-0 sm:[mask-image:none]">
-          {REGION_PRESETS.map((p) => {
-            const active = activePreset === p.key;
-            return (
-              <button
-                key={p.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => flyToPreset(p)}
-                className={`inline-flex min-h-[36px] sm:min-h-[28px] shrink-0 items-center rounded-full border px-2.5 py-1 text-[11px] backdrop-blur-sm transition-colors ${
-                  active
-                    ? "border-seal/50 bg-paper-elevated font-medium text-seal shadow-sheet"
-                    : "border-paper-border/90 bg-paper-elevated/85 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
-                }`}
-              >
-                {locale === "en" ? p.en : locale === "zh-Hans" ? p.zhHans : p.zhHant}
-              </button>
-            );
-          })}
+        {/* Bottom-left Camera Preset Bar (single unified frosted bar matching zoom stack) */}
+        <div className="absolute bottom-3 left-3 right-14 z-10 flex items-center overflow-x-auto [mask-image:linear-gradient(to_right,black_90%,transparent)] sm:overflow-visible sm:[mask-image:none]">
+          <div className="inline-flex h-9 sm:h-8 shrink-0 items-stretch divide-x divide-paper-border/80 overflow-hidden rounded-md border border-paper-borderStrong/80 bg-paper-elevated/95 shadow-sheet backdrop-blur-sm">
+            {REGION_PRESETS.map((p) => {
+              const active = activePreset === p.key;
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => flyToPreset(p)}
+                  className={`inline-flex items-center px-2.5 text-[11px] leading-none whitespace-nowrap transition-colors ${
+                    active
+                      ? "bg-seal-soft font-medium text-seal"
+                      : "text-ink-secondary hover:bg-paper-warm hover:text-ink"
+                  }`}
+                >
+                  {locale === "en" ? p.en : locale === "zh-Hans" ? p.zhHans : p.zhHant}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Bottom-right Vertical Control Stack (+, -, Reset, T labels) */}
-        <div className="absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-xl border border-paper-borderStrong/80 bg-paper-elevated/92 shadow-sheet backdrop-blur-sm">
+        <div className="absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-md border border-paper-borderStrong/80 bg-paper-elevated/95 shadow-sheet backdrop-blur-sm">
           <button
             type="button"
             onClick={() => mapRef.current?.zoomIn({ duration: prefersReducedMotion() ? 0 : 250 })}
             aria-label={msgs.zoomInAria}
-            className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+            className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink hover:bg-paper-warm transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -1060,7 +1059,7 @@ export function DialectMicroMap({
             type="button"
             onClick={() => mapRef.current?.zoomOut({ duration: prefersReducedMotion() ? 0 : 250 })}
             aria-label={msgs.zoomOutAria}
-            className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+            className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink hover:bg-paper-warm transition-colors"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
@@ -1076,7 +1075,7 @@ export function DialectMicroMap({
             }}
             aria-label={msgs.resetViewAria}
             title={msgs.resetViewAria}
-            className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+            className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink hover:bg-paper-warm transition-colors"
           >
             <Compass className="h-3.5 w-3.5" />
           </button>
@@ -1101,7 +1100,7 @@ export function DialectMicroMap({
       {pinned && (
         <div
           ref={mobileInspectorRef}
-          className="sm:hidden rounded-xl border border-paper-borderStrong bg-paper-elevated p-3.5 text-xs shadow-sheet space-y-2"
+          className="sm:hidden rounded-lg border border-paper-borderStrong bg-paper-elevated p-3.5 text-xs shadow-sheet space-y-2"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -1133,7 +1132,7 @@ export function DialectMicroMap({
               type="button"
               onClick={() => setPinnedLidx(null)}
               aria-label={msgs.closeInspectorAria}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper-warm hover:text-ink"
+              className={iconBtnClass("md")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -1159,7 +1158,7 @@ export function DialectMicroMap({
             <button
               type="button"
               onClick={() => onSelectVariety(pinned.v.name)}
-              className="w-full rounded-full border border-seal/35 bg-seal-soft py-2 text-xs font-medium text-seal transition-colors hover:bg-seal hover:text-seal-on"
+              className={`${btnClass("sealSoft", "lg")} w-full`}
             >
               {t("篩選下方列表", "筛选下方列表", "Filter list below")}
             </button>
@@ -1179,12 +1178,12 @@ export function DialectMicroMap({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setActiveBucket((cur) => (cur === item.label ? null : item.label))}
-                className={`inline-flex min-h-[36px] sm:min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 py-1 transition-all ${
+                className={`inline-flex h-7 items-center gap-1.5 rounded px-1.5 text-xs leading-none transition-colors ${
                   active
-                    ? "border-seal/50 bg-seal-soft font-medium text-ink"
+                    ? "bg-seal-soft font-medium text-ink ring-1 ring-inset ring-seal/35"
                     : dimmed
-                      ? "border-transparent opacity-45 hover:opacity-80"
-                      : "border-paper-border bg-paper hover:border-paper-borderStrong"
+                      ? "opacity-40 hover:opacity-80"
+                      : "text-ink-secondary hover:bg-paper-warm/70 hover:text-ink"
                 }`}
               >
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />

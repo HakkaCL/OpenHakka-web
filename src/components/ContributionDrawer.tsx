@@ -23,6 +23,7 @@ import {
 } from "../engine/userStorage";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
+import { btnClass, iconBtnClass } from "./ui/controls";
 
 interface Props {
   trigger: ContributionTrigger | null;
@@ -749,7 +750,7 @@ export function ContributionDrawer(props: Props) {
             type="button"
             onClick={requestClose}
             aria-label={copy.close}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+            className={iconBtnClass("md")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -767,21 +768,21 @@ export function ContributionDrawer(props: Props) {
                 ref={keepEditingBtnRef}
                 type="button"
                 onClick={() => setConfirmDiscard(false)}
-                className="rounded-full bg-paper-elevated px-3 py-1 font-medium text-ink shadow-sheet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal"
+                className={btnClass("secondary", "sm")}
               >
                 {copy.keepEditing}
               </button>
               <button
                 type="button"
                 onClick={props.onClose}
-                className="rounded-full border border-ochre/40 px-3 py-1 text-ochre hover:bg-ochre hover:text-ochre-on"
+                className={btnClass("ochreSoft", "sm")}
               >
                 {copy.closeKeepDraft}
               </button>
               <button
                 type="button"
                 onClick={handleDiscardAndClose}
-                className="rounded-full border border-seal/40 px-3 py-1 text-seal hover:bg-seal hover:text-seal-on"
+                className={btnClass("sealSoft", "sm")}
               >
                 {copy.discardAndClose}
               </button>
@@ -805,7 +806,7 @@ export function ContributionDrawer(props: Props) {
                   <button
                     type="button"
                     onClick={trigger.onNext}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-seal px-5 py-2 text-sm font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                    className={`${btnClass("primary", "lg")} px-5 text-sm`}
                   >
                     {copy.nextEntry}
                     <ArrowRight className="h-4 w-4" />
@@ -814,7 +815,7 @@ export function ContributionDrawer(props: Props) {
                 <button
                   type="button"
                   onClick={props.onClose}
-                  className="rounded-full border border-paper-border px-5 py-2 text-sm text-ink-secondary transition-colors hover:border-paper-borderStrong hover:text-ink"
+                  className={`${btnClass("subtle", "lg")} px-5 text-sm font-normal`}
                 >
                   {copy.done}
                 </button>
@@ -841,7 +842,7 @@ export function ContributionDrawer(props: Props) {
                       href={buildGitHubFallbackUrl(buildCurrentClean())}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full border border-ochre/40 bg-paper-elevated px-3 py-1 text-[11px] font-medium text-ink hover:border-seal hover:text-seal"
+                      className={`${btnClass("secondary", "sm")} border-ochre/40 text-[11px]`}
                     >
                       {copy.fallbackGithub}
                       <ExternalLink className="h-3 w-3" />
@@ -849,7 +850,7 @@ export function ContributionDrawer(props: Props) {
                     <button
                       type="button"
                       onClick={handleCopyFallback}
-                      className="inline-flex items-center gap-1 rounded-full border border-paper-border bg-paper-elevated px-3 py-1 text-[11px] text-ink-secondary hover:text-ink"
+                      className={`${btnClass("subtle", "sm")} bg-paper-elevated text-[11px] font-normal`}
                     >
                       <Copy className="h-3 w-3" />
                       {copiedFallback ? copy.copied : copy.copyDraft}
@@ -929,7 +930,7 @@ export function ContributionDrawer(props: Props) {
                     value={headword}
                     onChange={(e) => setHeadword(e.target.value)}
                     placeholder={copy.headwordPlaceholder}
-                    className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                    className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                   />
                 </label>
               )}
@@ -947,10 +948,10 @@ export function ContributionDrawer(props: Props) {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setCorrectionKind(k)}
-                          className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                          className={`inline-flex h-7 items-center rounded-md border px-2.5 text-xs leading-none transition-colors ${
                             active
                               ? "border-seal/40 bg-seal-soft font-medium text-seal"
-                              : "border-paper-border bg-paper text-ink-secondary hover:text-ink"
+                              : "border-transparent bg-paper-warm/70 text-ink-secondary hover:bg-paper-warm hover:text-ink"
                           }`}
                         >
                           {copy.kinds[k]}
@@ -967,7 +968,7 @@ export function ContributionDrawer(props: Props) {
                 <select
                   value={dialect}
                   onChange={(e) => setDialect(e.target.value)}
-                  className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                  className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                 >
                   {props.manifest.dialects.map((dm) => (
                     <option key={dm.slug} value={dm.slug}>
@@ -984,7 +985,7 @@ export function ContributionDrawer(props: Props) {
                   value={customDialect}
                   onChange={(e) => setCustomDialect(e.target.value)}
                   placeholder={copy.customDialectPlaceholder}
-                  className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                  className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                 />
               )}
 
@@ -998,7 +999,7 @@ export function ContributionDrawer(props: Props) {
                         type="text"
                         value={exampleHak}
                         onChange={(e) => setExampleHak(e.target.value)}
-                        className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                        className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -1007,7 +1008,7 @@ export function ContributionDrawer(props: Props) {
                         type="text"
                         value={exampleZh}
                         onChange={(e) => setExampleZh(e.target.value)}
-                        className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                        className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -1019,7 +1020,7 @@ export function ContributionDrawer(props: Props) {
                         value={zhGloss}
                         onChange={(e) => setZhGloss(e.target.value)}
                         placeholder={copy.correctionNotePlaceholder}
-                        className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                        className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
                       />
                     </label>
                   </>
@@ -1034,7 +1035,7 @@ export function ContributionDrawer(props: Props) {
                       value={suggestedReading}
                       onChange={(e) => setSuggestedReading(e.target.value)}
                       placeholder={copy.suggestedReadingPlaceholder}
-                      className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                      className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1046,7 +1047,7 @@ export function ContributionDrawer(props: Props) {
                       value={zhGloss}
                       onChange={(e) => setZhGloss(e.target.value)}
                       placeholder={copy.correctionNotePlaceholder}
-                      className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                      className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
                     />
                   </label>
                 </>
@@ -1060,7 +1061,7 @@ export function ContributionDrawer(props: Props) {
                       value={mandarin}
                       onChange={(e) => setMandarin(e.target.value)}
                       placeholder={copy.mandarinPlaceholder}
-                      className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                      className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1070,7 +1071,7 @@ export function ContributionDrawer(props: Props) {
                       value={zhGloss}
                       onChange={(e) => setZhGloss(e.target.value)}
                       placeholder={copy.zhGlossPlaceholder}
-                      className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                      className="w-full rounded-md border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                 </>
@@ -1102,7 +1103,7 @@ export function ContributionDrawer(props: Props) {
                         value={suggestedReading}
                         onChange={(e) => setSuggestedReading(e.target.value)}
                         placeholder={copy.suggestedReadingPlaceholder}
-                        className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                        className="w-full rounded-md border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                       />
                     </label>
                   )}
@@ -1114,7 +1115,7 @@ export function ContributionDrawer(props: Props) {
                         value={mandarin}
                         onChange={(e) => setMandarin(e.target.value)}
                         placeholder={copy.mandarinPlaceholder}
-                        className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                        className="w-full rounded-md border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                       />
                     </label>
                   )}
@@ -1126,7 +1127,7 @@ export function ContributionDrawer(props: Props) {
                           type="text"
                           value={exampleHak}
                           onChange={(e) => setExampleHak(e.target.value)}
-                          className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                          className="w-full rounded-md border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
                         />
                       </label>
                       <label className="block space-y-1">
@@ -1135,7 +1136,7 @@ export function ContributionDrawer(props: Props) {
                           type="text"
                           value={exampleZh}
                           onChange={(e) => setExampleZh(e.target.value)}
-                          className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                          className="w-full rounded-md border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
                         />
                       </label>
                     </>
@@ -1146,7 +1147,7 @@ export function ContributionDrawer(props: Props) {
                       type="text"
                       value={enGloss}
                       onChange={(e) => setEnGloss(e.target.value)}
-                      className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                      className="w-full rounded-md border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1155,7 +1156,7 @@ export function ContributionDrawer(props: Props) {
                       rows={2}
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
-                      className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                      className="w-full rounded-md border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -1167,7 +1168,7 @@ export function ContributionDrawer(props: Props) {
                       value={contributor}
                       onChange={(e) => setContributor(e.target.value)}
                       placeholder={copy.contributorPlaceholder}
-                      className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                      className="w-full rounded-md border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
                     />
                   </label>
                 </div>
@@ -1210,7 +1211,7 @@ export function ContributionDrawer(props: Props) {
                       href={buildGitHubFallbackUrl(buildCurrentClean())}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full border border-seal/40 bg-paper-elevated px-3 py-1 text-[11px] font-medium text-seal hover:bg-paper"
+                      className={`${btnClass("sealSoft", "sm")} border-seal/40 bg-paper-elevated text-[11px]`}
                     >
                       {copy.fallbackGithub}
                       <ExternalLink className="h-3 w-3" />
@@ -1218,7 +1219,7 @@ export function ContributionDrawer(props: Props) {
                     <button
                       type="button"
                       onClick={handleCopyFallback}
-                      className="inline-flex items-center gap-1 rounded-full border border-paper-border bg-paper-elevated px-3 py-1 text-[11px] text-ink-secondary hover:text-ink"
+                      className={`${btnClass("subtle", "sm")} bg-paper-elevated text-[11px] font-normal`}
                     >
                       <Copy className="h-3 w-3" />
                       {copiedFallback ? copy.copied : copy.copyDraft}
@@ -1237,7 +1238,7 @@ export function ContributionDrawer(props: Props) {
             <button
               type="button"
               onClick={requestClose}
-              className="rounded-full border border-paper-border px-4 py-1.5 text-xs text-ink-secondary transition-colors hover:border-paper-borderStrong hover:text-ink"
+              className={`${btnClass("subtle", "md")} px-4 font-normal`}
             >
               {copy.close}
             </button>
@@ -1245,7 +1246,7 @@ export function ContributionDrawer(props: Props) {
               type="submit"
               form="contribution-form"
               disabled={submitting || config === null || Boolean(config && !config.enabled)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-seal px-5 py-1.5 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover disabled:border disabled:border-paper-control disabled:bg-paper-warm disabled:text-ink-muted disabled:opacity-100 disabled:cursor-not-allowed"
+              className={`${btnClass("primary", "md")} px-5`}
             >
               <Send className="h-3.5 w-3.5" />
               {submitting

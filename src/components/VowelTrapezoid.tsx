@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "../i18n/messages";
+import { btnClass } from "./ui/controls";
 
 interface Props {
   onSelectChar: (ch: string) => void;
@@ -333,7 +334,7 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
   const trapPoints = `${posX(0, 0)},${posY(0)} ${posX(0, 1)},${posY(0)} ${posX(1, 1)},${posY(1)} ${posX(1, 0)},${posY(1)}`;
 
   return (
-    <figure className="rounded-xl border border-paper-border bg-paper/45 overflow-hidden">
+    <figure className="rounded-lg border border-paper-border bg-paper/45 overflow-hidden">
       {/* Compact Legend Bar */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-paper-border/80 px-4 py-2.5 text-[11px] text-ink-muted">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -571,7 +572,7 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
               </span>
               <span className="font-ipa text-[15px] text-ink">[{activeVowel.fullIpa}]</span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                className={`rounded px-2 py-0.5 text-[11px] font-medium leading-none ${
                   activeVowel.tier === "extended"
                     ? "bg-indigoHakka-soft text-indigoHakka-ink"
                     : "bg-seal-soft text-seal"
@@ -595,7 +596,7 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
                   key={`${activeVowel.id}-${ex.ch}`}
                   type="button"
                   onClick={() => onSelectChar(ex.ch!)}
-                  className="inline-flex items-baseline gap-1.5 rounded-full border border-paper-border bg-paper px-2.5 py-1 text-xs transition-colors hover:border-seal/50 hover:text-seal"
+                  className={`${btnClass("subtle", "sm")} font-normal`}
                 >
                   <span className="font-serif text-[14px] text-ink">{ex.ch}</span>
                   <span className="font-mono text-ink-muted">{ex.hpp}</span>
@@ -606,7 +607,7 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
                   type="button"
                   onClick={() => onTrySample?.(ex.hpp)}
                   title={t("點擊放入上方即時換算", "点击放入上方实时换算", "Try in converter above")}
-                  className="rounded-full border border-paper-border bg-paper px-2.5 py-1 font-mono text-xs text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
+                  className={`${btnClass("subtle", "sm")} font-mono font-normal`}
                 >
                   {ex.hpp}
                 </button>

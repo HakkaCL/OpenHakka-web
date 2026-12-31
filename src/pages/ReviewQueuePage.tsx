@@ -8,6 +8,12 @@ import type { SubmittedContribution } from "../engine/userStorage";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { AppLink } from "../components/AppLink";
+import {
+  btnClass,
+  inputClass,
+  SEGMENTED_TRACK,
+  segmentedItemClass,
+} from "../components/ui/controls";
 
 interface Props {
   manifest: Manifest;
@@ -99,7 +105,7 @@ export function ReviewQueuePage(props: Props) {
           <button
             type="button"
             onClick={() => props.openContribute({ mode: "new-word", headword: "" })}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-seal px-4 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+            className={`${btnClass("primary", "lg")} shrink-0`}
           >
             <Plus className="h-3.5 w-3.5" />
             {locale === "en" ? "New word" : locale === "zh-Hans" ? "贡献新词" : "貢獻新詞"}
@@ -108,7 +114,7 @@ export function ReviewQueuePage(props: Props) {
 
         {/* Single proportional coverage bar + inline tabular stats */}
         <section className="space-y-3 border-b border-paper-border pb-6">
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-paper-warm">
+          <div className="flex h-2.5 w-full overflow-hidden rounded bg-paper-warm">
             {segments.map((seg) => {
               const pct = (seg.count / total) * 100;
               if (pct <= 0) return null;
@@ -154,7 +160,7 @@ export function ReviewQueuePage(props: Props) {
             <span className="text-ink-muted">
               {locale === "en" ? "Min dialects" : locale === "zh-Hans" ? "最少田野点数" : "最少田野點數"}
             </span>
-            <div className="inline-flex items-center gap-0.5 rounded-full border border-paper-border/80 bg-paper-warm p-0.5">
+            <div className={`${SEGMENTED_TRACK} h-9 sm:h-8 font-mono`}>
               {[5, 4, 3, 2]
                 .filter((n) => !queue || (thresholdCounts.get(n) ?? 0) > 0 || minPts === n)
                 .map((n) => {
@@ -167,11 +173,7 @@ export function ReviewQueuePage(props: Props) {
                       aria-pressed={minPts === n}
                       disabled={disabled}
                       onClick={() => setMinPts(n)}
-                      className={`min-h-[34px] sm:min-h-0 rounded-full px-3 py-1 font-mono transition-all border disabled:opacity-40 disabled:cursor-not-allowed ${
-                        minPts === n
-                          ? "border-seal/30 bg-paper-elevated font-medium text-seal shadow-sheet"
-                          : "border-transparent text-ink-secondary hover:text-ink"
-                      }`}
+                      className={`${segmentedItemClass(minPts === n)} px-3 font-mono`}
                     >
                       ≥ {n}
                       {queue && <span className="ml-1 text-[11px] text-ink-muted">({cnt})</span>}
@@ -198,7 +200,7 @@ export function ReviewQueuePage(props: Props) {
             onChange={(e) => setSearch(e.target.value)}
             placeholder={locale === "en" ? "Filter headwords…" : locale === "zh-Hans" ? "筛选词头…" : "篩選詞頭…"}
             aria-label={locale === "en" ? "Filter headwords" : locale === "zh-Hans" ? "筛选词头" : "篩選詞頭"}
-            className="w-48 rounded-full border border-paper-control bg-paper px-3.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+            className={`${inputClass("md")} h-9 sm:h-8 w-48`}
           />
         </div>
 
@@ -215,19 +217,19 @@ export function ReviewQueuePage(props: Props) {
         ) : loadError ? (
           <div
             role="alert"
-            className="flex flex-col items-center gap-3 rounded-xl border border-seal/30 bg-seal-soft px-6 py-10 text-center text-sm text-seal"
+            className="flex flex-col items-center gap-3 rounded-lg border border-seal/30 bg-seal-soft px-6 py-10 text-center text-sm text-seal"
           >
             <p>{t.loadErrorLabel}</p>
             <button
               type="button"
               onClick={() => setReloadSeq((n) => n + 1)}
-              className="rounded-full bg-seal px-4 py-1.5 text-xs font-medium text-seal-on hover:bg-seal-hover"
+              className={btnClass("primary", "md")}
             >
               {t.retryLabel}
             </button>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-xl border border-paper-border bg-paper px-6 py-12 text-center space-y-3">
+          <div className="rounded-lg border border-paper-border bg-paper px-6 py-12 text-center space-y-3">
             <p className="text-sm text-ink-secondary">
               {locale === "en"
                 ? "No entries match the current dialect-count threshold or filter."
@@ -306,7 +308,7 @@ export function ReviewQueuePage(props: Props) {
                             href={sub.issueUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex min-h-[36px] sm:min-h-[28px] items-center gap-1 rounded-full bg-malachite-soft px-3 sm:px-2.5 py-1 text-[11px] font-medium text-malachite hover:opacity-80"
+                            className="inline-flex h-9 sm:h-7 items-center gap-1 rounded-md border border-transparent bg-malachite-soft px-2.5 text-[11px] font-medium leading-none text-malachite hover:opacity-80"
                           >
                             <CheckCircle2 className="h-3 w-3" />
                             {locale === "en" ? `Submitted #${sub.issueNumber}` : `已提交 #${sub.issueNumber}`}
@@ -315,7 +317,7 @@ export function ReviewQueuePage(props: Props) {
                           <button
                             type="button"
                             onClick={() => openItem(idx)}
-                            className="inline-flex min-h-[36px] sm:min-h-[28px] items-center rounded-full border border-seal/35 bg-seal-soft px-3 sm:px-2.5 py-1 text-xs font-medium text-seal transition-colors hover:bg-seal hover:text-seal-on"
+                            className={`${btnClass("sealSoft", "sm")} h-9 sm:h-7`}
                           >
                             {t.reviewSubmit}
                           </button>
@@ -350,7 +352,7 @@ export function ReviewQueuePage(props: Props) {
               <button
                 type="button"
                 onClick={() => setVisibleCount((n) => n + 120)}
-                className="w-full rounded-lg border border-paper-border bg-paper py-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
+                className={`${btnClass("subtle", "lg")} w-full`}
               >
                 {t.showMoreLabel(filtered.length - visibleCount)}
               </button>

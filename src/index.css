@@ -305,7 +305,7 @@ input[type="search"]::-webkit-search-decoration {
 .dialect-map-stage .maplibregl-cooperative-gesture-screen .maplibregl-desktop-message,
 .dialect-map-stage .maplibregl-cooperative-gesture-screen .maplibregl-mobile-message {
   max-width: min(90%, 22rem);
-  border-radius: 9999px;
+  border-radius: 0.375rem;
   background: rgba(22, 21, 19, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #f7f4ee;

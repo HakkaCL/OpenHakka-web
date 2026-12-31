@@ -16,6 +16,7 @@ import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
 import { buildEntryBibtex } from "../engine/citation";
 import { copyToClipboard } from "../engine/clipboard";
 import { AppLink } from "../components/AppLink";
+import { btnClass, inputClass, underlineTabClass } from "../components/ui/controls";
 import { loadCldfCharForms, loadHakkaCertEntry, loadHistLexEntry, loadMoeEntry } from "../engine/dataLoader";
 import {
   collapseTemporalVarieties,
@@ -950,20 +951,16 @@ export function CharDetailPage(props: Props) {
 
       {compoundGroups ? (
         <div className="mt-4 space-y-4">
-          {/* Interactive reading cross-filter pills synced with Masthead & MicroMap */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {/* Zero-Box underline reading cross-filter synced with Masthead & MicroMap */}
+          <div className="flex items-stretch gap-5 overflow-x-auto border-b border-paper-border">
             <button
               type="button"
               aria-pressed={!readingFilter}
               onClick={() => handleSelectReading(null)}
-              className={`min-h-[30px] rounded-full border px-3 py-1 transition-colors ${
-                !readingFilter
-                  ? "border-seal/50 bg-seal-soft font-medium text-seal"
-                  : "border-paper-border bg-paper text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
-              }`}
+              className={underlineTabClass(!readingFilter, "md")}
             >
-              {l("全部", "全部", "All")}
-              <span className="ml-1 font-mono text-[11px]">{rec!.cw!.length}</span>
+              <span>{l("全部", "全部", "All")}</span>
+              <span className="font-mono text-[11px] text-ink-muted">{rec!.cw!.length}</span>
             </button>
             {compoundGroups.map((grp) => {
               const key = grp.syl ?? "__other";
@@ -980,14 +977,10 @@ export function CharDetailPage(props: Props) {
                   type="button"
                   aria-pressed={active}
                   onClick={() => handleSelectReading(key)}
-                  className={`min-h-[30px] rounded-full border px-3 py-1 transition-colors ${
-                    active
-                      ? "border-seal/50 bg-seal-soft font-medium text-seal"
-                      : "border-paper-border bg-paper text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
-                  }`}
+                  className={underlineTabClass(active, "md")}
                 >
                   <span className={grp.syl ? "font-ipa" : ""}>{label}</span>
-                  <span className="ml-1 font-mono text-[11px]">{grp.words.length}</span>
+                  <span className="font-mono text-[11px] text-ink-muted">{grp.words.length}</span>
                 </button>
               );
             })}
@@ -1001,7 +994,7 @@ export function CharDetailPage(props: Props) {
                   key={grp.syl ?? "__other"}
                   className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-4"
                 >
-                  <span className="w-fit shrink-0 rounded-full border border-paper-border bg-paper px-2.5 py-0.5 font-ipa text-xs font-medium text-seal">
+                  <span className="inline-flex h-6 w-fit shrink-0 items-center rounded border border-paper-border bg-paper px-2 font-ipa text-xs font-medium leading-none text-seal">
                     {grp.syl
                       ? formatHppSequence(grp.syl, props.notation, props.activeDialect, {
                           nlFuzzy: props.nlFuzzy,
@@ -1234,14 +1227,14 @@ export function CharDetailPage(props: Props) {
             <AppLink
               to="/"
               onNavigate={props.navigate}
-              className="inline-flex items-center rounded-full border border-paper-control bg-paper px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-seal"
+              className={btnClass("secondary", "lg")}
             >
               {t.backToDict}
             </AppLink>
             <button
               type="button"
               onClick={openContributeReading}
-              className="inline-flex items-center rounded-full bg-seal px-4 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+              className={btnClass("primary", "lg")}
             >
               {l("補充這個單字", "补充这个单字", "Contribute this character")}
             </button>
@@ -1336,7 +1329,7 @@ export function CharDetailPage(props: Props) {
                 key={reading}
                 className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-4"
               >
-                <span className="w-fit shrink-0 rounded-full border border-paper-border bg-paper px-2.5 py-0.5 font-ipa text-xs font-medium text-seal">
+                <span className="inline-flex h-6 w-fit shrink-0 items-center rounded border border-paper-border bg-paper px-2 font-ipa text-xs font-medium leading-none text-seal">
                   {formatHppSequence(reading, props.notation, props.activeDialect, {
                     nlFuzzy: props.nlFuzzy,
                     toneValues: activeDialectMeta?.toneValues,
@@ -1376,7 +1369,7 @@ export function CharDetailPage(props: Props) {
 
           <Suspense
             fallback={
-              <div className="flex h-[380px] items-center justify-center rounded-xl border border-paper-border bg-paper text-xs text-ink-muted sm:h-[440px]">
+              <div className="flex h-[380px] items-center justify-center rounded-lg border border-paper-border bg-paper text-xs text-ink-muted sm:h-[440px]">
                 {t.loadingMap}
               </div>
             }
@@ -1415,12 +1408,12 @@ export function CharDetailPage(props: Props) {
                 onChange={(e) => setFilterText(e.target.value)}
                 placeholder={t.filterVarietiesPlaceholder}
                 aria-label={t.filterVarietiesPlaceholder}
-                className="w-full max-w-xs rounded-full border border-paper-control bg-paper px-3.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+                className={`${inputClass("md")} w-full max-w-xs`}
               />
             </div>
 
             {subgroupPills.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <div className="flex items-stretch gap-5 overflow-x-auto border-b border-paper-border">
                 {subgroupPills.map((pill) => {
                   const active = subgroupFilter === pill.key;
                   const count = subgroupCounts.get(pill.key) ?? 0;
@@ -1430,14 +1423,10 @@ export function CharDetailPage(props: Props) {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setSubgroupFilter(pill.key)}
-                      className={`min-h-[30px] rounded-full border px-3 py-1 transition-colors ${
-                        active
-                          ? "border-seal/50 bg-seal-soft font-medium text-seal"
-                          : "border-paper-border bg-paper text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
-                      }`}
+                      className={underlineTabClass(active, "md")}
                     >
-                      {pill.label}
-                      <span className="ml-1 font-mono text-[11px]">{count}</span>
+                      <span>{pill.label}</span>
+                      <span className="font-mono text-[11px] text-ink-muted">{count}</span>
                     </button>
                   );
                 })}
@@ -1445,7 +1434,7 @@ export function CharDetailPage(props: Props) {
                   <button
                     type="button"
                     onClick={() => setMapActiveBucket(null)}
-                    className="min-h-[30px] rounded-full border border-seal/50 bg-seal-soft px-3 py-1 font-medium text-seal transition-colors hover:opacity-80"
+                    className="inline-flex h-6 shrink-0 self-center items-center gap-1 rounded bg-seal-soft px-2 text-[11px] font-medium leading-none text-seal transition-opacity hover:opacity-80"
                   >
                     <span className="font-ipa">{mapActiveBucket}</span> ×
                   </button>
@@ -1489,7 +1478,7 @@ export function CharDetailPage(props: Props) {
                               setSubgroupFilter("all");
                               setMapActiveBucket(null);
                             }}
-                            className="inline-flex items-center rounded-full border border-paper-control bg-paper px-3.5 py-1 text-xs font-medium text-ink transition-colors hover:border-seal hover:text-seal"
+                            className={btnClass("secondary", "md")}
                           >
                             {l("重置篩選", "重置筛选", "Reset filters")}
                           </button>

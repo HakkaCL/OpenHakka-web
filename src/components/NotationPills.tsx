@@ -1,6 +1,7 @@
 import type { NotationMode } from "../types";
 import { formatNotationLabel, getNotationFamily } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
+import { SEGMENTED_TRACK, segmentedItemClass } from "./ui/controls";
 
 const PRIMARY_MODES: Array<{ mode: NotationMode; zh: string; zhHans: string; en: string }> = [
   { mode: "hpp", zh: "擴展客拼", zhHans: "扩展客拼", en: "H++" },
@@ -30,7 +31,7 @@ export function NotationPills({
     <div
       role="group"
       aria-label={locale === "en" ? "Notation scheme" : locale === "zh-Hans" ? "记音方案" : "記音方案"}
-      className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-paper-border/80 bg-paper-warm p-0.5 text-[11px]"
+      className={`${SEGMENTED_TRACK} text-[11px]`}
     >
       {PRIMARY_MODES.map((item) => {
         const active = notation === item.mode;
@@ -40,11 +41,7 @@ export function NotationPills({
             type="button"
             aria-pressed={active}
             onClick={() => setNotation(item.mode)}
-            className={`rounded-full px-2.5 py-1 transition-all whitespace-nowrap border ${
-              active
-                ? "border-seal/35 bg-paper-elevated font-medium text-seal shadow-sheet"
-                : "border-transparent text-ink-secondary hover:text-ink"
-            }`}
+            className={segmentedItemClass(active)}
           >
             {locale === "en" ? item.en : locale === "zh-Hans" ? item.zhHans : item.zh}
           </button>
@@ -62,7 +59,7 @@ export function NotationPills({
                 ? `点击切换为 ${nextStyle.zhHans}`
                 : `點擊切換為 ${nextStyle.zh}`
           }
-          className="rounded-full border border-seal/35 bg-paper-elevated px-2.5 py-1 font-medium text-seal shadow-sheet whitespace-nowrap transition-colors hover:border-seal/60"
+          className={segmentedItemClass(true)}
         >
           {activeLabel} ⇄
         </button>
@@ -76,7 +73,7 @@ export function NotationPills({
                   ? "当前记音方案（可在顶栏设置中更改）"
                   : "目前記音方案（可於頂欄設定更改）"
             }
-            className="px-2 py-1 font-medium text-seal whitespace-nowrap"
+            className="inline-flex items-center bg-seal-soft px-2.5 font-medium leading-none text-seal whitespace-nowrap"
           >
             {activeLabel}
           </span>

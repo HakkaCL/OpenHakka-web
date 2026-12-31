@@ -1,4 +1,14 @@
 /** @type {import('tailwindcss').Config} */
+/*
+ * Zero-Box Editorial design scale (OED / Jisho / Wikipedia Vector 2022 / NYT):
+ * - Navigation & filter bars: borderless underline tabs (border-b-2 border-seal) or dot+text items
+ * - rounded    (4px): read-only philological micro-tags (GradeBadge, POS, 文/白, step stamps, tracks)
+ * - rounded-md (6px): ALL entity controls (buttons, inputs, selects, textareas, segmented strips, map bars, icon btns)
+ *                     Strict height ladder: sm = h-7 (28px), md = h-8 (32px), lg = h-9 (36px)
+ * - rounded-lg (8px): ALL surfaces & containers (hero search box, cards, map stage, pinned cards, popovers, modals, <details>)
+ * - rounded-full    : ONLY role="switch" track/thumb and h-2 w-2 geometric legend/chart dots
+ * Shared class helpers live in src/components/ui/controls.ts.
+ */
 export default {
   darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],

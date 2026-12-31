@@ -4,6 +4,7 @@ import { formatHppSequence, formatNotationLabel, NOTATION_LABELS } from "../engi
 import { VowelTrapezoid } from "../components/VowelTrapezoid";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
+import { inputClass, selectClass } from "../components/ui/controls";
 
 interface Props {
   manifest: Manifest;
@@ -250,10 +251,10 @@ export function PhonologyGuidePage(props: Props) {
                     key={preset}
                     type="button"
                     onClick={() => setSampleInput(preset)}
-                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
+                    className={`inline-flex h-7 items-center rounded-md px-2 font-mono text-[11px] leading-none transition-colors ${
                       sampleInput === preset
-                        ? "border-seal/45 bg-seal-soft text-seal"
-                        : "border-paper-border bg-paper text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
+                        ? "bg-seal-soft font-medium text-seal"
+                        : "text-ink-secondary hover:bg-paper-warm hover:text-ink"
                     }`}
                   >
                     {preset}
@@ -264,7 +265,7 @@ export function PhonologyGuidePage(props: Props) {
                 value={props.activeDialect}
                 onChange={(e) => props.setActiveDialect(e.target.value)}
                 aria-label={t.referenceDialectAria}
-                className="rounded-full border border-paper-border bg-paper px-2.5 py-0.5 text-ink-secondary focus:border-seal focus:outline-none"
+                className={selectClass("sm")}
               >
                 {props.manifest.dialects.map((d) => (
                   <option key={d.slug} value={d.slug}>
@@ -281,7 +282,7 @@ export function PhonologyGuidePage(props: Props) {
             onChange={(e) => setSampleInput(e.target.value)}
             placeholder="bod7 mung5"
             aria-label={t.hppInputAria}
-            className="w-full rounded-xl border border-paper-control bg-paper px-3.5 py-2.5 font-mono text-base text-ink focus:border-seal/70 focus:outline-none focus:ring-4 focus:ring-seal/10 sm:px-4 sm:py-3"
+            className={`${inputClass("lg")} h-11 w-full px-3.5 sm:px-4 font-mono text-base`}
           />
 
           <div

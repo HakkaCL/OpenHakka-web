@@ -7,6 +7,7 @@ import { formatDialectName, formatDialectNote } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { GradeBadge } from "../components/GradeBadge";
 import { AppLink } from "../components/AppLink";
+import { btnClass } from "../components/ui/controls";
 
 interface Props {
   manifest: Manifest;
@@ -324,9 +325,9 @@ export function AboutPage({ manifest, navigate }: Props) {
             </h2>
             <ol className="grid gap-3 sm:grid-cols-3">
               {usageSteps.map((step, i) => (
-                <li key={step.title} className="rounded-xl border border-paper-border bg-paper p-4">
+                <li key={step.title} className="rounded-lg border border-paper-border bg-paper p-4">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-seal/10 font-mono text-[11px] font-semibold text-seal">
+                    <span className="flex h-5 w-5 items-center justify-center rounded bg-seal/10 font-mono text-[11px] font-semibold text-seal">
                       {i + 1}
                     </span>
                     <h3 className="text-sm font-semibold text-ink">{step.title}</h3>
@@ -502,7 +503,7 @@ export function AboutPage({ manifest, navigate }: Props) {
                     <button
                       type="button"
                       onClick={() => void copyText("bibtex", bibtexText)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper px-3 py-1 text-xs text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
+                      className={`${btnClass("subtle", "sm")} font-normal`}
                     >
                       {copyStatus.bibtex === "ok" ? (
                         <Check className="h-3.5 w-3.5 text-malachite" />
@@ -528,7 +529,7 @@ export function AboutPage({ manifest, navigate }: Props) {
                     <button
                       type="button"
                       onClick={() => void copyText("apa", apaText)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper px-3 py-1 text-xs text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
+                      className={`${btnClass("subtle", "sm")} font-normal`}
                     >
                       {copyStatus.apa === "ok" ? (
                         <Check className="h-3.5 w-3.5 text-malachite" />
@@ -580,7 +581,7 @@ export function AboutPage({ manifest, navigate }: Props) {
               <AppLink
                 to="/review"
                 onNavigate={navigate}
-                className="inline-flex items-center gap-1.5 rounded-full bg-seal px-4 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                className={btnClass("primary", "lg")}
               >
                 <span>{l("前往貢獻詞條", "前往贡献词条", "Contribute definitions")}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -588,7 +589,7 @@ export function AboutPage({ manifest, navigate }: Props) {
               <AppLink
                 to="/guide"
                 onNavigate={navigate}
-                className="inline-flex items-center gap-1.5 rounded-full border border-paper-borderStrong bg-paper px-4 py-2 text-xs font-medium text-ink-secondary transition-colors hover:border-seal/50 hover:text-seal"
+                className={btnClass("secondary", "lg")}
               >
                 <span>{l("查閱擴展客拼方案", "查阅扩展客拼方案", "Explore the H++ guide")}</span>
               </AppLink>
