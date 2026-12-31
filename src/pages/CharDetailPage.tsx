@@ -1120,7 +1120,7 @@ export function CharDetailPage(props: Props) {
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="font-serif text-sm font-semibold text-seal">
               《{l("廣韻", "广韵", "Guangyun")}》
-              {l("中古音", "中古音", "Middle Chinese")}
+              {l("音韻地位", "音韵地位", "positions")}
             </span>
           </div>
           <ul className="mt-2 space-y-1 border-t border-paper-border/60 pt-2">
@@ -1205,7 +1205,7 @@ export function CharDetailPage(props: Props) {
             <tr className="border-b border-paper-border text-[11px] text-ink-muted">
               <th className="py-2.5 pr-4 font-medium">{l("方言腔", "方言腔", "Dialect")}</th>
               <th className="py-2.5 pr-4 font-medium">{l("讀音", "读音", "Reading")}</th>
-              <th className="py-2.5 pr-4 font-medium">{l("本字調類", "本字调类", "Tone")}</th>
+              <th className="py-2.5 pr-4 font-medium">{l("今調類", "今调类", "Tone")}</th>
               {showIpaContrast && (
                 <th className="hidden py-2.5 font-medium sm:table-cell">
                   {l("IPA 對照", "IPA 对照", "IPA")}
@@ -1306,7 +1306,7 @@ export function CharDetailPage(props: Props) {
                                     aria-expanded={selected}
                                     aria-label={
                                       readingMc
-                                        ? `${l("中古音", "中古音", "Guangyun")} ${entry?.key ?? ""} ${readingMc} → ${display}`
+                                        ? `${l("音韻地位", "音韵地位", "Guangyun position")} ${entry?.key ?? ""} ${readingMc} → ${display}`
                                         : display
                                     }
                                     title={
