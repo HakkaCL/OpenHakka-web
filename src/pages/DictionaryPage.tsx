@@ -273,7 +273,13 @@ export function DictionaryPage(props: Props) {
   return (
     <div className={isSearching ? "min-h-[calc(100vh-120px)] bg-paper-elevated" : "animate-rise"}>
       {/* Shared search header container so <input> stays mounted across hero/results transitions */}
-      <div className={isSearching ? "border-b border-paper-border bg-paper-elevated" : ""}>
+      <div
+        className={
+          isSearching
+            ? "border-b border-paper-border bg-paper-elevated transition-[border-color,box-shadow] focus-within:border-seal focus-within:shadow-[inset_0_-1px_0_0_var(--accent-seal)]"
+            : ""
+        }
+      >
         <div
           className={
             isSearching
@@ -313,12 +319,12 @@ export function DictionaryPage(props: Props) {
             }}
             className={
               isSearching
-                ? "flex h-[54px] items-center gap-3 rounded-xl px-1 focus-within:ring-2 focus-within:ring-seal/40"
-                : "mt-7 rounded-2xl border border-paper-control bg-paper-elevated shadow-sheet transition-all focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10"
+                ? "group flex h-[54px] items-center gap-3"
+                : "group mt-7 rounded-2xl border border-paper-control bg-paper-elevated shadow-sheet transition-all focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10"
             }
           >
             <div className={isSearching ? "flex w-full items-center gap-3" : "flex h-[56px] items-center gap-3 px-4 sm:px-5"}>
-              <Search className={isSearching ? "h-4 w-4 shrink-0 text-ink-muted" : "h-5 w-5 shrink-0 text-ink-muted"} />
+              <Search className={isSearching ? "h-4 w-4 shrink-0 text-ink-muted transition-colors group-focus-within:text-seal" : "h-5 w-5 shrink-0 text-ink-muted transition-colors group-focus-within:text-seal"} />
               <input
                 ref={searchInputRef}
                 type="search"

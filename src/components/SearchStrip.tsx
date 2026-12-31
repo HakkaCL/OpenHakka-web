@@ -141,13 +141,13 @@ export function SearchStrip(props: SearchStripProps) {
 
   return (
     <div className="no-print">
-      <div className="border-b border-paper-border bg-paper-elevated">
+      <div className="border-b border-paper-border bg-paper-elevated transition-[border-color,box-shadow] focus-within:border-seal focus-within:shadow-[inset_0_-1px_0_0_var(--accent-seal)]">
         <div ref={wrapRef} className="relative mx-auto max-w-[1160px] px-4 sm:px-6">
           <form
             onSubmit={handleSubmit}
-            className="flex h-[50px] items-center gap-3 rounded-xl px-1 focus-within:ring-2 focus-within:ring-seal/40"
+            className="group flex h-[50px] items-center gap-3"
           >
-            <Search className="h-4 w-4 shrink-0 text-ink-muted" />
+            <Search className="h-4 w-4 shrink-0 text-ink-muted transition-colors group-focus-within:text-seal" />
             <input
               ref={inputRef}
               type="search"
