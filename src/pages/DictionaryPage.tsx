@@ -397,7 +397,7 @@ export function DictionaryPage(props: Props) {
     return readings
       .map((hpp, index) => {
         const display = formatPronForDialect(hpp, dialect);
-        return readingMc[index] ? `${display} → ${readingMc[index]}` : display;
+        return readingMc[index] ? `${readingMc[index]} → ${display}` : display;
       })
       .join(" · ");
   };
@@ -1208,7 +1208,7 @@ export function DictionaryPage(props: Props) {
                                           props.activeDialect,
                                         );
                                         return readingMc[index]
-                                          ? `${display} → ${readingMc[index]}`
+                                          ? `${readingMc[index]} → ${display}`
                                           : display;
                                       })
                                       .join(" · ")

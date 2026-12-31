@@ -1236,6 +1236,17 @@ export function CharDetailPage(props: Props) {
                 const detailEntry = detailMc
                   ? mcByPosition.get(detailMc)
                   : undefined;
+                const detailDisplay = detailReading
+                  ? formatHppSequence(
+                      detailReading,
+                      props.notation,
+                      dm.slug,
+                      {
+                        nlFuzzy: props.nlFuzzy,
+                        toneValues: dm.toneValues,
+                      },
+                    )
+                  : "";
                 return (
                   <tr
                     key={dm.slug}
@@ -1293,12 +1304,12 @@ export function CharDetailPage(props: Props) {
                                     aria-expanded={selected}
                                     aria-label={
                                       readingMc
-                                        ? `${display} — ${l("中古音", "中古音", "Guangyun")} ${entry?.key ?? ""} ${readingMc}`
+                                        ? `${l("中古音", "中古音", "Guangyun")} ${entry?.key ?? ""} ${readingMc} → ${display}`
                                         : display
                                     }
                                     title={
                                       readingMc
-                                        ? `${display} → ${entry?.key ?? ""} ${readingMc}${entry?.fanqie ? `（${entry.fanqie}）` : ""}`
+                                        ? `${entry?.key ?? ""} ${readingMc}${entry?.fanqie ? `（${entry.fanqie}）` : ""} → ${display}`
                                         : undefined
                                     }
                                     onClick={(e) => {
@@ -1335,18 +1346,6 @@ export function CharDetailPage(props: Props) {
                               className="mt-1.5 font-sans text-[11px] leading-snug text-ink-muted"
                               role="note"
                             >
-                              <span className="font-ipa text-ink-secondary">
-                                {formatHppSequence(
-                                  detailReading,
-                                  props.notation,
-                                  dm.slug,
-                                  {
-                                    nlFuzzy: props.nlFuzzy,
-                                    toneValues: dm.toneValues,
-                                  },
-                                )}
-                              </span>
-                              <span className="mx-1" aria-hidden="true">→</span>
                               {detailMc ? (
                                 <>
                                   <span className={mcKeyClass(highlightMc === detailMc)}>
@@ -1364,15 +1363,26 @@ export function CharDetailPage(props: Props) {
                                       ）
                                     </span>
                                   )}
+                                  <span className="mx-1" aria-hidden="true">→</span>
+                                  <span className="font-ipa text-ink-secondary">
+                                    {detailDisplay}
+                                  </span>
                                 </>
                               ) : (
-                                <span>
-                                  {l(
-                                    "尚無中古對齊",
-                                    "尚无中古对齐",
-                                    "No Guangyun alignment",
-                                  )}
-                                </span>
+                                <>
+                                  <span className="font-ipa text-ink-secondary">
+                                    {detailDisplay}
+                                  </span>
+                                  <span>
+                                    （
+                                    {l(
+                                      "尚無中古對齊",
+                                      "尚无中古对齐",
+                                      "No Guangyun alignment",
+                                    )}
+                                    ）
+                                  </span>
+                                </>
                               )}
                             </div>
                           )}
