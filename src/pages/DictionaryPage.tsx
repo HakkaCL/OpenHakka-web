@@ -174,7 +174,7 @@ export function DictionaryPage(props: Props) {
         if (!isComposingRef.current) {
           setActiveQuery(nextQuery);
         }
-      }, 100);
+      }, 60);
       scheduleUrlSync(nextQuery, 300);
       return;
     }
@@ -435,35 +435,37 @@ export function DictionaryPage(props: Props) {
 
   return (
     <div
-      className={
-        inWorkspace
-          ? "flex-1 bg-paper-elevated transition-colors duration-300 motion-reduce:duration-0"
-          : "animate-rise flex flex-1 flex-col justify-center transition-colors duration-300 motion-reduce:duration-0"
-      }
+      className={`flex flex-1 flex-col transition-colors duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
+        inWorkspace ? "bg-paper-elevated" : ""
+      }`}
     >
       {/* Shared search header container so <input> stays mounted across hero/workspace transitions */}
       <div
-        className={`transition-[background-color,border-color,box-shadow] duration-300 motion-reduce:duration-0 ${
+        className={`transition-[background-color,border-color,box-shadow] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
           inWorkspace
             ? "flush-search-bar lg:sticky lg:top-14 lg:z-20 border-b border-paper-border bg-paper-elevated focus-within:border-seal focus-within:shadow-[inset_0_-1px_0_0_var(--accent-seal)]"
             : "border-b border-transparent bg-transparent"
         }`}
       >
         <div
-          className={`mx-auto w-full px-4 sm:px-6 transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
+          className={`mx-auto w-full px-4 sm:px-6 transition-[max-width] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
             inWorkspace ? "max-w-[1140px]" : "max-w-[740px]"
           }`}
         >
-          {/* Collapsible Hero Upper Region (Logo + H1 + counts) */}
+          {/* Collapsible Hero Upper Region (Logo + H1 + counts + optical vertical offset) */}
           <div
             inert={inWorkspace}
             aria-hidden={inWorkspace}
-            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
+            className={`grid transition-[grid-template-rows,opacity] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
               inWorkspace ? "grid-rows-[0fr] opacity-0 pointer-events-none" : "grid-rows-[1fr] opacity-100"
             }`}
           >
             <div className="overflow-hidden">
-              <div className="pb-4 pt-3 text-center sm:pb-6 sm:pt-8">
+              <div
+                className={`pb-5 pt-[clamp(24px,15dvh,148px)] text-center sm:pb-7 transition-transform duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
+                  inWorkspace ? "-translate-y-4" : "translate-y-0"
+                }`}
+              >
                 <img
                   src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
                   alt="HakkaCL"
@@ -495,23 +497,15 @@ export function DictionaryPage(props: Props) {
             }}
             className={
               inWorkspace
-                ? "group flex h-[54px] items-center gap-3 rounded-none border border-transparent bg-transparent px-0 shadow-none transition-[height,border-color,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
-                : "group rounded-lg border border-paper-control bg-paper-elevated shadow-sheet transition-[border-color,border-radius,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10 motion-reduce:duration-0"
+                ? "group flex h-[54px] items-center gap-3 rounded-none border-b border-transparent bg-transparent px-0 shadow-none transition-[border-color,box-shadow] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+                : "hero-search-line group flex h-[54px] items-center gap-3 rounded-none border-b border-paper-control bg-transparent px-0 transition-[border-color,box-shadow] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-ink-secondary focus-within:border-seal focus-within:shadow-[inset_0_-1px_0_0_var(--accent-seal)] motion-reduce:duration-0"
             }
           >
-            <div
-              className={
-                inWorkspace
-                  ? "flex w-full items-center gap-3"
-                  : "flex h-[56px] w-full items-center gap-3 px-4 sm:px-5"
-              }
-            >
+            <div className="flex w-full items-center gap-3">
               <Search
-                className={
-                  inWorkspace
-                    ? "h-4 w-4 shrink-0 text-ink-muted transition-colors group-focus-within:text-seal"
-                    : "h-5 w-5 shrink-0 text-ink-muted transition-colors group-focus-within:text-seal"
-                }
+                className={`shrink-0 text-ink-muted transition-[width,height,color] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:text-seal motion-reduce:duration-0 ${
+                  inWorkspace ? "h-4 w-4" : "h-[18px] w-[18px]"
+                }`}
               />
               <input
                 ref={searchInputRef}
@@ -599,7 +593,7 @@ export function DictionaryPage(props: Props) {
           <div
             inert={inWorkspace}
             aria-hidden={inWorkspace}
-            className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
+            className={`grid transition-[grid-template-rows,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 ${
               inWorkspace ? "grid-rows-[0fr] opacity-0 pointer-events-none" : "grid-rows-[1fr] opacity-100"
             }`}
           >
@@ -682,7 +676,7 @@ export function DictionaryPage(props: Props) {
 
       {inWorkspace && !hasActiveQuery && (
         /* Calm Sticky Empty Search Workspace (when user clears the search box) */
-        <section className="mx-auto max-w-[1140px] px-4 py-10 sm:px-6 animate-rise space-y-6">
+        <section className="mx-auto max-w-[1140px] px-4 py-10 sm:px-6 animate-workspace-in space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-border pb-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <p className="text-sm text-ink-secondary">{t.searchWorkspacePrompt}</p>
@@ -785,7 +779,7 @@ export function DictionaryPage(props: Props) {
 
       {inWorkspace && hasActiveQuery && (
         /* Search Results View — Jisho.org 2:1 Borderless Split */
-        <div className="animate-rise">
+        <div className="animate-workspace-in">
           {/* Single clean Zero-Box editorial facet bar */}
           <div className="border-b border-paper-border bg-paper/65">
         <div className="mx-auto flex max-w-[1140px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 text-xs sm:px-6">

@@ -275,6 +275,21 @@ input[type="search"]::-webkit-search-decoration {
   animation: riseIn 220ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
+@keyframes workspaceIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-workspace-in {
+  animation: workspaceIn 380ms cubic-bezier(0.22, 1, 0.36, 1) 80ms backwards;
+}
+
 @keyframes fadeInReduced {
   from {
     opacity: 0;
@@ -314,14 +329,16 @@ input[type="search"]::-webkit-search-decoration {
 }
 
 @media (forced-colors: active) {
-  .flush-search-bar:focus-within {
+  .flush-search-bar:focus-within,
+  .hero-search-line:focus-within {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise {
+  .animate-rise,
+  .animate-workspace-in {
     animation: fadeInReduced 120ms ease-out backwards;
   }
   .dialect-map-stage .maplibregl-cooperative-gesture-screen,
