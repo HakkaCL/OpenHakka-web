@@ -679,10 +679,10 @@ export function CharDetailPage(props: Props) {
       {rec?.mc && (
         <span className="inline-flex flex-wrap items-baseline gap-x-1.5 font-serif text-sm">
           <span className="font-medium text-seal">
-            《{l("廣韻", "广韵", "Guangyun")}》
+             《{l("廣韻", "广韵", "Guangyun")}》
           </span>
           <span className="font-medium text-seal">
-            {mcLegend.map((entry) => entry.position).join("、")}
+            {rec.mc}
           </span>
           {mcCount > 1 && (
             <span className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] font-normal text-ink-secondary">
