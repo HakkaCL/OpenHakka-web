@@ -1,6 +1,28 @@
+import type { Locale } from "../types";
+
 export type ContributionMode = "new-gloss" | "correction" | "new-word" | "char-correction";
 
 export type CorrectionKind = "reading" | "gloss" | "example" | "variant" | "other";
+
+export type ContributionValidationCode =
+  | "invalid_json"
+  | "spam"
+  | "invalid_mode"
+  | "headword_required"
+  | "headword_too_long"
+  | "consent_required"
+  | "field_too_long"
+  | "invalid_correction_kind"
+  | "gloss_or_mandarin_required"
+  | "correction_detail_required"
+  | "too_many_context_dialects";
+
+export interface ContributionValidationError {
+  code: ContributionValidationCode;
+  error: string;
+  field?: string;
+  max?: number;
+}
 
 export interface ContributionPayload {
   mode: ContributionMode;
@@ -40,7 +62,7 @@ export interface CleanContribution {
   exampleZh?: string;
   note?: string;
   contributor?: string;
-  ccByConsent: true;
+  ccByConsent: boolean;
   contextDialects?: Record<string, string>;
   fieldworkPts?: number;
 }
@@ -123,34 +145,96 @@ function checkMax(val: string, max: number, label: string): string | null {
   return null;
 }
 
+export function formatContributionError(
+  err: ContributionValidationError,
+  locale: Locale,
+): string {
+  const fieldLabels: Record<string, { zhHant: string; zhHans: string; en: string }> = {
+    dialect: { zhHant: "方言腔", zhHans: "方言腔", en: "dialect" },
+    customDialect: { zhHant: "自填地名", zhHans: "自填地名", en: "custom dialect" },
+    currentReading: { zhHant: "目前讀音", zhHans: "当前读音", en: "current reading" },
+    suggestedReading: { zhHant: "建議讀音", zhHans: "建议读音", en: "suggested reading" },
+    mandarin: { zhHant: "普通話對應", zhHans: "普通话对应", en: "Mandarin equivalent" },
+    contributor: { zhHant: "署名", zhHans: "署名", en: "nickname" },
+    zhGloss: { zhHant: "中文釋義", zhHans: "中文释义", en: "Chinese definition" },
+    enGloss: { zhHant: "英文釋義", zhHans: "英文释义", en: "English gloss" },
+    exampleHak: { zhHant: "客語例句", zhHans: "客语例句", en: "Hakka example" },
+    exampleZh: { zhHant: "例句譯文", zhHans: "例句译文", en: "example translation" },
+    note: { zhHant: "補充備註", zhHans: "补充备注", en: "note" },
+  };
+  if (locale === "en") return err.error;
+  const f = err.field ? fieldLabels[err.field] : undefined;
+  const fieldName = f ? (locale === "zh-Hans" ? f.zhHans : f.zhHant) : err.field ?? "";
+  switch (err.code) {
+    case "invalid_json":
+      return locale === "zh-Hans" ? "提交内容格式无效，请重试。" : "提交內容格式無效，請重試。";
+    case "spam":
+      return locale === "zh-Hans" ? "提交被反垃圾检查拦截，请勿填写隐藏栏位。" : "提交被反垃圾檢查攔截，請勿填寫隱藏欄位。";
+    case "invalid_mode":
+      return locale === "zh-Hans" ? "投稿类型无效，请关闭重开后再试。" : "投稿類型無效，請關閉重開後再試。";
+    case "headword_required":
+      return locale === "zh-Hans" ? "请填写词头。" : "請填寫詞頭。";
+    case "headword_too_long":
+      return locale === "zh-Hans" ? "词头请勿超过 40 个字。" : "詞頭請勿超過 40 個字。";
+    case "consent_required":
+      return locale === "zh-Hans"
+        ? "请先勾选确认原创内容并同意以 CC BY 4.0 开放授权收录。"
+        : "請先勾選確認原創內容並同意以 CC BY 4.0 開放授權收錄。";
+    case "field_too_long":
+      return locale === "zh-Hans"
+        ? `${fieldName}超过字数上限（最多 ${err.max ?? ""} 字）。`
+        : `${fieldName}超過字數上限（最多 ${err.max ?? ""} 字）。`;
+    case "invalid_correction_kind":
+      return locale === "zh-Hans" ? "请选择有效的修订类别。" : "請選擇有效的修訂類別。";
+    case "gloss_or_mandarin_required":
+      return locale === "zh-Hans"
+        ? "请至少填写「普通话对应」或「中文释义」。"
+        : "請至少填寫「普通話對應」或「中文釋義」。";
+    case "correction_detail_required":
+      return locale === "zh-Hans"
+        ? "请至少填写建议读音、释义、例句或修订说明之一。"
+        : "請至少填寫建議讀音、釋義、例句或修訂說明之一。";
+    case "too_many_context_dialects":
+      return locale === "zh-Hans" ? "参考方言读音过多，请刷新页面后重试。" : "參考方言讀音過多，請重新整理頁面後再試。";
+  }
+}
+
 export function validateContributionPayload(
   raw: unknown,
-): { ok: true; data: CleanContribution } | { ok: false; error: string } {
+): { ok: true; data: CleanContribution } | ({ ok: false } & ContributionValidationError) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { ok: false, error: "Invalid JSON payload" };
+    return { ok: false, code: "invalid_json", error: "Invalid JSON payload" };
   }
   const obj = raw as Record<string, unknown>;
 
   // Honeypot must remain empty
   if (typeof obj.website === "string" && obj.website.trim().length > 0) {
-    return { ok: false, error: "Rejected spam submission" };
+    return { ok: false, code: "spam", error: "Rejected spam submission" };
   }
 
   const mode = cleanStr(obj.mode) as ContributionMode;
   if (!VALID_MODES.has(mode)) {
-    return { ok: false, error: "Invalid contribution mode" };
+    return { ok: false, code: "invalid_mode", error: "Invalid contribution mode" };
   }
 
   const headword = cleanStr(obj.headword);
   if (!headword) {
-    return { ok: false, error: "Headword is required" };
+    return { ok: false, code: "headword_required", error: "Headword is required" };
   }
   if ([...headword].length > 40) {
-    return { ok: false, error: "Headword must be 40 characters or fewer" };
+    return {
+      ok: false,
+      code: "headword_too_long",
+      error: "Headword must be 40 characters or fewer",
+    };
   }
 
   if (obj.ccByConsent !== true) {
-    return { ok: false, error: "CC BY 4.0 originality consent is required" };
+    return {
+      ok: false,
+      code: "consent_required",
+      error: "CC BY 4.0 originality consent is required",
+    };
   }
 
   const dialect = cleanStr(obj.dialect) || "huiyang";
@@ -180,25 +264,32 @@ export function validateContributionPayload(
   ];
   for (const [val, max, label] of lengthChecks) {
     const err = checkMax(val, max, label);
-    if (err) return { ok: false, error: err };
+    if (err) {
+      return { ok: false, code: "field_too_long", error: err, field: label, max };
+    }
   }
 
   let correctionKind: CorrectionKind | undefined;
   const rawKind = cleanStr(obj.correctionKind);
   if (rawKind) {
     if (!VALID_CORRECTION_KINDS.has(rawKind as CorrectionKind)) {
-      return { ok: false, error: "Invalid correctionKind" };
+      return { ok: false, code: "invalid_correction_kind", error: "Invalid correctionKind" };
     }
     correctionKind = rawKind as CorrectionKind;
   }
 
   if (mode === "new-gloss" || mode === "new-word") {
     if (!zhGloss && !mandarin) {
-      return { ok: false, error: "Please provide a Chinese definition or Mandarin equivalent" };
+      return {
+        ok: false,
+        code: "gloss_or_mandarin_required",
+        error: "Please provide a Chinese definition or Mandarin equivalent",
+      };
     }
   } else if (!suggestedReading && !zhGloss && !mandarin && !exampleHak && !note) {
     return {
       ok: false,
+      code: "correction_detail_required",
       error: "Please provide a suggested reading, definition, example, or note",
     };
   }
@@ -207,7 +298,11 @@ export function validateContributionPayload(
   if (obj.contextDialects && typeof obj.contextDialects === "object" && !Array.isArray(obj.contextDialects)) {
     const entries = Object.entries(obj.contextDialects as Record<string, unknown>);
     if (entries.length > 16) {
-      return { ok: false, error: "Too many contextDialects entries" };
+      return {
+        ok: false,
+        code: "too_many_context_dialects",
+        error: "Too many contextDialects entries",
+      };
     }
     const cleaned: Record<string, string> = {};
     for (const [k, v] of entries) {
@@ -309,7 +404,9 @@ export function buildGitHubIssue(
     "",
     "---",
     `- **公開致謝署名**: ${data.contributor ? escapeMarkdown(data.contributor) : "匿名母語者"}`,
-    `- **授權確認**: 已確認原創並同意以 CC BY 4.0 開放授權收錄（\`${submittedAt}\`）`,
+    data.ccByConsent
+      ? `- **授權確認**: 已確認原創並同意以 CC BY 4.0 開放授權收錄（\`${submittedAt}\`）`
+      : `- **授權確認**: 待確認（尚未勾選 CC BY 4.0 原創確認，\`${submittedAt}\`）`,
   );
 
   // Machine-readable payload aligned 1:1 with data/glossary/panhakka_original_glossary.tsv (13 columns)
@@ -324,7 +421,7 @@ export function buildGitHubIssue(
     ...(data.suggestedReading ? { suggestedReading: data.suggestedReading } : {}),
     ...(data.contributor ? { contributor: data.contributor } : {}),
     ...(data.fieldworkPts !== undefined ? { fieldworkPts: data.fieldworkPts } : {}),
-    license: "CC-BY-4.0",
+    license: data.ccByConsent ? "CC-BY-4.0" : "PENDING-CC-BY-4.0",
     tsvDraft: {
       headword: data.headword,
       mandarin: data.mandarin ?? "",
@@ -385,7 +482,9 @@ export function formatContributionPlainText(data: CleanContribution): string {
     data.exampleZh ? `例句譯文：${data.exampleZh}` : "",
     data.note ? `備註：${data.note}` : "",
     data.contributor ? `署名：${data.contributor}` : "",
-    "授權：CC BY 4.0 原創確認",
+    data.ccByConsent
+      ? "授權：CC BY 4.0 原創確認"
+      : "授權：待確認（尚未勾選 CC BY 4.0 原創確認）",
   ];
   return lines.filter(Boolean).join("\n");
 }

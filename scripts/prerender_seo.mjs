@@ -4,6 +4,7 @@ import path from "node:path";
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
 const SEO_DATA_PATH = path.join(ROOT, "public", "data", "seo_top_entries.json");
+const MANIFEST_PATH = path.join(ROOT, "public", "data", "manifest.json");
 const BASE_URL = "https://openhakka.com";
 
 function escapeHtml(text) {
@@ -49,7 +50,32 @@ function writeRoute(relPath, html) {
 }
 
 function main() {
-  const baseHtml = fs.readFileSync(path.join(DIST, "index.html"), "utf-8");
+  let baseHtml = fs.readFileSync(path.join(DIST, "index.html"), "utf-8");
+  let cldfCount = 231;
+  if (fs.existsSync(MANIFEST_PATH)) {
+    const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf-8"));
+    const w = manifest.counts?.words;
+    const c = manifest.counts?.chars;
+    const v = manifest.counts?.cldfVarieties;
+    const sheCount = Array.isArray(manifest.cldfVarieties)
+      ? manifest.cldfVarieties.filter((item) => item && item.isShe).length
+      : 16;
+    if (typeof v === "number" && v > 0) cldfCount = v;
+    const hakkaCount = Math.max(0, cldfCount - sheCount);
+    if (typeof w === "number" && typeof c === "number" && typeof v === "number") {
+      const desc = `客家話開放詞典與文章／字幕注音排版工具：覆蓋標準惠陽等十一個核心精校腔與 ${v} 個 CLDF 比較方言點（${hakkaCount} 客家話＋${sheCount} 畬話），收錄 ${w.toLocaleString()} 詞條與 ${c.toLocaleString()} 漢字，支援繁簡英三語反查、音系模糊查音與 EPUB / SRT / PDF 純前端注音匯出。`;
+      const ogDesc = `${w.toLocaleString()} 客家話詞條、${c.toLocaleString()} 漢字、${v} 個比較方言點（${hakkaCount} 客家話＋${sheCount} 畬話）、A/B/C 透明分級釋義與純前端文章／字幕注音排版。`;
+      baseHtml = baseHtml.replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        `<meta name="description" content="${escapeHtml(desc)}" />`,
+      );
+      baseHtml = baseHtml.replace(
+        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+        `<meta property="og:description" content="${escapeHtml(ogDesc)}" />`,
+      );
+      fs.writeFileSync(path.join(DIST, "index.html"), baseHtml, "utf-8");
+    }
+  }
   const urls = [`${BASE_URL}/`, `${BASE_URL}/guide`, `${BASE_URL}/annotate`, `${BASE_URL}/review`];
 
   // Static app routes + 404 SPA fallback for GitHub Pages
@@ -57,7 +83,7 @@ function main() {
     "guide",
     replaceMeta(baseHtml, {
       title: "擴展客拼（H++）速查｜客家話開放詞典 OpenHakka",
-      description: "擴展客拼（H++）聲母、韻母、入聲韻尾與兩岸各腔聲調調值速查表，內建 9 種記音即時換算。",
+      description: "擴展客拼（H++）聲母、韻母、入聲韻尾與兩岸各腔聲調調值速查表，內建 10 種記音即時換算。",
       canonical: `${BASE_URL}/guide`,
       bodyFallback: "<h1>擴展客拼（H++）速查</h1>",
     }),
@@ -115,7 +141,7 @@ function main() {
     }
     for (const item of seo.chars ?? []) {
       const enc = encodeURIComponent(item.c);
-      const title = `${item.c} (${item.p}) — 客家話字音、中古音與 229 點分佈｜OpenHakka`;
+      const title = `${item.c} (${item.p}) — 客家話字音、中古音與 ${cldfCount} 點分佈｜OpenHakka`;
       const desc = `漢字「${item.c}」標準惠陽讀音 ${item.p}${item.mc ? `，《廣韻》${item.mc}` : ""}${item.en ? `；${item.en}` : ""}。`;
       const canonical = `${BASE_URL}/char/${enc}`;
       writeRoute(

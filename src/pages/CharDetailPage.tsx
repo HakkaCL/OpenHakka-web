@@ -12,6 +12,8 @@ import type {
   NotationMode,
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
+import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
+import { copyToClipboard } from "../engine/clipboard";
 import { loadCldfCharForms, loadHakkaCertEntry, loadHistLexEntry, loadMoeEntry } from "../engine/dataLoader";
 import {
   collapseTemporalVarieties,
@@ -70,6 +72,48 @@ const INITIAL_CLDF_COUNT = 20;
 const LABIAL_INITIALS = new Set(["幫", "滂", "並", "明"]);
 const IPA_MODES = new Set<NotationMode>(["ipa", "ipa_narrow", "ipa_value", "ipa_chao"]);
 
+const VARIETY_NORM_MAP: Record<string, string> = {
+  畬: "畲",
+  臺: "台",
+  廣: "广",
+  閩: "闽",
+  粵: "粤",
+  話: "话",
+  灣: "湾",
+  東: "东",
+  陸: "陆",
+  島: "岛",
+  歷: "历",
+  史: "史",
+  漢: "汉",
+  縣: "县",
+  陽: "阳",
+  寧: "宁",
+  華: "华",
+  興: "兴",
+  梅: "梅",
+  長: "长",
+  豐: "丰",
+  順: "顺",
+  連: "连",
+  貴: "贵",
+  溪: "溪",
+  福: "福",
+  寧國: "宁国",
+  景: "景",
+  雲: "云",
+  鉛: "铅",
+  潮: "潮",
+  鳳: "凤",
+  凰: "凰",
+};
+
+function normalizeFilterText(s: string): string {
+  return Array.from(s.toLowerCase())
+    .map((ch) => VARIETY_NORM_MAP[ch] ?? ch)
+    .join("");
+}
+
 function matchesSubgroup(v: CldfVarietyMeta, filter: SubgroupFilter): boolean {
   switch (filter) {
     case "all":
@@ -93,17 +137,21 @@ function matchesSubgroup(v: CldfVarietyMeta, filter: SubgroupFilter): boolean {
 
 export function CharDetailPage(props: Props) {
   const { t, locale } = useI18n();
+  const announce = useAnnounce();
   const [cldfForms, setCldfForms] = useState<CldfFormTuple[]>([]);
   const [moeEntry, setMoeEntry] = useState<MoeEntry | null>(null);
   const [hakkaCertEntry, setHakkaCertEntry] = useState<HakkaCertEntry | null>(null);
   const [histLexEntry, setHistLexEntry] = useState<HistLexEntry | null>(null);
   const [rec, setRec] = useState<CharRecord | null>(null);
+  const [recLoaded, setRecLoaded] = useState(false);
+  const [extrasLoaded, setExtrasLoaded] = useState(false);
   const [homophones, setHomophones] = useState<Record<string, string[]>>({});
   const [filterText, setFilterText] = useState("");
   const [subgroupFilter, setSubgroupFilter] = useState<SubgroupFilter>("all");
   const [showAllCldf, setShowAllCldf] = useState(false);
   const [showSecondary, setShowSecondary] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
   const [readingFilter, setReadingFilter] = useState<string | null>(null);
   const [mapColorMode, setMapColorMode] = useState<MapColorMode>("initial");
   const [mapActiveBucket, setMapActiveBucket] = useState<string | null>(null);
@@ -113,16 +161,29 @@ export function CharDetailPage(props: Props) {
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
 
-  const copyText = (key: string, text: string) => {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1600);
+  const copyText = async (key: string, text: string) => {
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopyFailedKey(null);
+      setCopiedKey(key);
+      announce(t.copied);
+      window.setTimeout(() => setCopiedKey(null), 1600);
+    } else {
+      setCopiedKey(null);
+      setCopyFailedKey(key);
+      announce(t.copyFailed);
+      window.setTimeout(() => setCopyFailedKey(null), 2600);
+    }
   };
 
   useEffect(() => {
     let alive = true;
+    setRec(null);
+    setRecLoaded(false);
     searchClient.getChar(props.char).then((record) => {
-      if (alive) setRec(record);
+      if (!alive) return;
+      setRec(record);
+      if (props.coreCharsReady) setRecLoaded(true);
     });
     return () => {
       alive = false;
@@ -131,6 +192,7 @@ export function CharDetailPage(props: Props) {
 
   useEffect(() => {
     let alive = true;
+    setExtrasLoaded(false);
     setShowAllCldf(false);
     setShowSecondary(false);
     setFilterText("");
@@ -141,34 +203,38 @@ export function CharDetailPage(props: Props) {
     setMoeEntry(null);
     setHakkaCertEntry(null);
     setHistLexEntry(null);
-    loadCldfCharForms(props.char)
-      .then((forms) => {
-        if (alive) setCldfForms(forms);
-      })
-      .catch(() => {
-        if (alive) setCldfForms([]);
-      });
-    loadMoeEntry(props.char)
-      .then((moe) => {
-        if (alive) setMoeEntry(moe);
-      })
-      .catch(() => {
-        if (alive) setMoeEntry(null);
-      });
-    loadHakkaCertEntry(props.char)
-      .then((cert) => {
-        if (alive) setHakkaCertEntry(cert);
-      })
-      .catch(() => {
-        if (alive) setHakkaCertEntry(null);
-      });
-    loadHistLexEntry(props.char)
-      .then((hist) => {
-        if (alive) setHistLexEntry(hist);
-      })
-      .catch(() => {
-        if (alive) setHistLexEntry(null);
-      });
+    Promise.all([
+      loadCldfCharForms(props.char)
+        .then((forms) => {
+          if (alive) setCldfForms(forms);
+        })
+        .catch(() => {
+          if (alive) setCldfForms([]);
+        }),
+      loadMoeEntry(props.char)
+        .then((moe) => {
+          if (alive) setMoeEntry(moe);
+        })
+        .catch(() => {
+          if (alive) setMoeEntry(null);
+        }),
+      loadHakkaCertEntry(props.char)
+        .then((cert) => {
+          if (alive) setHakkaCertEntry(cert);
+        })
+        .catch(() => {
+          if (alive) setHakkaCertEntry(null);
+        }),
+      loadHistLexEntry(props.char)
+        .then((hist) => {
+          if (alive) setHistLexEntry(hist);
+        })
+        .catch(() => {
+          if (alive) setHistLexEntry(null);
+        }),
+    ]).finally(() => {
+      if (alive) setExtrasLoaded(true);
+    });
     return () => {
       alive = false;
     };
@@ -364,6 +430,7 @@ export function CharDetailPage(props: Props) {
   }, [cldfForms, props.manifest.cldfVarieties, props.notation, props.nlFuzzy]);
 
   const queryText = filterText.trim().toLowerCase();
+  const normQuery = normalizeFilterText(queryText);
   const explicitYearSearch = /\b(18|19|20)\d{2}\b/.test(queryText);
 
   const displayVarieties = useMemo(() => {
@@ -404,12 +471,12 @@ export function CharDetailPage(props: Props) {
         );
         if (!hitBucket) return false;
       }
-      if (!queryText) return true;
+      if (!normQuery) return true;
       return (
-        g.v.name.toLowerCase().includes(queryText) ||
-        g.v.loc.toLowerCase().includes(queryText) ||
-        g.v.subgroup.toLowerCase().includes(queryText) ||
-        g.foldedSnapshots.some((s) => s.name.toLowerCase().includes(queryText)) ||
+        normalizeFilterText(g.v.name).includes(normQuery) ||
+        normalizeFilterText(g.v.loc).includes(normQuery) ||
+        normalizeFilterText(g.v.subgroup).includes(normQuery) ||
+        g.foldedSnapshots.some((s) => normalizeFilterText(s.name).includes(normQuery)) ||
         g.readings.some(
           (r) =>
             r.display.toLowerCase().includes(queryText) ||
@@ -418,10 +485,14 @@ export function CharDetailPage(props: Props) {
         )
       );
     });
-  }, [displayVarieties, subgroupFilter, mapActiveBucket, mapColorMode, locale, queryText]);
+  }, [displayVarieties, subgroupFilter, mapActiveBucket, mapColorMode, locale, queryText, normQuery]);
 
   const filteredReadingCount = useMemo(
     () => filteredGroups.reduce((sum, g) => sum + g.readings.length, 0),
+    [filteredGroups],
+  );
+  const filteredFoldedCount = useMemo(
+    () => filteredGroups.reduce((sum, g) => sum + g.foldedSnapshots.length, 0),
     [filteredGroups],
   );
 
@@ -435,7 +506,10 @@ export function CharDetailPage(props: Props) {
   const focusVarietyOnMap = (g: GroupedVariety) => {
     if (!g.hasCoords) return;
     setFocusRequest({ lidx: g.lidx, seq: Date.now() });
-    mapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    mapSectionRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "center",
+    });
   };
 
   const openContributeReading = () =>
@@ -591,12 +665,12 @@ export function CharDetailPage(props: Props) {
                         {gl.zh ? (
                           <div className="text-[16px] leading-relaxed text-ink">
                             {gl.pos && (
-                              <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary">
+                              <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-ink-secondary">
                                 {gl.pos}
                               </span>
                             )}
                             {gl.reg && (
-                              <span className="mr-2 inline-block rounded border border-paper-border px-1.5 py-0.5 align-middle text-[10px] leading-none text-ink-muted">
+                              <span className="mr-2 inline-block rounded border border-paper-border px-1.5 py-0.5 align-middle text-[11px] leading-none text-ink-muted">
                                 {gl.reg}
                               </span>
                             )}
@@ -672,38 +746,128 @@ export function CharDetailPage(props: Props) {
           })}
 
           {moeEntry && (
-            <MoeVerbatimSection
-              entry={moeEntry}
-              navigate={props.navigate}
-              notation={props.notation}
-              nlFuzzy={props.nlFuzzy}
-              separated={primaryGroups.length > 0}
-              requestedHeadword={props.char}
-              activeReadingFilter={activeReadingFilter}
-            />
+            primaryGroups.length > 0 ? (
+              <details className="group border-t border-paper-border/60 pt-3">
+                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-xs text-ink-secondary hover:text-seal">
+                  <span className="font-medium">
+                    {t.moeRefTitle}
+                    <span className="ml-2 font-normal text-ink-muted">
+                      · {moeEntry.heteronyms.reduce((s, h) => s + (h.definitions?.length ?? 0), 0)}{" "}
+                      {l("義項", "义项", "senses")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-ink-muted group-open:hidden">
+                    {l("展開 ▸", "展开 ▸", "Expand ▸")}
+                  </span>
+                  <span className="hidden shrink-0 text-[11px] text-ink-muted group-open:inline">
+                    {l("收合 ▾", "收起 ▾", "Collapse ▾")}
+                  </span>
+                </summary>
+                <div className="mt-3">
+                  <MoeVerbatimSection
+                    entry={moeEntry}
+                    navigate={props.navigate}
+                    notation={props.notation}
+                    nlFuzzy={props.nlFuzzy}
+                    separated={false}
+                    requestedHeadword={props.char}
+                    activeReadingFilter={activeReadingFilter}
+                  />
+                </div>
+              </details>
+            ) : (
+              <MoeVerbatimSection
+                entry={moeEntry}
+                navigate={props.navigate}
+                notation={props.notation}
+                nlFuzzy={props.nlFuzzy}
+                separated={false}
+                requestedHeadword={props.char}
+                activeReadingFilter={activeReadingFilter}
+              />
+            )
           )}
 
           {hakkaCertEntry && (
-            <HakkaCertVerbatimSection
-              entry={hakkaCertEntry}
-              navigate={props.navigate}
-              notation={props.notation}
-              nlFuzzy={props.nlFuzzy}
-              separated={primaryGroups.length > 0 || Boolean(moeEntry)}
-              requestedHeadword={props.char}
-              activeReadingFilter={activeReadingFilter}
-            />
+            primaryGroups.length > 0 || Boolean(moeEntry) ? (
+              <details className="group border-t border-paper-border/60 pt-3">
+                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-xs text-ink-secondary hover:text-seal">
+                  <span className="font-medium">
+                    {l("客語能力認證基本詞彙", "客语能力认证基本词汇", "Hakka Cert Basic Vocab")}
+                    <span className="ml-2 font-normal text-ink-muted">
+                      · {hakkaCertEntry.items.length} {l("組", "组", "groups")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-ink-muted group-open:hidden">
+                    {l("展開 ▸", "展开 ▸", "Expand ▸")}
+                  </span>
+                  <span className="hidden shrink-0 text-[11px] text-ink-muted group-open:inline">
+                    {l("收合 ▾", "收起 ▾", "Collapse ▾")}
+                  </span>
+                </summary>
+                <div className="mt-3">
+                  <HakkaCertVerbatimSection
+                    entry={hakkaCertEntry}
+                    navigate={props.navigate}
+                    notation={props.notation}
+                    nlFuzzy={props.nlFuzzy}
+                    separated={false}
+                    requestedHeadword={props.char}
+                    activeReadingFilter={activeReadingFilter}
+                  />
+                </div>
+              </details>
+            ) : (
+              <HakkaCertVerbatimSection
+                entry={hakkaCertEntry}
+                navigate={props.navigate}
+                notation={props.notation}
+                nlFuzzy={props.nlFuzzy}
+                separated={false}
+                requestedHeadword={props.char}
+                activeReadingFilter={activeReadingFilter}
+              />
+            )
           )}
 
           {histLexEntry && (
-            <HistLexVerbatimSection
-              entry={histLexEntry}
-              navigate={props.navigate}
-              notation={props.notation}
-              nlFuzzy={props.nlFuzzy}
-              separated={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
-              requestedHeadword={props.char}
-            />
+            primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry) ? (
+              <details className="group border-t border-paper-border/60 pt-3">
+                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-xs text-ink-secondary hover:text-seal">
+                  <span className="font-medium">
+                    {l("1926 年歷史辭書（雷卻利 · 紀多納）", "1926 年历史辞书（雷却利 · 纪多纳）", "1926 Historical Dictionaries (Rey · MacIver)")}
+                    <span className="ml-2 font-normal text-ink-muted">
+                      · {histLexEntry.sources.length} {l("部", "部", "sources")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-ink-muted group-open:hidden">
+                    {l("展開 ▸", "展开 ▸", "Expand ▸")}
+                  </span>
+                  <span className="hidden shrink-0 text-[11px] text-ink-muted group-open:inline">
+                    {l("收合 ▾", "收起 ▾", "Collapse ▾")}
+                  </span>
+                </summary>
+                <div className="mt-3">
+                  <HistLexVerbatimSection
+                    entry={histLexEntry}
+                    navigate={props.navigate}
+                    notation={props.notation}
+                    nlFuzzy={props.nlFuzzy}
+                    separated={false}
+                    requestedHeadword={props.char}
+                  />
+                </div>
+              </details>
+            ) : (
+              <HistLexVerbatimSection
+                entry={histLexEntry}
+                navigate={props.navigate}
+                notation={props.notation}
+                nlFuzzy={props.nlFuzzy}
+                separated={false}
+                requestedHeadword={props.char}
+              />
+            )
           )}
 
           {isEnOnlyView && t.enOnlyNote && (
@@ -739,7 +903,7 @@ export function CharDetailPage(props: Props) {
                     <div key={`sec-${gl.src}-${idx}`} className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
                         <span className="font-medium text-ink-secondary">{gl.src}</span>
-                        <span className="font-mono text-[10px]">{gl.license}</span>
+                        <span className="font-mono text-[11px]">{gl.license}</span>
                       </div>
                       {gl.zh && <p className="leading-relaxed text-ink-secondary">{gl.zh}</p>}
                       {gl.en && <p className="leading-relaxed text-ink-secondary/90">{gl.en}</p>}
@@ -785,18 +949,19 @@ export function CharDetailPage(props: Props) {
       {compoundGroups ? (
         <div className="mt-4 space-y-4">
           {/* Interactive reading cross-filter pills synced with Masthead & MicroMap */}
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <button
               type="button"
+              aria-pressed={!readingFilter}
               onClick={() => handleSelectReading(null)}
-              className={`rounded-full border px-2.5 py-0.5 transition-colors ${
+              className={`min-h-[30px] rounded-full border px-3 py-1 transition-colors ${
                 !readingFilter
                   ? "border-seal/50 bg-seal-soft font-medium text-seal"
                   : "border-paper-border bg-paper text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
               }`}
             >
               {l("全部", "全部", "All")}
-              <span className="ml-1 font-mono text-[10px] opacity-75">{rec!.cw!.length}</span>
+              <span className="ml-1 font-mono text-[11px]">{rec!.cw!.length}</span>
             </button>
             {compoundGroups.map((grp) => {
               const key = grp.syl ?? "__other";
@@ -811,15 +976,16 @@ export function CharDetailPage(props: Props) {
                 <button
                   key={key}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleSelectReading(key)}
-                  className={`rounded-full border px-2.5 py-0.5 transition-colors ${
+                  className={`min-h-[30px] rounded-full border px-3 py-1 transition-colors ${
                     active
                       ? "border-seal/50 bg-seal-soft font-medium text-seal"
                       : "border-paper-border bg-paper text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
                   }`}
                 >
                   <span className={grp.syl ? "font-ipa" : ""}>{label}</span>
-                  <span className="ml-1 font-mono text-[10px] opacity-75">{grp.words.length}</span>
+                  <span className="ml-1 font-mono text-[11px]">{grp.words.length}</span>
                 </button>
               );
             })}
@@ -889,7 +1055,7 @@ export function CharDetailPage(props: Props) {
             </span>
             {rec.mcc && rec.mcc > 1 && (
               <span
-                className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary"
+                className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary"
                 title={l(
                   `《廣韻》共收 ${rec.mcc} 個小韻地位，此處列出主音地位`,
                   `《广韵》共收 ${rec.mcc} 个小韵地位，此处列出主音地位`,
@@ -970,8 +1136,18 @@ export function CharDetailPage(props: Props) {
                       active ? "bg-seal-soft/50" : "hover:bg-paper"
                     }`}
                   >
-                    <td className="whitespace-nowrap py-2.5 pr-4 font-medium text-ink">
-                      {formatDialectName(dm, locale)}
+                    <td className="whitespace-nowrap py-2.5 pr-4">
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          props.setActiveDialect(dm.slug);
+                        }}
+                        className="rounded text-left font-medium text-ink transition-colors hover:text-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+                      >
+                        {formatDialectName(dm, locale)}
+                      </button>
                     </td>
                     <td className="py-2.5 pr-4 font-ipa text-[15px] text-seal">
                       {list.length > 0 ? (
@@ -1025,12 +1201,60 @@ export function CharDetailPage(props: Props) {
     </section>
   );
 
+  if (
+    recLoaded &&
+    extrasLoaded &&
+    !rec &&
+    cldfForms.length === 0 &&
+    !moeEntry &&
+    !hakkaCertEntry &&
+    !histLexEntry
+  ) {
+    return (
+      <EntryLayout
+        tocItems={[]}
+        isBookmarked={props.isBookmarked}
+        onToggleBookmark={props.onToggleBookmark}
+        onSendToAnnotator={() => props.sendToAnnotator(props.char)}
+        imeHref="https://ime.hakkacl.org"
+        onCopyBibtex={() => copyText("bib", bibtex)}
+        copiedBibtex={copiedKey === "bib"}
+        reportLabel={l("貢獻讀音", "贡献读音", "Contribute reading")}
+        onReport={openContributeReading}
+        externalLinks={<ExternalCharLinks char={props.char} cpHex={cpHex} />}
+        mobileFooter={<ExternalCharLinks char={props.char} cpHex={cpHex} compactMobile />}
+      >
+        <div className="space-y-4 py-6">
+          <h1 className="font-serif text-[52px] font-semibold leading-none text-ink">{props.char}</h1>
+          <p className="text-sm text-ink-secondary">{t.noResults}</p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => props.navigate("/")}
+              className="inline-flex items-center rounded-full border border-paper-control bg-paper px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-seal"
+            >
+              {t.backToDict}
+            </button>
+            <button
+              type="button"
+              onClick={openContributeReading}
+              className="inline-flex items-center rounded-full bg-seal px-4 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+            >
+              {l("補充這個單字", "补充这个单字", "Contribute this character")}
+            </button>
+          </div>
+        </div>
+      </EntryLayout>
+    );
+  }
+
   return (
     <EntryLayout
       tocItems={tocItems}
       isBookmarked={props.isBookmarked}
       onToggleBookmark={props.onToggleBookmark}
       onSendToAnnotator={() => props.sendToAnnotator(rec?.ex?.hak || props.char)}
+      imeHref="https://ime.hakkacl.org"
       onCopyBibtex={() => copyText("bib", bibtex)}
       copiedBibtex={copiedKey === "bib"}
       reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
@@ -1054,6 +1278,7 @@ export function CharDetailPage(props: Props) {
         setNotation={props.setNotation}
         onCopyPron={() => copyText("pron", copyPronText)}
         copiedPron={copiedKey === "pron"}
+        copyPronFailed={copyFailedKey === "pron"}
         dialectChips={attestedChips.map((dm) => ({
           meta: dm,
           hpps: rec?.r?.[dm.slug] ?? [],
@@ -1066,6 +1291,7 @@ export function CharDetailPage(props: Props) {
         isBookmarked={props.isBookmarked}
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(rec?.ex?.hak || props.char)}
+        imeHref="https://ime.hakkacl.org"
         onCopyBibtex={() => copyText("bib", bibtex)}
         copiedBibtex={copiedKey === "bib"}
         reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
@@ -1146,7 +1372,7 @@ export function CharDetailPage(props: Props) {
           <Suspense
             fallback={
               <div className="flex h-[380px] items-center justify-center rounded-xl border border-paper-border bg-paper text-xs text-ink-muted sm:h-[440px]">
-                Loading map…
+                {t.loadingMap}
               </div>
             }
           >
@@ -1173,9 +1399,9 @@ export function CharDetailPage(props: Props) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
                 {l(
-                  `${t.allVarietiesTitle} · ${filteredGroups.length} 點（${filteredReadingCount} 條讀音）`,
-                  `${t.allVarietiesTitle} · ${filteredGroups.length} 点（${filteredReadingCount} 条读音）`,
-                  `${t.allVarietiesTitle} · ${filteredGroups.length} points (${filteredReadingCount} readings)`,
+                  `${t.allVarietiesTitle} · ${filteredGroups.length} 點（${filteredReadingCount} 條讀音${filteredFoldedCount > 0 ? `，含 ${filteredFoldedCount} 個折疊歷史年份` : ""}）`,
+                  `${t.allVarietiesTitle} · ${filteredGroups.length} 点（${filteredReadingCount} 条读音${filteredFoldedCount > 0 ? `，含 ${filteredFoldedCount} 个折叠历史年份` : ""}）`,
+                  `${t.allVarietiesTitle} · ${filteredGroups.length} points (${filteredReadingCount} readings${filteredFoldedCount > 0 ? `, ${filteredFoldedCount} folded historical` : ""})`,
                 )}
               </h3>
               <input
@@ -1188,7 +1414,7 @@ export function CharDetailPage(props: Props) {
             </div>
 
             {subgroupPills.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 {subgroupPills.map((pill) => {
                   const active = subgroupFilter === pill.key;
                   const count = subgroupCounts.get(pill.key) ?? 0;
@@ -1196,15 +1422,16 @@ export function CharDetailPage(props: Props) {
                     <button
                       key={pill.key}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setSubgroupFilter(pill.key)}
-                      className={`rounded-full border px-2.5 py-0.5 transition-colors ${
+                      className={`min-h-[30px] rounded-full border px-3 py-1 transition-colors ${
                         active
                           ? "border-seal/50 bg-seal-soft font-medium text-seal"
                           : "border-paper-border bg-paper text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
                       }`}
                     >
                       {pill.label}
-                      <span className="ml-1 font-mono text-[10px] opacity-75">{count}</span>
+                      <span className="ml-1 font-mono text-[11px]">{count}</span>
                     </button>
                   );
                 })}
@@ -1212,7 +1439,7 @@ export function CharDetailPage(props: Props) {
                   <button
                     type="button"
                     onClick={() => setMapActiveBucket(null)}
-                    className="rounded-full border border-seal/50 bg-seal-soft px-2.5 py-0.5 font-medium text-seal transition-colors hover:opacity-80"
+                    className="min-h-[30px] rounded-full border border-seal/50 bg-seal-soft px-3 py-1 font-medium text-seal transition-colors hover:opacity-80"
                   >
                     <span className="font-ipa">{mapActiveBucket}</span> ×
                   </button>
@@ -1228,7 +1455,7 @@ export function CharDetailPage(props: Props) {
                     <th className="py-2.5 pr-4 font-medium">
                       {l("方言點", "方言点", "Variety")}
                     </th>
-                    <th className="py-2.5 pr-4 font-medium">
+                    <th className="hidden sm:table-cell py-2.5 pr-4 font-medium">
                       {l("地區 / 支系", "地区 / 支系", "Region / Subgroup")}
                     </th>
                     <th className="py-2.5 pr-4 font-medium">
@@ -1261,29 +1488,48 @@ export function CharDetailPage(props: Props) {
                         }
                       >
                         <td className="whitespace-nowrap py-2.5 pr-4 font-medium text-ink">
-                          <span className="inline-flex items-center gap-1">
-                            {g.hasCoords && (
-                              <MapPin className="h-3 w-3 shrink-0 text-ink-muted/70" />
-                            )}
-                            <span>{g.v.name}</span>
-                          </span>
+                          {g.hasCoords ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                focusVarietyOnMap(g);
+                              }}
+                              aria-label={l(
+                                `在地圖上定位 ${g.v.name}`,
+                                `在地图上定位 ${g.v.name}`,
+                                `Locate ${g.v.name} on map`,
+                              )}
+                              className="inline-flex items-center gap-1 rounded text-left hover:text-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+                            >
+                              <MapPin className="h-3 w-3 shrink-0 text-ink-muted" />
+                              <span>{g.v.name}</span>
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1">
+                              <span>{g.v.name}</span>
+                            </span>
+                          )}
                           {g.v.isHist && (
-                            <span className="ml-1.5 rounded bg-ochre-soft px-1 text-[9px] text-ochre">
+                            <span className="ml-1.5 inline-block rounded bg-ochre-soft px-1.5 py-0.5 align-baseline text-[11px] font-medium leading-none text-ochre">
                               {l("歷史", "历史", "Hist.")}
                             </span>
                           )}
                           {g.v.isShe && (
-                            <span className="ml-1.5 rounded bg-malachite-soft px-1 text-[9px] text-malachite">
+                            <span className="ml-1.5 inline-block rounded bg-malachite-soft px-1.5 py-0.5 align-baseline text-[11px] font-medium leading-none text-malachite">
                               {l("畬", "畲", "She")}
                             </span>
                           )}
                           {foldedYears && (
-                            <div className="mt-0.5 pl-4 text-[10px] font-normal text-ink-muted">
+                            <div className="mt-0.5 pl-4 text-[11px] font-normal text-ink-muted">
                               {l(`另見 ${foldedYears}`, `另见 ${foldedYears}`, `Also ${foldedYears}`)}
                             </div>
                           )}
+                          <div className="sm:hidden mt-0.5 pl-4 text-[11px] font-normal text-ink-muted whitespace-normal">
+                            {g.v.loc || g.v.subgroup}
+                          </div>
                         </td>
-                        <td className="py-2.5 pr-4 text-ink-muted">
+                        <td className="hidden sm:table-cell py-2.5 pr-4 text-ink-muted">
                           {g.v.loc || g.v.subgroup}
                         </td>
                         <td className="py-2.5 pr-4">

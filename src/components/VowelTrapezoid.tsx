@@ -324,6 +324,7 @@ const CARDINAL_DOTS = [
 export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
   const { locale } = useI18n();
   const [selectedId, setSelectedId] = useState<string>("a");
+  const [focusedId, setFocusedId] = useState<string | null>(null);
   const activeVowel = VOWEL_SPECS.find((v) => v.id === selectedId) ?? VOWEL_SPECS[0];
 
   const t = (zhHant: string, zhHans: string, en: string) =>
@@ -355,11 +356,11 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
       </div>
 
       {/* Interactive IPA Vowel Trapezoid SVG */}
-      <div className="px-2 py-4 sm:px-6 sm:py-5">
+      <div className="overflow-x-auto px-2 py-4 sm:px-6 sm:py-5">
         <svg
           viewBox="0 0 584 322"
-          className="mx-auto block h-auto w-full max-w-[660px] select-none"
-          role="img"
+          className="mx-auto block h-auto w-full min-w-[460px] max-w-[660px] select-none"
+          role="group"
           aria-label={t(
             "國際音標元音舌位圖（擴展客拼 H++）",
             "国际音标元音舌位图（扩展客拼 H++）",
@@ -481,6 +482,7 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
             const cx = posX(v.h, v.b);
             const cy = posY(v.h);
             const isActive = v.id === selectedId;
+            const isFocused = v.id === focusedId;
             const isExtended = v.tier === "extended";
             const accent = isExtended ? "var(--accent-indigo-ink)" : "var(--accent-seal)";
             const pillBg = isExtended ? "var(--accent-indigo-soft)" : "var(--accent-seal-soft)";
@@ -498,7 +500,11 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
                 aria-pressed={isActive}
                 onClick={() => setSelectedId(v.id)}
                 onMouseEnter={() => setSelectedId(v.id)}
-                onFocus={() => setSelectedId(v.id)}
+                onFocus={() => {
+                  setSelectedId(v.id);
+                  setFocusedId(v.id);
+                }}
+                onBlur={() => setFocusedId((cur) => (cur === v.id ? null : cur))}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
@@ -514,9 +520,9 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
                   height={26}
                   rx={6}
                   fill={isActive ? pillBg : "transparent"}
-                  stroke={isActive ? accent : "transparent"}
-                  strokeOpacity={isActive ? 0.55 : 0}
-                  strokeWidth="1"
+                  stroke={isFocused || isActive ? accent : "transparent"}
+                  strokeOpacity={isFocused ? 1 : isActive ? 0.55 : 0}
+                  strokeWidth={isFocused ? "2" : "1"}
                   className="transition-colors duration-150"
                 />
                 <text

@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import type { AnnotatedChar } from "./annotator";
-import type { NotationMode } from "../types";
+import type { Locale, NotationMode } from "../types";
 import { formatHppSyllable } from "./phonology";
 
 export function escapeHtml(text: string): string {
@@ -70,14 +70,18 @@ export function exportStandaloneHtml(
   dialectSlug: string,
   nlFuzzy: boolean,
   toneValues?: Record<string, string>,
+  locale: Locale = "zh-Hant",
 ): string {
+  const defaultTitle =
+    locale === "en" ? "Annotated Hakka Text" : locale === "zh-Hans" ? "客家话注音文稿" : "客家話注音文稿";
+  const safeTitle = escapeHtml(title || defaultTitle);
   const ruby = exportRubyInnerHtml(tokens, mode, dialectSlug, nlFuzzy, toneValues);
   return `<!doctype html>
-<html lang="zh-Hant">
+<html lang="${locale}">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${escapeHtml(title)} — OpenHakka</title>
+<title>${safeTitle} — OpenHakka</title>
 <style>
   body { font-family: "Songti TC", "Noto Serif TC", "MingLiU-ExtB", serif; max-width: 780px; margin: 48px auto; padding: 0 24px; line-height: 2.5; font-size: 22px; color: #1d2733; background: #fbf9f4; }
   h1 { font-size: 24px; margin: 0 0 4px; color: #1e3355; }
@@ -88,7 +92,7 @@ export function exportStandaloneHtml(
 </style>
 </head>
 <body>
-<h1>${escapeHtml(title)}</h1>
+<h1>${safeTitle}</h1>
 <div class="meta">OpenHakka Open Dictionary · ${escapeHtml(dialectName)} · ${escapeHtml(mode)}</div>
 <article>${ruby}</article>
 </body>
@@ -99,51 +103,75 @@ export interface SrtCue {
   index: string;
   timecode: string;
   lines: string[];
+  lineOffsets?: number[];
 }
 
 export function parseSrt(srt: string): SrtCue[] {
-  const normalized = srt.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
-  if (!normalized) return [];
-  const blocks = normalized.split(/\n{2,}/);
+  const normalized = srt.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  if (!normalized.trim()) return [];
+  const rawLines = normalized.split("\n");
+  const lineStartOffsets: number[] = [];
+  let cpCursor = 0;
+  for (let i = 0; i < rawLines.length; i += 1) {
+    lineStartOffsets.push(cpCursor);
+    cpCursor += Array.from(rawLines[i]).length + 1; // +1 for "\n"
+  }
+
   const cues: SrtCue[] = [];
-  for (const block of blocks) {
-    const lines = block.split("\n");
-    if (lines.length < 2) continue;
-    let tcIdx = 0;
-    if (/^\d+$/.test(lines[0].trim()) && lines[1]?.includes("-->")) {
-      tcIdx = 1;
-    } else if (!lines[0].includes("-->")) {
-      continue;
+  let i = 0;
+  while (i < rawLines.length) {
+    while (i < rawLines.length && rawLines[i].trim() === "") i += 1;
+    if (i >= rawLines.length) break;
+    let blockEnd = i;
+    while (blockEnd < rawLines.length && rawLines[blockEnd].trim() !== "") blockEnd += 1;
+    const blockLen = blockEnd - i;
+    if (blockLen >= 2) {
+      let tcRel = -1;
+      if (/^\d+$/.test(rawLines[i].trim()) && rawLines[i + 1]?.includes("-->")) {
+        tcRel = 1;
+      } else if (rawLines[i].includes("-->")) {
+        tcRel = 0;
+      }
+      if (tcRel >= 0) {
+        const index = tcRel === 1 ? rawLines[i].trim() : String(cues.length + 1);
+        const timecode = rawLines[i + tcRel].trim();
+        const lines: string[] = [];
+        const lineOffsets: number[] = [];
+        for (let k = i + tcRel + 1; k < blockEnd; k += 1) {
+          lines.push(rawLines[k]);
+          lineOffsets.push(lineStartOffsets[k]);
+        }
+        cues.push({ index, timecode, lines, lineOffsets });
+      }
     }
-    const index = tcIdx === 1 ? lines[0].trim() : String(cues.length + 1);
-    const timecode = lines[tcIdx].trim();
-    const textLines = lines.slice(tcIdx + 1);
-    cues.push({ index, timecode, lines: textLines });
+    i = blockEnd + 1;
   }
   return cues;
 }
 
 export function exportAnnotatedSrt(
   cues: SrtCue[],
-  annotateLine: (line: string) => AnnotatedChar[],
+  annotateLine: (line: string, lineOffset: number) => AnnotatedChar[],
   mode: NotationMode,
   dialectSlug: string,
   nlFuzzy: boolean,
   toneValues?: Record<string, string>,
 ): string {
-  return cues
-    .map((cue) => {
-      const rendered = cue.lines.map((ln) => {
-        const toks = annotateLine(ln);
-        const pronLine = toks
-          .map((t) => formatTokenPron(t, mode, dialectSlug, nlFuzzy, toneValues) ?? "")
-          .filter(Boolean)
-          .join(" ");
-        return pronLine ? `${pronLine}\n${ln}` : ln;
-      });
-      return `${cue.index}\n${cue.timecode}\n${rendered.join("\n")}`;
-    })
-    .join("\n\n") + "\n";
+  return (
+    cues
+      .map((cue) => {
+        const rendered = cue.lines.map((ln, idx) => {
+          const toks = annotateLine(ln, cue.lineOffsets?.[idx] ?? 0);
+          const pronLine = toks
+            .map((t) => formatTokenPron(t, mode, dialectSlug, nlFuzzy, toneValues) ?? "")
+            .filter(Boolean)
+            .join(" ");
+          return pronLine ? `${pronLine}\n${ln}` : ln;
+        });
+        return `${cue.index}\n${cue.timecode}\n${rendered.join("\n")}`;
+      })
+      .join("\n\n") + "\n"
+  );
 }
 
 /**
@@ -157,8 +185,12 @@ export function buildEpub3Bytes(
   dialectSlug: string,
   nlFuzzy: boolean,
   toneValues?: Record<string, string>,
+  locale: Locale = "zh-Hant",
 ): Uint8Array {
-  const safeTitle = escapeHtml(title || "客家話注音文稿");
+  const defaultTitle =
+    locale === "en" ? "Annotated Hakka Text" : locale === "zh-Hans" ? "客家话注音文稿" : "客家話注音文稿";
+  const tocHeading = locale === "en" ? "Contents" : locale === "zh-Hans" ? "目录" : "目錄";
+  const safeTitle = escapeHtml(title || defaultTitle);
   const safeDialect = escapeHtml(dialectName);
   const modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const bookId = `urn:uuid:hakkacl-${Date.now().toString(16)}`;
@@ -211,11 +243,11 @@ export function buildEpub3Bytes(
 
   const navXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="zh-Hant">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${locale}">
 <head><meta charset="utf-8"/><title>${safeTitle}</title></head>
 <body>
   <nav epub:type="toc" id="toc">
-    <h1>目錄</h1>
+    <h1>${tocHeading}</h1>
     <ol><li><a href="chapter.xhtml">${safeTitle}</a></li></ol>
   </nav>
 </body>
@@ -230,7 +262,7 @@ rt { font-size: 0.52em; color: #1e3355; font-family: monospace; }`;
 
   const chapterXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-Hant">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="${locale}">
 <head>
   <meta charset="utf-8"/>
   <title>${safeTitle}</title>

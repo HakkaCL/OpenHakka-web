@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { HakkaCertEntry, NotationMode } from "../types";
 import { matchHakkaCertGroup } from "../engine/entryHelpers";
 import { formatHakkaCertReading } from "../engine/phonology";
+import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "./DictSourceBlock";
 
 interface Props {
@@ -49,16 +50,22 @@ export function HakkaCertVerbatimSection({
   requestedHeadword,
   activeReadingFilter = null,
 }: Props) {
+  const { locale } = useI18n();
+  const l = (zhHant: string, zhHans: string, en: string) =>
+    locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
   const [activeDialect, setActiveDialect] = useState<string | null>(null);
   const elearningUrl = `https://elearning.hakka.gov.tw/hakka/dictionary?keyword=${encodeURIComponent(entry.title)}&mode=all`;
   const showNum = entry.items.length > 1;
+
+  const dedupeBracketDisplay = (formatted: string) =>
+    formatted.replace(/^(.+?)【\1】$/, "$1");
 
   const meta = (
     <>
       {requestedHeadword && requestedHeadword !== entry.title && (
         <>
           <span>
-            異形詞「
+            {l("異形詞「", "异形词「", "variant “")}
             <button
               type="button"
               onClick={() => navigate(`/word/${encodeURIComponent(entry.title)}`)}
@@ -66,12 +73,18 @@ export function HakkaCertVerbatimSection({
             >
               {entry.title}
             </button>
-            」
+            {l("」", "」", "”")}
           </span>
           <span aria-hidden="true">·</span>
         </>
       )}
-      <span>CC BY-NC-ND 3.0 臺灣（僅供非商業用途）</span>
+      <span>
+        {l(
+          "CC BY-NC-ND 3.0 臺灣（僅供非商業用途）",
+          "CC BY-NC-ND 3.0 台湾（仅供非商业用途）",
+          "CC BY-NC-ND 3.0 TW (Non-commercial only)",
+        )}
+      </span>
       <span aria-hidden="true">·</span>
       <a
         href={elearningUrl}
@@ -79,7 +92,7 @@ export function HakkaCertVerbatimSection({
         rel="noreferrer"
         className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
       >
-        原條目 ↗
+        {l("原條目 ↗", "原条目 ↗", "Source ↗")}
       </a>
     </>
   );
@@ -87,13 +100,16 @@ export function HakkaCertVerbatimSection({
   return (
     <DictSourceBlock
       id="hakka-cert"
-      lang="zh-Hant"
-      title="客家委員會《115 年度客語能力認證基本詞彙》"
+      title={l(
+        "客家委員會《115 年度客語能力認證基本詞彙》",
+        "客家委员会《115 年度客语能力认证基本词汇》",
+        "Hakka Affairs Council Basic Certification Vocabulary (2026)",
+      )}
       meta={meta}
       separated={separated}
     >
       {/* Verbatim groups — unified top reading strip + inline badge + 16px body */}
-      <div className="space-y-4">
+      <div className="space-y-4" lang="zh-Hant">
         {entry.items.map((group, gIdx) => {
           const activeRow =
             (activeDialect ? group.rows.find((r) => r.d === activeDialect) : undefined) ??
@@ -104,7 +120,9 @@ export function HakkaCertVerbatimSection({
           const metaLine = [
             group.lv,
             activeRow.cat,
-            activeRow.hw !== entry.title ? `原詞目：${activeRow.hw}` : "",
+            activeRow.hw !== entry.title
+              ? `${l("原詞目：", "原词目：", "Original entry: ")}${activeRow.hw}`
+              : "",
           ]
             .filter(Boolean)
             .join(" · ");
@@ -119,7 +137,7 @@ export function HakkaCertVerbatimSection({
                 {activeRow.pos?.map((p) => (
                   <span
                     key={p}
-                    className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary"
+                    className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-ink-secondary"
                   >
                     {p}
                   </span>
@@ -146,7 +164,7 @@ export function HakkaCertVerbatimSection({
                 <p className="whitespace-pre-line text-[11px] text-ink-muted">
                   {metaLine}
                   {metaLine && activeRow.nt ? " · " : ""}
-                  {activeRow.nt ? `備註：${activeRow.nt}` : ""}
+                  {activeRow.nt ? `${l("備註：", "备注：", "Note: ")}${activeRow.nt}` : ""}
                 </p>
               )}
             </div>
@@ -167,12 +185,13 @@ export function HakkaCertVerbatimSection({
                     <button
                       key={`${group.lv}-${group.no}-${row.d}`}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setActiveDialect(row.d)}
                       className="inline-flex items-center gap-1.5 text-left transition-opacity hover:opacity-80"
                       title={`${row.d} · ${row.hw} · ${row.py}`}
                     >
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] leading-none ${
+                        className={`rounded px-1.5 py-0.5 text-[11px] leading-none ${
                           selected && group.rows.length > 1
                             ? "bg-paper-border text-ink font-semibold"
                             : "bg-paper-warm text-ink-secondary font-medium"
@@ -181,7 +200,9 @@ export function HakkaCertVerbatimSection({
                         {CERT_SHORT_TAG[row.d] ?? row.d}
                       </span>
                       <span className="font-ipa text-[14px] text-ink">
-                        {formatHakkaCertReading(row.d, row.py, notation, nlFuzzy)}
+                        {dedupeBracketDisplay(
+                          formatHakkaCertReading(row.d, row.py, notation, nlFuzzy),
+                        )}
                       </span>
                     </button>
                   );

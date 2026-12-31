@@ -7,8 +7,9 @@ import {
 } from "../engine/phonology";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
+import { useDialogFocus } from "../engine/a11y";
 
-export type RouteName = "dict" | "word" | "char" | "guide" | "annotate" | "review";
+export type RouteName = "dict" | "word" | "char" | "guide" | "annotate" | "review" | "notfound";
 
 interface HeaderProps {
   route: RouteName;
@@ -45,6 +46,9 @@ export function Header(props: HeaderProps) {
   const { t, locale } = useI18n();
   const [prefsOpen, setPrefsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus(prefsOpen, panelRef, () => setPrefsOpen(false));
 
   useEffect(() => {
     if (!prefsOpen) return;
@@ -53,14 +57,9 @@ export function Header(props: HeaderProps) {
         setPrefsOpen(false);
       }
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPrefsOpen(false);
-    };
     document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
     };
   }, [prefsOpen]);
 
@@ -91,7 +90,7 @@ export function Header(props: HeaderProps) {
         <button
           type="button"
           onClick={() => props.navigate("/")}
-          className="flex min-w-0 items-center gap-2 text-left focus:outline-none group sm:shrink-0 sm:gap-2.5"
+          className="flex min-w-0 items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60 group sm:shrink-0 sm:gap-2.5"
         >
           <img
             src={props.dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
@@ -107,14 +106,20 @@ export function Header(props: HeaderProps) {
 
         {/* Center: HakkaAtlas Recessed Segmented Capsule Nav */}
         <nav
-          aria-label="Primary"
+          aria-label={t.primaryNavAria}
           className="hidden lg:flex items-center gap-0.5 rounded-full border border-paper-border/80 bg-paper-warm p-1"
         >
-          <button type="button" className={pillClass(isDictActive)} onClick={() => props.navigate("/")}>
+          <button
+            type="button"
+            aria-current={isDictActive ? "page" : undefined}
+            className={pillClass(isDictActive)}
+            onClick={() => props.navigate("/")}
+          >
             {t.navDict}
           </button>
           <button
             type="button"
+            aria-current={props.route === "guide" ? "page" : undefined}
             className={pillClass(props.route === "guide")}
             onClick={() => props.navigate("/guide")}
           >
@@ -122,6 +127,7 @@ export function Header(props: HeaderProps) {
           </button>
           <button
             type="button"
+            aria-current={props.route === "annotate" ? "page" : undefined}
             className={pillClass(props.route === "annotate")}
             onClick={() => props.navigate("/annotate")}
           >
@@ -129,6 +135,7 @@ export function Header(props: HeaderProps) {
           </button>
           <button
             type="button"
+            aria-current={props.route === "review" ? "page" : undefined}
             className={pillClass(props.route === "review")}
             onClick={() => props.navigate("/review")}
           >
@@ -145,7 +152,9 @@ export function Header(props: HeaderProps) {
               onClick={() => setPrefsOpen((v) => !v)}
               aria-expanded={prefsOpen}
               aria-haspopup="dialog"
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs transition-colors whitespace-nowrap sm:px-3 sm:py-1.5 ${
+              aria-controls="header-prefs-dialog"
+              aria-label={`${t.settingsLabel}: ${dialectSummary} · ${notationSummary}`}
+              className={`inline-flex min-h-[36px] sm:min-h-[32px] items-center gap-1.5 rounded-full border px-2 py-1 text-xs transition-colors whitespace-nowrap sm:px-3 sm:py-1.5 ${
                 prefsOpen
                   ? "border-seal/50 bg-seal-soft text-seal"
                   : "border-paper-border bg-paper-elevated text-ink-secondary hover:border-seal/40 hover:text-ink"
@@ -159,8 +168,17 @@ export function Header(props: HeaderProps) {
             </button>
 
             {prefsOpen && (
+              <>
               <div
+                aria-hidden="true"
+                onClick={() => setPrefsOpen(false)}
+                className="fixed inset-0 top-14 z-40 bg-ink/25 sm:bg-transparent"
+              />
+              <div
+                id="header-prefs-dialog"
+                ref={panelRef}
                 role="dialog"
+                aria-modal="true"
                 aria-label={t.settingsLabel}
                 className="absolute left-3 right-3 top-full mt-2 max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-contain rounded-xl border border-paper-borderStrong bg-paper-elevated p-4 shadow-card z-50 space-y-4 sm:left-auto sm:right-0 sm:w-[340px] sm:max-h-[calc(100dvh-80px)]"
               >
@@ -169,8 +187,8 @@ export function Header(props: HeaderProps) {
                   <button
                     type="button"
                     onClick={() => setPrefsOpen(false)}
-                    aria-label={locale === "en" ? "Close" : locale === "zh-Hans" ? "关闭" : "關閉"}
-                    className="rounded-full p-1 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+                    aria-label={t.closeLabel}
+                    className="rounded-full p-2 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -186,6 +204,7 @@ export function Header(props: HeaderProps) {
                         <button
                           key={d.slug}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => props.setActiveDialect(d.slug)}
                           className={`rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
                             active
@@ -226,6 +245,7 @@ export function Header(props: HeaderProps) {
                         <button
                           key={family.id}
                           type="button"
+                          aria-pressed={isActive}
                           onClick={() => {
                             if (!isActive) props.setNotation(family.styles[0].mode);
                           }}
@@ -245,7 +265,7 @@ export function Header(props: HeaderProps) {
                     if (activeFamily.styles.length <= 1) return null;
                     return (
                       <div className="mt-2.5 rounded-lg bg-paper-warm/70 p-2 space-y-1.5">
-                        <div className="text-[10px] font-medium tracking-[0.06em] text-ink-muted">
+                        <div className="text-[11px] font-medium tracking-[0.06em] text-ink-muted">
                           {locale === "en"
                             ? "Tone / Detail Style"
                             : locale === "zh-Hans"
@@ -265,6 +285,7 @@ export function Header(props: HeaderProps) {
                               <button
                                 key={styleOpt.mode}
                                 type="button"
+                                aria-pressed={active}
                                 onClick={() => props.setNotation(styleOpt.mode)}
                                 className={`inline-flex items-baseline gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
                                   active
@@ -274,8 +295,8 @@ export function Header(props: HeaderProps) {
                               >
                                 <span>{label}</span>
                                 <span
-                                  className={`font-ipa text-[10px] ${
-                                    active ? "text-seal/80" : "text-ink-muted"
+                                  className={`font-ipa text-[11px] ${
+                                    active ? "text-seal" : "text-ink-muted"
                                   }`}
                                 >
                                   {styleOpt.sample}
@@ -290,11 +311,14 @@ export function Header(props: HeaderProps) {
                 </div>
 
                 <div className="flex items-center justify-between border-t border-paper-border pt-3">
-                  <span className="text-xs text-ink-secondary">{t.nlFuzzyLabel}</span>
+                  <span id="header-nl-fuzzy-label" className="text-xs text-ink-secondary">
+                    {t.nlFuzzyLabel}
+                  </span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={props.nlFuzzy}
+                    aria-labelledby="header-nl-fuzzy-label"
                     onClick={() => props.setNlFuzzy(!props.nlFuzzy)}
                     className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
                       props.nlFuzzy
@@ -348,17 +372,23 @@ export function Header(props: HeaderProps) {
                   </div>
                 </div>
               </div>
+              </>
             )}
           </div>
 
           {/* Recessed Locale Switcher */}
-          <div className="inline-flex items-center rounded-full border border-paper-border/70 bg-paper-warm p-0.5 text-[11px]">
+          <div
+            role="group"
+            aria-label={t.localeGroupAria}
+            className="inline-flex items-center gap-0.5 rounded-full border border-paper-border/70 bg-paper-warm p-0.5 text-[11px]"
+          >
             {(["zh-Hant", "zh-Hans", "en"] as Locale[]).map((loc) => (
               <button
                 key={loc}
                 type="button"
+                aria-pressed={props.locale === loc}
                 onClick={() => props.setLocale(loc)}
-                className={`rounded-full px-1.5 py-0.5 transition-all sm:px-2 ${
+                className={`inline-flex min-h-[34px] min-w-[28px] sm:min-h-[28px] items-center justify-center rounded-full px-1.5 sm:px-2 py-1 transition-all ${
                   props.locale === loc
                     ? "bg-paper-elevated font-medium text-ink shadow-sheet"
                     : "text-ink-muted hover:text-ink"
@@ -395,7 +425,7 @@ export function Header(props: HeaderProps) {
                 onClick={props.cycleTheme}
                 aria-label={themeLabel}
                 title={themeLabel}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors sm:h-8 sm:w-8"
+                className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-paper-border bg-paper-elevated text-ink-secondary hover:border-paper-borderStrong hover:text-ink transition-colors"
               >
                 {props.themeMode === "system" ? (
                   <Monitor className="h-3.5 w-3.5" />
@@ -412,12 +442,13 @@ export function Header(props: HeaderProps) {
 
       {/* Slim Mobile-only Route Tabs */}
       <nav
-        aria-label="Mobile"
+        aria-label={t.mobileNavAria}
         className="flex lg:hidden items-center gap-1 overflow-x-auto border-t border-paper-border/70 px-3 py-1.5"
       >
         <button
           type="button"
-          className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition-all whitespace-nowrap ${
+          aria-current={isDictActive ? "page" : undefined}
+          className={`shrink-0 min-h-[36px] rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
             isDictActive
               ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
               : "border-transparent text-ink-secondary hover:text-ink"
@@ -428,7 +459,8 @@ export function Header(props: HeaderProps) {
         </button>
         <button
           type="button"
-          className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition-all whitespace-nowrap ${
+          aria-current={props.route === "guide" ? "page" : undefined}
+          className={`shrink-0 min-h-[36px] rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
             props.route === "guide"
               ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
               : "border-transparent text-ink-secondary hover:text-ink"
@@ -439,7 +471,8 @@ export function Header(props: HeaderProps) {
         </button>
         <button
           type="button"
-          className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition-all whitespace-nowrap ${
+          aria-current={props.route === "annotate" ? "page" : undefined}
+          className={`shrink-0 min-h-[36px] rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
             props.route === "annotate"
               ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
               : "border-transparent text-ink-secondary hover:text-ink"
@@ -450,7 +483,8 @@ export function Header(props: HeaderProps) {
         </button>
         <button
           type="button"
-          className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition-all whitespace-nowrap ${
+          aria-current={props.route === "review" ? "page" : undefined}
+          className={`shrink-0 min-h-[36px] rounded-full border px-3 py-1.5 text-[12px] transition-all whitespace-nowrap ${
             props.route === "review"
               ? "bg-paper-elevated border-seal/35 text-seal font-medium shadow-sheet"
               : "border-transparent text-ink-secondary hover:text-ink"

@@ -17,6 +17,8 @@ export interface SearchIndexStatus {
 export interface SearchResponse {
   results: SearchResultItem[];
   sidebarChars: SidebarCharPreview[];
+  totalMatches: number;
+  capped: boolean;
 }
 
 type WorkerOutgoing =
@@ -26,6 +28,8 @@ type WorkerOutgoing =
       id: number;
       results: SearchResultItem[];
       sidebarChars: SidebarCharPreview[];
+      totalMatches?: number;
+      capped?: boolean;
     }
   | {
       type: "charResult";
@@ -57,14 +61,71 @@ class SearchClient {
     extendedReady: false,
   };
   private statusListeners = new Set<(status: SearchIndexStatus) => void>();
-  private pendingSearch = new Map<number, (resp: SearchResponse) => void>();
-  private pendingChar = new Map<number, (rec: CharRecord | null) => void>();
-  private pendingCharReadings = new Map<number, (readings: Record<string, string[]>) => void>();
-  private pendingHomophones = new Map<number, (homophones: Record<string, string[]>) => void>();
+  private pendingSearch = new Map<
+    number,
+    {
+      resolve: (resp: SearchResponse) => void;
+      query: string;
+      filters: SearchFilters;
+      options?: { includeSidebar?: boolean; activeDialect?: string };
+    }
+  >();
+  private pendingChar = new Map<
+    number,
+    { resolve: (rec: CharRecord | null) => void; ch: string }
+  >();
+  private pendingCharReadings = new Map<
+    number,
+    { resolve: (readings: Record<string, string[]>) => void; chars: string[]; dialect: string }
+  >();
+  private pendingHomophones = new Map<
+    number,
+    {
+      resolve: (homophones: Record<string, string[]>) => void;
+      dialect: string;
+      readings: string[];
+      excludeChar: string;
+      limit: number;
+    }
+  >();
   private charCache = new Map<string, CharRecord | null>();
+
+  private flushPendingFallback(): void {
+    const idx = this.fallbackIndex;
+    if (!idx) return;
+    if (this.status.searchCoreReady) {
+      for (const [id, req] of this.pendingSearch.entries()) {
+        this.pendingSearch.delete(id);
+        const { results, totalMatches, capped } = idx.searchWithStats(req.query, req.filters);
+        const sidebarChars = req.options?.includeSidebar
+          ? idx.computeSidebarChars(req.query, results, req.options.activeDialect ?? "huiyang")
+          : [];
+        req.resolve({ results, sidebarChars, totalMatches, capped });
+      }
+    }
+    if (this.status.coreCharsReady) {
+      for (const [id, req] of this.pendingChar.entries()) {
+        this.pendingChar.delete(id);
+        const rec = idx.getChar(req.ch);
+        this.charCache.set(req.ch, rec);
+        req.resolve(rec);
+      }
+      for (const [id, req] of this.pendingCharReadings.entries()) {
+        this.pendingCharReadings.delete(id);
+        req.resolve(idx.getCharReadings(req.chars, req.dialect));
+      }
+      for (const [id, req] of this.pendingHomophones.entries()) {
+        this.pendingHomophones.delete(id);
+        req.resolve(idx.getHomophones(req.dialect, req.readings, req.excludeChar, req.limit));
+      }
+    }
+  }
 
   private emitStatus(next: SearchIndexStatus): void {
     this.status = next;
+    if (this.fallbackIndex) {
+      this.flushPendingFallback();
+    }
     for (const cb of this.statusListeners) {
       cb(next);
     }
@@ -99,31 +160,36 @@ class SearchClient {
               extendedReady: msg.extendedReady,
             });
           } else if (msg.type === "searchResult") {
-            const resolve = this.pendingSearch.get(msg.id);
-            if (resolve) {
+            const pending = this.pendingSearch.get(msg.id);
+            if (pending) {
               this.pendingSearch.delete(msg.id);
-              resolve({ results: msg.results, sidebarChars: msg.sidebarChars });
+              pending.resolve({
+                results: msg.results,
+                sidebarChars: msg.sidebarChars,
+                totalMatches: msg.totalMatches ?? msg.results.length,
+                capped: msg.capped ?? false,
+              });
             }
           } else if (msg.type === "charResult") {
             if (this.status.coreCharsReady) {
               this.charCache.set(msg.ch, msg.record);
             }
-            const resolve = this.pendingChar.get(msg.id);
-            if (resolve) {
+            const pending = this.pendingChar.get(msg.id);
+            if (pending) {
               this.pendingChar.delete(msg.id);
-              resolve(msg.record);
+              pending.resolve(msg.record);
             }
           } else if (msg.type === "charReadingsResult") {
-            const resolve = this.pendingCharReadings.get(msg.id);
-            if (resolve) {
+            const pending = this.pendingCharReadings.get(msg.id);
+            if (pending) {
               this.pendingCharReadings.delete(msg.id);
-              resolve(msg.readings);
+              pending.resolve(msg.readings);
             }
           } else if (msg.type === "homophonesResult") {
-            const resolve = this.pendingHomophones.get(msg.id);
-            if (resolve) {
+            const pending = this.pendingHomophones.get(msg.id);
+            if (pending) {
               this.pendingHomophones.delete(msg.id);
-              resolve(msg.homophones);
+              pending.resolve(msg.homophones);
             }
           }
         });
@@ -131,6 +197,7 @@ class SearchClient {
           if (this.worker === w) {
             this.worker = null;
             this.initFallback();
+            this.flushPendingFallback();
           }
         });
         this.worker = w;
@@ -187,12 +254,12 @@ class SearchClient {
     options?: { includeSidebar?: boolean; activeDialect?: string },
   ): Promise<SearchResponse> {
     if (!query.trim()) {
-      return Promise.resolve({ results: [], sidebarChars: [] });
+      return Promise.resolve({ results: [], sidebarChars: [], totalMatches: 0, capped: false });
     }
     if (this.worker) {
       const id = this.nextId++;
       return new Promise<SearchResponse>((resolve) => {
-        this.pendingSearch.set(id, resolve);
+        this.pendingSearch.set(id, { resolve, query, filters, options });
         this.worker!.postMessage({
           type: "search",
           id,
@@ -204,13 +271,13 @@ class SearchClient {
       });
     }
     if (this.fallbackIndex) {
-      const results = this.fallbackIndex.search(query, filters);
+      const { results, totalMatches, capped } = this.fallbackIndex.searchWithStats(query, filters);
       const sidebarChars = options?.includeSidebar
         ? this.fallbackIndex.computeSidebarChars(query, results, options.activeDialect ?? "huiyang")
         : [];
-      return Promise.resolve({ results, sidebarChars });
+      return Promise.resolve({ results, sidebarChars, totalMatches, capped });
     }
-    return Promise.resolve({ results: [], sidebarChars: [] });
+    return Promise.resolve({ results: [], sidebarChars: [], totalMatches: 0, capped: false });
   }
 
   getChar(ch: string): Promise<CharRecord | null> {
@@ -221,7 +288,7 @@ class SearchClient {
     if (this.worker) {
       const id = this.nextId++;
       return new Promise<CharRecord | null>((resolve) => {
-        this.pendingChar.set(id, resolve);
+        this.pendingChar.set(id, { resolve, ch });
         this.worker!.postMessage({ type: "getChar", id, ch });
       });
     }
@@ -237,7 +304,7 @@ class SearchClient {
     if (this.worker) {
       const id = this.nextId++;
       return new Promise<Record<string, string[]>>((resolve) => {
-        this.pendingCharReadings.set(id, resolve);
+        this.pendingCharReadings.set(id, { resolve, chars, dialect });
         this.worker!.postMessage({ type: "getCharReadings", id, chars, dialect });
       });
     }
@@ -254,7 +321,7 @@ class SearchClient {
     if (this.worker) {
       const id = this.nextId++;
       return new Promise<Record<string, string[]>>((resolve) => {
-        this.pendingHomophones.set(id, resolve);
+        this.pendingHomophones.set(id, { resolve, dialect, readings, excludeChar, limit });
         this.worker!.postMessage({ type: "getHomophones", id, dialect, readings, excludeChar, limit });
       });
     }

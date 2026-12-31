@@ -24,10 +24,41 @@ export interface Messages {
   featuredTitle: string;
   featuredCharsTitle: string;
   resultsCount: (n: number) => string;
+  resultsCountCapped: (shown: number, total: number) => string;
+  searchAriaLabel: string;
+  clearSearchAria: string;
+  submitSearchAria: string;
+  filterDialectAria: string;
+  referenceDialectAria: string;
+  hppInputAria: string;
+  loadingGeneric: string;
+  loadingMap: string;
+  loadingLexicon: string;
+  copyFailed: string;
+  closeLabel: string;
+  zoomInAria: string;
+  zoomOutAria: string;
+  resetViewAria: string;
+  toggleLabelsAria: string;
+  closeInspectorAria: string;
+  copyPronAria: string;
+  localeGroupAria: string;
+  primaryNavAria: string;
+  mobileNavAria: string;
+  notFoundTitle: string;
+  notFoundDesc: string;
+  retryLabel: string;
+  loadErrorLabel: string;
+  showMoreLabel: (remaining: number) => string;
   noResults: string;
   loadingIndex: string;
   loadingExtended: string;
   extendedReady: string;
+  skipToMain: string;
+  unexpectedErrorTitle: string;
+  unexpectedErrorDesc: string;
+  reloadPageLabel: string;
+  huiyangRefTag: string;
   dialectLabel: string;
   notationLabel: string;
   nlFuzzyLabel: string;
@@ -120,7 +151,7 @@ const ZH_HANT: Messages = {
   heroEyebrow: "開放 · 跨腔 · 可溯源",
   heroTitle: "面向全球客家社群的\n多方言開放詞典與排版工作臺",
   heroDesc:
-    "整合十一個核心精校方言腔、229 個 CLDF 歷史與現代比較點、A/B/C 透明分級釋義及客家語維基真實用例；支援繁簡英三語反查與零後端文章／字幕注音排版。",
+    "整合十一個核心精校方言腔、231 個 CLDF 歷史與現代比較點（215 客家話＋16 畬話）、A/B/C 透明分級釋義與兩部 1926 年公有領域歷史辭書；支援繁簡英三語反查與零後端文章／字幕注音排版。",
   searchPlaceholder: "搜尋漢字、普通話、英文或客家話拼音…",
   quickTryLabel: "試搜：",
   statsWords: "詞條",
@@ -130,10 +161,41 @@ const ZH_HANT: Messages = {
   featuredTitle: "精選詞條",
   featuredCharsTitle: "精選單字",
   resultsCount: (n) => `找到 ${n} 筆`,
+  resultsCountCapped: (shown, total) => `共 ${total.toLocaleString()} 筆（顯示前 ${shown} 筆）`,
+  searchAriaLabel: "搜尋詞典",
+  clearSearchAria: "清除搜尋",
+  submitSearchAria: "送出搜尋",
+  filterDialectAria: "按方言腔篩選",
+  referenceDialectAria: "選擇調值參考方言腔",
+  hppInputAria: "輸入擴展客拼",
+  loadingGeneric: "載入中…",
+  loadingMap: "正在載入地圖…",
+  loadingLexicon: "正在載入詞表…",
+  copyFailed: "複製失敗，請手動選取文字複製。",
+  closeLabel: "關閉",
+  zoomInAria: "放大地圖",
+  zoomOutAria: "縮小地圖",
+  resetViewAria: "重設地圖視角",
+  toggleLabelsAria: "顯示或隱藏讀音標籤",
+  closeInspectorAria: "關閉方言點詳情",
+  copyPronAria: "複製讀音",
+  localeGroupAria: "介面語言",
+  primaryNavAria: "主導覽",
+  mobileNavAria: "行動版導覽",
+  notFoundTitle: "找不到這個頁面",
+  notFoundDesc: "連結可能有誤或頁面不存在，請返回詞典首頁重新搜尋。",
+  retryLabel: "重試",
+  loadErrorLabel: "資料載入失敗，請檢查網路連線後重試。",
+  showMoreLabel: (remaining) => `顯示更多（尚餘 ${remaining} 筆）`,
   noResults: "未找到符合條件的詞條，可試試簡繁漢字、無調客拼或英文關鍵詞。",
   loadingIndex: "正在載入詞典索引…",
-  loadingExtended: "",
+  loadingExtended: "正在載入擴展詞庫…",
   extendedReady: "",
+  skipToMain: "跳至正文",
+  unexpectedErrorTitle: "頁面發生未預期錯誤",
+  unexpectedErrorDesc: "很抱歉，畫面暫時無法正常顯示。你可以重新載入頁面或返回詞典首頁。",
+  reloadPageLabel: "重新載入",
+  huiyangRefTag: "惠陽參考",
   dialectLabel: "預設腔調",
   notationLabel: "記音方案",
   nlFuzzyLabel: "泥來合流 n→l",
@@ -226,7 +288,7 @@ const ZH_HANS: Messages = {
   heroEyebrow: "开放 · 跨腔 · 可溯源",
   heroTitle: "面向全球客家社群的\n多方言开放词典与排版工作台",
   heroDesc:
-    "整合十一个核心精校方言腔、229 个 CLDF 历史与现代比较点、A/B/C 透明分级释义及客家语维基真实用例；支持繁简英三语反查与零后端文章／字幕注音排版。",
+    "整合十一个核心精校方言腔、231 个 CLDF 历史与现代比较点（215 客家话＋16 畲话）、A/B/C 透明分级释义与两部 1926 年公有领域历史辞书；支持繁简英三语反查与零后端文章／字幕注音排版。",
   searchPlaceholder: "搜索汉字、普通话、英文或客家话拼音…",
   quickTryLabel: "试搜：",
   statsWords: "词条",
@@ -236,10 +298,41 @@ const ZH_HANS: Messages = {
   featuredTitle: "精选词条",
   featuredCharsTitle: "精选单字",
   resultsCount: (n) => `找到 ${n} 笔`,
+  resultsCountCapped: (shown, total) => `共 ${total.toLocaleString()} 笔（显示前 ${shown} 笔）`,
+  searchAriaLabel: "搜索词典",
+  clearSearchAria: "清除搜索",
+  submitSearchAria: "提交搜索",
+  filterDialectAria: "按方言腔筛选",
+  referenceDialectAria: "选择调值参考方言腔",
+  hppInputAria: "输入扩展客拼",
+  loadingGeneric: "加载中…",
+  loadingMap: "正在加载地图…",
+  loadingLexicon: "正在加载词表…",
+  copyFailed: "复制失败，请手动选取文字复制。",
+  closeLabel: "关闭",
+  zoomInAria: "放大地图",
+  zoomOutAria: "缩小地图",
+  resetViewAria: "重设地图视角",
+  toggleLabelsAria: "显示或隐藏读音标签",
+  closeInspectorAria: "关闭方言点详情",
+  copyPronAria: "复制读音",
+  localeGroupAria: "界面语言",
+  primaryNavAria: "主导航",
+  mobileNavAria: "移动版导航",
+  notFoundTitle: "找不到这个页面",
+  notFoundDesc: "链接可能有误或页面不存在，请返回词典首页重新搜索。",
+  retryLabel: "重试",
+  loadErrorLabel: "数据加载失败，请检查网络连接后重试。",
+  showMoreLabel: (remaining) => `显示更多（剩余 ${remaining} 笔）`,
   noResults: "未找到符合条件的词条，可试试简繁汉字、无调客拼或英文关键词。",
   loadingIndex: "正在加载词典索引…",
-  loadingExtended: "",
+  loadingExtended: "正在加载扩展词库…",
   extendedReady: "",
+  skipToMain: "跳至正文",
+  unexpectedErrorTitle: "页面发生未预期错误",
+  unexpectedErrorDesc: "很抱歉，画面暂时无法正常显示。你可以重新加载页面或返回词典首页。",
+  reloadPageLabel: "重新加载",
+  huiyangRefTag: "惠阳参考",
   dialectLabel: "默认腔调",
   notationLabel: "记音方案",
   nlFuzzyLabel: "泥来合流 n→l",
@@ -331,7 +424,7 @@ const EN: Messages = {
   heroEyebrow: "Open · Cross-Dialect · Provenanced",
   heroTitle: "An open multi-dialect Hakka\ndictionary & ruby typesetting desk",
   heroDesc:
-    "Uniting 10+1 curated core dialects, 229 CLDF historical and modern varieties, transparent A/B/C graded glosses, and Hakka Wikipedia KWIC examples — with Mandarin, English, and fuzzy-pinyin reverse lookup plus client-side EPUB/SRT/PDF ruby export.",
+    "Uniting 10+1 curated core dialects, 231 CLDF historical and modern varieties (215 Hakka + 16 She), transparent A/B/C graded glosses, and two 1926 public-domain historical lexica — with Mandarin, English, and fuzzy-pinyin reverse lookup plus client-side EPUB/SRT/PDF ruby export.",
   searchPlaceholder: "Search Hanzi, Mandarin, English, or Hakka pinyin…",
   quickTryLabel: "Try:",
   statsWords: "Headwords",
@@ -341,10 +434,41 @@ const EN: Messages = {
   featuredTitle: "Featured Words",
   featuredCharsTitle: "Featured Characters",
   resultsCount: (n) => `${n} results`,
+  resultsCountCapped: (shown, total) => `${total.toLocaleString()} results (showing top ${shown})`,
+  searchAriaLabel: "Dictionary search",
+  clearSearchAria: "Clear search",
+  submitSearchAria: "Submit search",
+  filterDialectAria: "Filter by dialect",
+  referenceDialectAria: "Reference dialect for tone values",
+  hppInputAria: "Hakka Pinyin Plus input",
+  loadingGeneric: "Loading…",
+  loadingMap: "Loading map…",
+  loadingLexicon: "Loading lexicon…",
+  copyFailed: "Copy failed — please select and copy manually.",
+  closeLabel: "Close",
+  zoomInAria: "Zoom in",
+  zoomOutAria: "Zoom out",
+  resetViewAria: "Reset view",
+  toggleLabelsAria: "Toggle reading labels",
+  closeInspectorAria: "Close inspector",
+  copyPronAria: "Copy pronunciation",
+  localeGroupAria: "Interface language",
+  primaryNavAria: "Primary navigation",
+  mobileNavAria: "Mobile navigation",
+  notFoundTitle: "Page not found",
+  notFoundDesc: "The link may be mistyped or unavailable. Return to the dictionary home to search again.",
+  retryLabel: "Retry",
+  loadErrorLabel: "Failed to load data. Check your connection and try again.",
+  showMoreLabel: (remaining) => `Show more (${remaining} remaining)`,
   noResults: "No entries matched. Try Traditional/Simplified Hanzi, toneless pinyin, or an English keyword.",
   loadingIndex: "Loading dictionary index…",
-  loadingExtended: "",
+  loadingExtended: "Loading extended lexicon…",
   extendedReady: "",
+  skipToMain: "Skip to main content",
+  unexpectedErrorTitle: "Something went wrong",
+  unexpectedErrorDesc: "This page hit an unexpected error. You can reload the page or return to the dictionary home.",
+  reloadPageLabel: "Reload page",
+  huiyangRefTag: "Huiyang ref.",
   dialectLabel: "Dialect",
   notationLabel: "Notation",
   nlFuzzyLabel: "n→l merger",

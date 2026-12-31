@@ -1,10 +1,17 @@
-import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BookDown, Check, Copy, FileCode, Printer, Subtitles, Upload } from "lucide-react";
 import type { AnnotatorLexicon, Manifest, NotationMode } from "../types";
+import { useAnnounce, useDialogFocus } from "../engine/a11y";
+import { copyToClipboard } from "../engine/clipboard";
 import { loadAnnotatorLexicon } from "../engine/dataLoader";
 import { type AnnotatedChar, annotateText } from "../engine/annotator";
 import { formatHppSyllable, hasActiveSandhi } from "../engine/phonology";
-import { loadAnnotatorOverrides, saveAnnotatorOverrides } from "../engine/userStorage";
+import {
+  loadAnnotatorDraft,
+  loadAnnotatorOverrides,
+  saveAnnotatorDraft,
+  saveAnnotatorOverrides,
+} from "../engine/userStorage";
 import { formatDialectName } from "../i18n/dialectName";
 import {
   buildEpub3Bytes,
@@ -64,12 +71,24 @@ function downloadBlob(data: BlobPart, filename: string, mime: string) {
 
 export function AnnotatorPage(props: Props) {
   const { t, locale } = useI18n();
+  const announce = useAnnounce();
   const defaultDocTitle =
     locale === "en" ? "Annotated Hakka Text" : locale === "zh-Hans" ? "客家话注音文稿" : "客家話注音文稿";
-  const [text, setText] = useState(props.initialText || SAMPLES[0].text);
-  const [docTitle, setDocTitle] = useState("");
-  const [activeSample, setActiveSample] = useState<string>(props.initialText ? "" : SAMPLES[0].labelHant);
+  const [text, setText] = useState(() => {
+    if (props.initialText) return props.initialText;
+    const saved = loadAnnotatorDraft();
+    return saved?.text || SAMPLES[0].text;
+  });
+  const [docTitle, setDocTitle] = useState(() => loadAnnotatorDraft()?.docTitle ?? "");
+  const [activeSample, setActiveSample] = useState<string>(() => {
+    if (props.initialText) return "";
+    const saved = loadAnnotatorDraft();
+    if (saved?.text && saved.text !== SAMPLES[0].text) return "";
+    return SAMPLES[0].labelHant;
+  });
   const [lexicon, setLexicon] = useState<AnnotatorLexicon | null>(null);
+  const [lexiconError, setLexiconError] = useState(false);
+  const [lexiconReloadSeq, setLexiconReloadSeq] = useState(0);
   const [useSandhi, setUseSandhi] = useState(false);
   const [showMarks, setShowMarks] = useState(true);
   const [fontSize, setFontSize] = useState(21);
@@ -80,8 +99,13 @@ export function AnnotatorPage(props: Props) {
   const [selectedToken, setSelectedToken] = useState<AnnotatedChar | null>(null);
   const [customPronInput, setCustomPronInput] = useState("");
   const [copiedInline, setCopiedInline] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [isSrtMode, setIsSrtMode] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus(Boolean(selectedToken), modalRef, () => setSelectedToken(null));
 
   useEffect(() => {
     if (props.initialText) {
@@ -91,8 +115,13 @@ export function AnnotatorPage(props: Props) {
   }, [props.initialText]);
 
   useEffect(() => {
+    saveAnnotatorDraft({ text, docTitle });
+  }, [text, docTitle]);
+
+  useEffect(() => {
     let alive = true;
     setLexicon(null);
+    setLexiconError(false);
     setIndexOverrides({});
     setSelectedToken(null);
     setGlobalOverrides(loadAnnotatorOverrides(props.activeDialect));
@@ -100,11 +129,13 @@ export function AnnotatorPage(props: Props) {
       .then((lex) => {
         if (alive) setLexicon(lex);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setLexiconError(true);
+      });
     return () => {
       alive = false;
     };
-  }, [props.activeDialect]);
+  }, [props.activeDialect, lexiconReloadSeq]);
 
   const activeMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
 
@@ -135,14 +166,67 @@ export function AnnotatorPage(props: Props) {
 
   const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    file.text().then((content) => {
-      setText(content);
-      setActiveSample("");
-      setIsSrtMode(file.name.toLowerCase().endsWith(".srt"));
-      setIndexOverrides({});
-    });
     e.target.value = "";
+    if (!file) return;
+    setFileError(null);
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith(".txt") && !lower.endsWith(".srt") && !lower.endsWith(".md")) {
+      setFileError(
+        locale === "en"
+          ? "Unsupported file type. Please choose a .txt, .srt, or .md file."
+          : locale === "zh-Hans"
+            ? "不支持的文件格式，请选择 .txt、.srt 或 .md 文件。"
+            : "不支援的檔案格式，請選擇 .txt、.srt 或 .md 檔案。",
+      );
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setFileError(
+        locale === "en"
+          ? "File exceeds 2 MB. Please split it into smaller passages before annotating."
+          : locale === "zh-Hans"
+            ? "文件超过 2 MB，请分段载入以免浏览器卡顿。"
+            : "檔案超過 2 MB，請分段載入以免瀏覽器卡頓。",
+      );
+      return;
+    }
+    file
+      .text()
+      .then((content) => {
+        if (content.includes("\u0000")) {
+          setFileError(
+            locale === "en"
+              ? "This file appears to be binary rather than plain text."
+              : locale === "zh-Hans"
+                ? "检测到二进制内容，请选择纯文本文件。"
+                : "偵測到二進位內容，請選擇純文字檔案。",
+          );
+          return;
+        }
+        const len = Array.from(content).length;
+        if (len > 50_000) {
+          const msg =
+            locale === "en"
+              ? `This file has ${len.toLocaleString()} characters and may briefly slow down annotation. Continue?`
+              : locale === "zh-Hans"
+                ? `文本共有 ${len.toLocaleString()} 字，注音排版可能短暂耗时，是否继续载入？`
+                : `文字共有 ${len.toLocaleString()} 字，注音排版可能短暫耗時，是否繼續載入？`;
+          if (!window.confirm(msg)) return;
+        }
+        setText(content);
+        setActiveSample("");
+        setIsSrtMode(lower.endsWith(".srt"));
+        setIndexOverrides({});
+      })
+      .catch(() => {
+        setFileError(
+          locale === "en"
+            ? "Could not read this file. Please try again or paste text directly."
+            : locale === "zh-Hans"
+              ? "读取文件失败，请重试或直接粘贴正文。"
+              : "讀取檔案失敗，請重試或直接貼上正文。",
+        );
+      });
   };
 
   const applyOne = (tok: AnnotatedChar, reading: string) => {
@@ -166,6 +250,23 @@ export function AnnotatorPage(props: Props) {
     setCustomPronInput("");
   };
 
+  const revertTokenOverride = (tok: AnnotatedChar) => {
+    setIndexOverrides((prev) => {
+      const next = { ...prev };
+      delete next[tok.idx];
+      return next;
+    });
+    setGlobalOverrides((prev) => {
+      if (!(tok.char in prev)) return prev;
+      const next = { ...prev };
+      delete next[tok.char];
+      saveAnnotatorOverrides(props.activeDialect, next);
+      return next;
+    });
+    setSelectedToken(null);
+    setCustomPronInput("");
+  };
+
   const resetOverrides = () => {
     setGlobalOverrides({});
     setIndexOverrides({});
@@ -176,11 +277,20 @@ export function AnnotatorPage(props: Props) {
   const activeDialectLabel = activeMeta ? formatDialectName(activeMeta, locale) : props.activeDialect;
   const customOverrideCount = Object.keys(globalOverrides).length;
 
-  const handleCopyInline = () => {
+  const handleCopyInline = async () => {
     const out = exportInlinePlain(tokens, props.notation, props.activeDialect, props.nlFuzzy, activeMeta?.toneValues);
-    navigator.clipboard?.writeText(out).catch(() => {});
-    setCopiedInline(true);
-    setTimeout(() => setCopiedInline(false), 1600);
+    const ok = await copyToClipboard(out);
+    if (ok) {
+      setCopyError(false);
+      setCopiedInline(true);
+      announce(t.copied);
+      window.setTimeout(() => setCopiedInline(false), 1600);
+    } else {
+      setCopiedInline(false);
+      setCopyError(true);
+      announce(t.copyFailed);
+      window.setTimeout(() => setCopyError(false), 3000);
+    }
   };
 
   const handleDownloadHtml = () => {
@@ -192,6 +302,7 @@ export function AnnotatorPage(props: Props) {
       props.activeDialect,
       props.nlFuzzy,
       activeMeta?.toneValues,
+      locale,
     );
     downloadBlob(html, `hakka-ruby-${props.activeDialect}.html`, "text/html;charset=utf-8");
   };
@@ -201,7 +312,22 @@ export function AnnotatorPage(props: Props) {
     const cues = parseSrt(text);
     const out = exportAnnotatedSrt(
       cues,
-      (line) => annotateText(line, lexicon, { nlFuzzy: props.nlFuzzy, sandhi: useSandhi, globalOverrides }),
+      (line, lineOffset) => {
+        const lineLen = Array.from(line).length;
+        const localIndexOverrides: Record<number, string> = {};
+        for (const [kStr, v] of Object.entries(indexOverrides)) {
+          const k = Number(kStr);
+          if (k >= lineOffset && k < lineOffset + lineLen) {
+            localIndexOverrides[k - lineOffset] = v;
+          }
+        }
+        return annotateText(line, lexicon, {
+          nlFuzzy: props.nlFuzzy,
+          sandhi: useSandhi,
+          globalOverrides,
+          indexOverrides: localIndexOverrides,
+        });
+      },
       props.notation,
       props.activeDialect,
       props.nlFuzzy,
@@ -219,13 +345,24 @@ export function AnnotatorPage(props: Props) {
       props.activeDialect,
       props.nlFuzzy,
       activeMeta?.toneValues,
+      locale,
     );
     const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     downloadBlob(buf, `hakka-ruby-${props.activeDialect}.epub`, "application/epub+zip");
   };
 
+  const trimmedCustom = customPronInput.trim();
+  const customFormatHint =
+    trimmedCustom && !/^[a-zA-Z']+[0-8](?:\*[0-8]?)?$/.test(trimmedCustom)
+      ? locale === "en"
+        ? "Tip: H++ usually uses letters + tone digit 1–8 (e.g. voi5, bod7)."
+        : locale === "zh-Hans"
+          ? "提示：扩展客拼通常为字母加调类数字 1–8（如 voi5、bod7）。"
+          : "提示：擴展客拼通常為字母加調類數字 1–8（如 voi5、bod7）。"
+      : null;
+
   return (
-    <div className="mx-auto max-w-[1220px] px-4 py-8 sm:px-6 space-y-5">
+    <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 space-y-5">
       <div className="animate-rise space-y-5">
         {/* Single-row editorial header + exports */}
         <div className="no-print flex flex-wrap items-end justify-between gap-4 border-b border-paper-border pb-5">
@@ -239,16 +376,18 @@ export function AnnotatorPage(props: Props) {
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <button
               type="button"
+              disabled={!lexicon}
               onClick={handleCopyInline}
-              className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong"
+              className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {copiedInline ? <Check className="h-3.5 w-3.5 text-malachite" /> : <Copy className="h-3.5 w-3.5 text-ink-muted" />}
               {copiedInline ? t.copied : t.annExportInline}
             </button>
             <button
               type="button"
+              disabled={!lexicon}
               onClick={handleDownloadHtml}
-              className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong"
+              className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <FileCode className="h-3.5 w-3.5 text-ink-muted" />
               {t.annExportHtml}
@@ -256,8 +395,9 @@ export function AnnotatorPage(props: Props) {
             {looksLikeSrt && (
               <button
                 type="button"
+                disabled={!lexicon}
                 onClick={handleDownloadSrt}
-                className="inline-flex items-center gap-1.5 rounded-full border border-ochre/35 bg-ochre-soft px-3.5 py-2 font-medium text-ochre transition-colors hover:bg-ochre hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-full border border-ochre/35 bg-ochre-soft px-3.5 py-2 font-medium text-ochre transition-colors hover:bg-ochre hover:text-ochre-on disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Subtitles className="h-3.5 w-3.5" />
                 {t.annExportSrt}
@@ -265,22 +405,43 @@ export function AnnotatorPage(props: Props) {
             )}
             <button
               type="button"
+              disabled={!lexicon}
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong"
+              className="inline-flex items-center gap-1.5 rounded-full border border-paper-border bg-paper-elevated px-3.5 py-2 font-medium text-ink transition-colors hover:border-paper-borderStrong disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Printer className="h-3.5 w-3.5 text-ink-muted" />
               {t.annExportPrint}
             </button>
             <button
               type="button"
+              disabled={!lexicon}
               onClick={handleDownloadEpub}
-              className="inline-flex items-center gap-1.5 rounded-full bg-seal px-4 py-2 font-medium text-white shadow-sheet transition-colors hover:bg-seal-hover"
+              className="inline-flex items-center gap-1.5 rounded-full bg-seal px-4 py-2 font-medium text-seal-on shadow-sheet transition-colors hover:bg-seal-hover disabled:border disabled:border-paper-control disabled:bg-paper-warm disabled:text-ink-muted disabled:cursor-not-allowed"
             >
               <BookDown className="h-3.5 w-3.5" />
               {t.annExportEpub}
             </button>
           </div>
         </div>
+
+        {(copyError || fileError) && (
+          <div
+            role="alert"
+            className="no-print flex items-center justify-between gap-3 rounded-lg border border-seal/35 bg-seal-soft px-4 py-2.5 text-xs text-seal"
+          >
+            <span>{fileError || t.copyFailed}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setFileError(null);
+                setCopyError(false);
+              }}
+              className="shrink-0 underline underline-offset-2"
+            >
+              {t.closeLabel}
+            </button>
+          </div>
+        )}
 
         {/* Recessed capsule controls strip */}
         <div className="no-print flex flex-wrap items-center gap-3 text-xs">
@@ -292,6 +453,7 @@ export function AnnotatorPage(props: Props) {
                 <button
                   key={s.labelHant}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => {
                     setText(s.text);
                     setActiveSample(s.labelHant);
@@ -345,7 +507,7 @@ export function AnnotatorPage(props: Props) {
           )}
 
           <label className="ml-auto inline-flex items-center gap-2 text-ink-muted">
-            <span>{locale === "en" ? "Size" : "字號"}</span>
+            <span>{locale === "en" ? "Size" : locale === "zh-Hans" ? "字号" : "字號"}</span>
             <input
               type="range"
               min={16}
@@ -354,42 +516,57 @@ export function AnnotatorPage(props: Props) {
               onChange={(e) => setFontSize(Number(e.target.value))}
               className="w-24 accent-seal"
             />
+            <span className="w-9 text-right font-mono text-[11px] tabular-nums text-ink-secondary">
+              {fontSize}px
+            </span>
           </label>
         </div>
 
         {/* Split-pane Workbench */}
         <div className="grid gap-5 lg:grid-cols-2">
           {/* Input */}
-          <section className="no-print flex flex-col rounded-xl border border-paper-border bg-paper-elevated">
+          <section className="no-print flex flex-col rounded-xl border border-paper-control/80 bg-paper-elevated">
             <div className="flex items-center justify-between border-b border-paper-border px-5 py-2.5 text-[11px] text-ink-muted">
-              <span>{t.annInputLabel}</span>
-              <span className="font-mono">{Array.from(text).length} chars</span>
+              <label htmlFor="ann-source-textarea">{t.annInputLabel}</label>
+              <span className="font-mono tabular-nums">
+                {Array.from(text).length}{" "}
+                {locale === "en" ? "chars" : "字"}
+              </span>
             </div>
             <textarea
+              id="ann-source-textarea"
               value={text}
               onChange={(e) => {
-                setText(e.target.value);
+                const next = e.target.value;
+                setText(next);
                 setActiveSample("");
                 setIndexOverrides({});
+                if (isSrtMode && parseSrt(next).length === 0) {
+                  setIsSrtMode(false);
+                }
               }}
               spellCheck={false}
-              className="min-h-[360px] flex-1 resize-y bg-transparent p-5 font-serif text-lg leading-relaxed text-ink focus:outline-none sm:p-6"
+              className="min-h-[360px] flex-1 resize-y rounded-b-xl bg-transparent p-5 font-serif text-lg leading-relaxed text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-seal/50 sm:p-6"
             />
           </section>
 
           {/* Archival Book-Proof Preview Sheet */}
           <section className="print-sheet relative flex flex-col rounded-xl border border-paper-borderStrong bg-paper-elevated shadow-sheet">
             <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-paper-border px-5 py-2.5 text-[11px] text-ink-muted">
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="shrink-0">{t.annPreviewLabel}</span>
-                <input
-                  type="text"
-                  value={docTitle}
-                  onChange={(e) => setDocTitle(e.target.value)}
-                  placeholder={defaultDocTitle}
-                  aria-label={locale === "en" ? "Export title" : locale === "zh-Hans" ? "导出标题" : "匯出標題"}
-                  className="w-36 rounded border border-paper-border bg-paper px-2 py-0.5 text-[11px] text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none sm:w-44"
-                />
+                <label className="inline-flex min-w-0 items-center gap-1.5">
+                  <span className="shrink-0 text-ink-muted">
+                    {locale === "en" ? "Title" : locale === "zh-Hans" ? "标题" : "標題"}
+                  </span>
+                  <input
+                    type="text"
+                    value={docTitle}
+                    onChange={(e) => setDocTitle(e.target.value)}
+                    placeholder={defaultDocTitle}
+                    className="w-36 rounded border border-paper-control bg-paper px-2 py-0.5 text-[11px] text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30 sm:w-44"
+                  />
+                </label>
               </div>
               <div className="flex items-center gap-2.5">
                 {customOverrideCount > 0 && (
@@ -406,90 +583,157 @@ export function AnnotatorPage(props: Props) {
                   </button>
                 )}
                 <span className="font-medium text-ink-secondary">
-                  {lexicon ? activeDialectLabel : locale === "en" ? "Loading…" : "載入中…"}
+                  {lexicon ? activeDialectLabel : lexiconError ? t.retryLabel : t.loadingGeneric}
                 </span>
               </div>
             </div>
 
             <div
-              className="flex-1 p-7 font-serif leading-[2.8] text-ink sm:p-8"
+              className="flex-1 p-4 font-serif leading-[2.8] text-ink sm:p-8"
               style={{ fontSize: `${fontSize}px` }}
             >
-              {!lexicon ? (
-                <div className="text-sm text-ink-muted">Loading lexicon…</div>
+              <header className="hidden print:block mb-5 border-b border-black/20 pb-3">
+                <h1 className="font-serif text-2xl font-bold text-black">{effectiveTitle}</h1>
+                <p className="mt-1 font-sans text-xs text-black/70">
+                  OpenHakka · {activeDialectLabel} · {props.notation}
+                </p>
+              </header>
+              {lexiconError ? (
+                <div
+                  role="alert"
+                  className="flex flex-col items-start gap-3 rounded-lg border border-seal/35 bg-seal-soft p-4 font-sans text-sm leading-normal text-seal"
+                >
+                  <p>{t.loadErrorLabel}</p>
+                  <button
+                    type="button"
+                    onClick={() => setLexiconReloadSeq((n) => n + 1)}
+                    className="rounded-full bg-seal px-4 py-1.5 text-xs font-medium text-seal-on hover:bg-seal-hover"
+                  >
+                    {t.retryLabel}
+                  </button>
+                </div>
+              ) : !lexicon ? (
+                <div className="text-sm text-ink-muted">{t.loadingLexicon}</div>
               ) : (
-                tokens.map((tok) => {
-                  if (tok.char === "\n") return <br key={tok.idx} />;
-                  const p = formatPron(tok.pron, tok.sandhiToneValue);
-                  const markClass = !showMarks
-                    ? ""
-                    : tok.source === "custom"
-                      ? "custom-mark"
-                      : tok.isPolyphone
-                        ? "polyphone-mark"
-                        : tok.source === "predicted"
-                          ? "predicted-mark"
-                          : tok.source === "oov" && IS_HAN.test(tok.char)
-                            ? "oov-mark"
-                            : "";
-                  if (!p) {
-                    if (!IS_HAN.test(tok.char)) {
-                      return <span key={tok.idx}>{tok.char}</span>;
+                (() => {
+                  const CLOSE_PUNCT = /^[。，？！、；：）》」』〉】.,?!;:)]$/;
+                  const renderToken = (tok: AnnotatedChar) => {
+                    if (tok.char === "\n") return <br key={tok.idx} />;
+                    const p = formatPron(tok.pron, tok.sandhiToneValue);
+                    const markClass = !showMarks
+                      ? ""
+                      : tok.source === "custom"
+                        ? "custom-mark"
+                        : tok.isPolyphone
+                          ? "polyphone-mark"
+                          : tok.source === "predicted"
+                            ? "predicted-mark"
+                            : tok.source === "oov" && IS_HAN.test(tok.char)
+                              ? "oov-mark"
+                              : "";
+                    const openTok = () => {
+                      setSelectedToken(tok);
+                      setCustomPronInput(tok.pron ?? "");
+                    };
+                    const tokAriaLabel = p
+                      ? locale === "en"
+                        ? `${tok.char}, reading ${p}${tok.isPolyphone ? ", polyphone" : ""}`
+                        : locale === "zh-Hans"
+                          ? `${tok.char}，读音 ${p}${tok.isPolyphone ? "，多音字" : ""}`
+                          : `${tok.char}，讀音 ${p}${tok.isPolyphone ? "，多音字" : ""}`
+                      : locale === "en"
+                        ? `${tok.char}, unlisted`
+                        : locale === "zh-Hans"
+                          ? `${tok.char}，未收录`
+                          : `${tok.char}，未收錄`;
+                    if (!p) {
+                      if (!IS_HAN.test(tok.char)) {
+                        return <span key={tok.idx}>{tok.char}</span>;
+                      }
+                      return (
+                        <span
+                          key={tok.idx}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={tokAriaLabel}
+                          className={`cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal ${markClass}`}
+                          onClick={openTok}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              openTok();
+                            }
+                          }}
+                        >
+                          {tok.char}
+                        </span>
+                      );
                     }
                     return (
-                      <span
+                      <ruby
                         key={tok.idx}
-                        className={markClass}
-                        onClick={() => {
-                          setSelectedToken(tok);
-                          setCustomPronInput("");
+                        role="button"
+                        tabIndex={0}
+                        aria-label={tokAriaLabel}
+                        className={`dict-ruby mx-[1.5px] cursor-pointer rounded-sm px-[1px] transition-colors hover:bg-seal-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal ${markClass}`}
+                        onClick={openTok}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openTok();
+                          }
                         }}
+                        title={
+                          tok.sandhiRule
+                            ? `${tok.word ? `${tok.word} · ` : ""}${tok.source} · ${tok.sandhiRule}`
+                            : tok.word
+                              ? `${tok.word} (${tok.source})`
+                              : tok.source
+                        }
                       >
                         {tok.char}
-                      </span>
+                        <rt
+                          className="text-seal"
+                          style={{ fontSize: `${Math.max(10, Math.round(fontSize * 0.46))}px` }}
+                        >
+                          {p}
+                        </rt>
+                      </ruby>
                     );
+                  };
+                  const out: ReactNode[] = [];
+                  for (let i = 0; i < tokens.length; i += 1) {
+                    const tok = tokens[i];
+                    const next = tokens[i + 1];
+                    if (tok.char !== "\n" && next && next.char !== "\n" && CLOSE_PUNCT.test(next.char)) {
+                      out.push(
+                        <span key={`grp-${tok.idx}`} className="inline-block whitespace-nowrap">
+                          {renderToken(tok)}
+                          {renderToken(next)}
+                        </span>,
+                      );
+                      i += 1;
+                    } else {
+                      out.push(renderToken(tok));
+                    }
                   }
-                  return (
-                    <ruby
-                      key={tok.idx}
-                      className={`dict-ruby mx-[1.5px] cursor-pointer rounded-sm px-[1px] transition-colors hover:bg-seal-soft ${markClass}`}
-                      onClick={() => {
-                        setSelectedToken(tok);
-                        setCustomPronInput(tok.pron ?? "");
-                      }}
-                      title={
-                        tok.sandhiRule
-                          ? `${tok.word ? `${tok.word} · ` : ""}${tok.source} · ${tok.sandhiRule}`
-                          : tok.word
-                            ? `${tok.word} (${tok.source})`
-                            : tok.source
-                      }
-                    >
-                      {tok.char}
-                      <rt
-                        className="text-seal/90"
-                        style={{ fontSize: `${Math.max(10, Math.round(fontSize * 0.46))}px` }}
-                      >
-                        {p}
-                      </rt>
-                    </ruby>
-                  );
-                })
+                  return out;
+                })()
               )}
             </div>
 
             {showMarks && (
               <div className="no-print flex flex-wrap gap-4 border-t border-paper-border px-5 py-2.5 text-[11px] text-ink-muted">
-                <span className="border-b-[1.5px] border-dotted border-seal">
+                <span className="polyphone-mark cursor-default">
                   {locale === "en" ? "Polyphone" : locale === "zh-Hans" ? "多音字" : "多音字"}
                 </span>
-                <span className="border-b-[1.5px] border-dotted border-ochre">
+                <span className="predicted-mark cursor-default">
                   {locale === "en" ? "Predicted" : locale === "zh-Hans" ? "推导补字" : "推導補字"}
                 </span>
-                <span className="border-b-[1.5px] border-dashed border-ink-muted">
+                <span className="oov-mark cursor-default">
                   {locale === "en" ? "Unlisted" : locale === "zh-Hans" ? "未收录" : "未收錄"}
                 </span>
-                <span className="border-b-[1.5px] border-solid border-malachite">
+                <span className="custom-mark cursor-default">
                   {locale === "en" ? "Custom" : locale === "zh-Hans" ? "已自订" : "已自訂"}
                 </span>
               </div>
@@ -505,14 +749,18 @@ export function AnnotatorPage(props: Props) {
           onClick={() => setSelectedToken(null)}
         >
           <div
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
+            aria-labelledby="ann-modal-title"
             className="w-full max-w-sm space-y-4 rounded-xl border border-paper-borderStrong bg-paper-elevated p-5 shadow-card"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between">
               <div className="flex items-baseline gap-3">
-                <span className="font-serif text-4xl font-semibold text-ink">{selectedToken.char}</span>
+                <span id="ann-modal-title" className="font-serif text-4xl font-semibold text-ink">
+                  {selectedToken.char}
+                </span>
                 <div className="text-xs text-ink-muted">
                   <div>
                     {locale === "en"
@@ -578,7 +826,7 @@ export function AnnotatorPage(props: Props) {
                       <button
                         type="button"
                         onClick={() => applyAll(selectedToken, cand)}
-                        className="rounded-full bg-seal px-2.5 py-0.5 text-white hover:bg-seal-hover"
+                        className="rounded-full bg-seal px-2.5 py-0.5 text-seal-on hover:bg-seal-hover"
                       >
                         {t.annApplyAll}
                       </button>
@@ -588,31 +836,65 @@ export function AnnotatorPage(props: Props) {
               </div>
             )}
 
-            <div className="flex gap-2">
+            <form
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                if (trimmedCustom) applyOne(selectedToken, trimmedCustom);
+              }}
+              className="space-y-2"
+            >
               <input
                 type="text"
                 value={customPronInput}
                 onChange={(e) => setCustomPronInput(e.target.value)}
                 placeholder={t.annCustomPlaceholder}
-                className="flex-1 rounded-full border border-paper-border bg-paper px-3 py-1.5 font-mono text-xs text-ink focus:border-seal focus:outline-none"
+                aria-label={t.annCustomPlaceholder}
+                className="w-full rounded-full border border-paper-border bg-paper px-3 py-1.5 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
               />
-              <button
-                type="button"
-                disabled={!customPronInput.trim()}
-                onClick={() => applyOne(selectedToken, customPronInput.trim())}
-                className="rounded-full border border-paper-border bg-paper-elevated px-3 py-1.5 text-xs disabled:opacity-40 hover:border-seal hover:text-seal"
-              >
-                {t.annApplyOne}
-              </button>
-            </div>
+              {customFormatHint && (
+                <p className="px-1 text-[11px] text-ochre">{customFormatHint}</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={!trimmedCustom}
+                  className="rounded-full border border-paper-border bg-paper-elevated px-3 py-1 text-xs disabled:opacity-40 hover:border-seal hover:text-seal"
+                >
+                  {t.annApplyOne}
+                </button>
+                <button
+                  type="button"
+                  disabled={!trimmedCustom}
+                  onClick={() => applyAll(selectedToken, trimmedCustom)}
+                  className="rounded-full bg-seal px-3 py-1 text-xs font-medium text-seal-on disabled:opacity-40 hover:bg-seal-hover"
+                >
+                  {t.annApplyAll}
+                </button>
+              </div>
+            </form>
 
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between gap-2 pt-1">
+              {selectedToken.source === "custom" ? (
+                <button
+                  type="button"
+                  onClick={() => revertTokenOverride(selectedToken)}
+                  className="rounded-full border border-paper-border px-3 py-1 text-xs text-malachite hover:border-seal hover:text-seal"
+                >
+                  {locale === "en"
+                    ? "Revert to default"
+                    : locale === "zh-Hans"
+                      ? "恢复默认"
+                      : "恢復預設"}
+                </button>
+              ) : (
+                <span />
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedToken(null)}
                 className="rounded-full px-3 py-1 text-xs text-ink-secondary hover:bg-paper-warm"
               >
-                {locale === "en" ? "Close" : locale === "zh-Hans" ? "关闭" : "關閉"}
+                {t.closeLabel}
               </button>
             </div>
           </div>

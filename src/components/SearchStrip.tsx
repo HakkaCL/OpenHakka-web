@@ -76,7 +76,7 @@ export function SearchStrip(props: SearchStripProps) {
     };
   }, [open]);
 
-  const activeMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
+  const huiyangMeta = props.manifest.dialects.find((d) => d.slug === "huiyang");
 
   useEffect(() => {
     const q = searchDraft.trim();
@@ -86,11 +86,16 @@ export function SearchStrip(props: SearchStripProps) {
       return;
     }
     const reqId = ++reqIdRef.current;
-    searchClient.search(q, { limit: 8 }).then((resp) => {
-      if (reqId === reqIdRef.current) {
-        setSuggestions(resp.results);
-      }
-    });
+    const timer = window.setTimeout(() => {
+      searchClient.search(q, { limit: 8 }).then((resp) => {
+        if (reqId === reqIdRef.current) {
+          setSuggestions(resp.results);
+        }
+      });
+    }, 100);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [
     searchDraft,
     open,
@@ -128,15 +133,28 @@ export function SearchStrip(props: SearchStripProps) {
     props.onQuerySubmit(q);
   };
 
+  const showDropdown =
+    !composing &&
+    open &&
+    searchDraft.trim().length > 0 &&
+    (suggestions.length > 0 || !props.searchStatus.searchCoreReady);
+
   return (
     <div className="no-print">
       <div className="border-b border-paper-border bg-paper-elevated">
         <div ref={wrapRef} className="relative mx-auto max-w-[1160px] px-4 sm:px-6">
-          <form onSubmit={handleSubmit} className="flex h-[50px] items-center gap-3">
+          <form
+            onSubmit={handleSubmit}
+            className="flex h-[50px] items-center gap-3 rounded-xl px-1 focus-within:ring-2 focus-within:ring-seal/40"
+          >
             <Search className="h-4 w-4 shrink-0 text-ink-muted" />
             <input
               ref={inputRef}
               type="search"
+              role="combobox"
+              aria-expanded={showDropdown}
+              aria-controls="ss-listbox"
+              aria-autocomplete="list"
               value={draft}
               onFocus={() => setOpen(true)}
               onCompositionStart={() => {
@@ -179,8 +197,8 @@ export function SearchStrip(props: SearchStripProps) {
               }}
               aria-activedescendant={activeIdx >= 0 ? `ss-opt-${activeIdx}` : undefined}
               placeholder={t.searchPlaceholder}
-              aria-label="Dictionary search"
-              className="w-full bg-transparent text-[15px] text-ink placeholder:text-ink-muted/75 focus:outline-none"
+              aria-label={t.searchAriaLabel}
+              className="w-full bg-transparent text-[15px] text-ink placeholder:text-ink-muted focus:outline-none"
             />
             {draft && (
               <button
@@ -190,24 +208,25 @@ export function SearchStrip(props: SearchStripProps) {
                   setSearchDraft("");
                   setOpen(false);
                 }}
-                aria-label="Clear search"
-                className="rounded-full p-1 text-ink-muted hover:bg-paper-warm hover:text-ink"
+                aria-label={t.clearSearchAria}
+                className="inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-full p-1.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
             <button
               type="submit"
-              aria-label="Submit search"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper-warm hover:text-seal transition-colors"
+              aria-label={t.submitSearchAria}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper-warm hover:text-seal transition-colors"
             >
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
           {/* Instant-lookup dropdown */}
-          {!composing && open && searchDraft.trim().length > 0 && (suggestions.length > 0 || !props.searchStatus.searchCoreReady) && (
+          {showDropdown && (
             <div
+              id="ss-listbox"
               role="listbox"
               className="absolute left-4 right-4 top-[50px] z-40 max-w-[760px] overflow-hidden rounded-b-xl border border-t-0 border-paper-borderStrong bg-paper-elevated shadow-card sm:left-6 sm:right-auto sm:w-full"
             >
@@ -216,9 +235,9 @@ export function SearchStrip(props: SearchStripProps) {
               ) : (
               <div className="divide-y divide-paper-border/70">
                 {suggestions.map((item, idx) => {
-                  const pron = formatHppSequence(item.primaryHpp, props.notation, props.activeDialect, {
+                  const pron = formatHppSequence(item.primaryHpp, props.notation, "huiyang", {
                     nlFuzzy: props.nlFuzzy,
-                    toneValues: activeMeta?.toneValues,
+                    toneValues: huiyangMeta?.toneValues,
                   });
                   const target =
                     item.kind === "char"
@@ -253,10 +272,15 @@ export function SearchStrip(props: SearchStripProps) {
                         {pron && (
                           <span className="font-ipa text-[13px] text-seal shrink-0">{pron}</span>
                         )}
+                        {pron && props.activeDialect !== "huiyang" && (
+                          <span className="shrink-0 rounded bg-paper-warm px-1 py-0.5 text-[11px] leading-none text-ink-muted">
+                            {t.huiyangRefTag}
+                          </span>
+                        )}
                         {(item.zhSnippet || item.enSnippet) && (
                           <span className="truncate text-xs text-ink-secondary">
                             {locale !== "en" && !item.zhSnippet && item.enSnippet && (
-                              <span className="mr-1.5 rounded bg-paper-warm px-1 py-0.5 font-mono text-[10px] text-ink-muted">
+                              <span className="mr-1.5 rounded bg-paper-warm px-1 py-0.5 font-mono text-[11px] text-ink-muted">
                                 EN
                               </span>
                             )}
@@ -266,7 +290,7 @@ export function SearchStrip(props: SearchStripProps) {
                           </span>
                         )}
                       </div>
-                      <span className="shrink-0 text-[10px] font-medium text-ink-muted">
+                      <span className="shrink-0 text-[11px] font-medium text-ink-muted">
                         {item.kind === "char" ? t.typeChar : t.typeWord}
                       </span>
                     </button>
@@ -287,6 +311,7 @@ export function SearchStrip(props: SearchStripProps) {
               <button
                 key={tab.path}
                 type="button"
+                aria-current={tab.active ? "page" : undefined}
                 onClick={() => props.navigate(tab.path)}
                 className={`h-[42px] shrink-0 border-b-2 px-4 font-serif text-[15px] transition-colors ${
                   tab.active

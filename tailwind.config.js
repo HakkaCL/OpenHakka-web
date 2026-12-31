@@ -11,6 +11,8 @@ export default {
           warm: "rgb(var(--bg-warm-rgb) / <alpha-value>)",
           border: "rgb(var(--border-line-rgb) / <alpha-value>)",
           borderStrong: "rgb(var(--border-strong-rgb) / <alpha-value>)",
+          control: "rgb(var(--border-control-rgb) / <alpha-value>)",
+          ungraded: "rgb(var(--bar-ungraded-rgb) / <alpha-value>)",
         },
         ink: {
           DEFAULT: "rgb(var(--text-ink-rgb) / <alpha-value>)",
@@ -27,6 +29,7 @@ export default {
           DEFAULT: "rgb(var(--accent-seal-rgb) / <alpha-value>)",
           hover: "rgb(var(--accent-seal-hover-rgb) / <alpha-value>)",
           soft: "rgb(var(--accent-seal-soft-rgb) / <alpha-value>)",
+          on: "rgb(var(--accent-seal-on-rgb) / <alpha-value>)",
         },
         malachite: {
           DEFAULT: "rgb(var(--accent-malachite-rgb) / <alpha-value>)",
@@ -35,6 +38,7 @@ export default {
         ochre: {
           DEFAULT: "rgb(var(--accent-ochre-rgb) / <alpha-value>)",
           soft: "rgb(var(--accent-ochre-soft-rgb) / <alpha-value>)",
+          on: "rgb(var(--accent-ochre-on-rgb) / <alpha-value>)",
         },
       },
       fontFamily: {

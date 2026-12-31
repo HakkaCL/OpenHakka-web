@@ -1,4 +1,6 @@
-import type { Locale, NotationMode } from "../types";
+import type { Locale, NotationMode, ThemeMode } from "../types";
+import { NOTATION_LABELS } from "./phonology";
+import { parseThemeMode, THEME_STORAGE_KEY } from "./theme";
 
 export interface SavedPrefs {
   activeDialect?: string;
@@ -16,19 +18,11 @@ const PREFS_KEY = "openhakka_prefs";
 const RECENT_KEY = "openhakka_recent";
 const BOOKMARKS_KEY = "openhakka_bookmarks";
 const ANN_OVERRIDES_PREFIX = "openhakka_ann_overrides_";
+const CONTRIB_DRAFT_PREFIX = "openhakka_contrib_draft_";
+const ANN_DRAFT_KEY = "openhakka_ann_draft";
 
 const VALID_LOCALES = new Set<string>(["zh-Hant", "zh-Hans", "en"]);
-const VALID_NOTATIONS = new Set<string>([
-  "hpp",
-  "hpp_diacritic",
-  "toneless",
-  "ipa",
-  "ipa_narrow",
-  "ipa_value",
-  "ipa_chao",
-  "gd",
-  "hkilang",
-]);
+const VALID_NOTATIONS = new Set<string>(Object.keys(NOTATION_LABELS));
 
 function safeGet(key: string): string | null {
   try {
@@ -80,6 +74,68 @@ export function loadPrefs(): SavedPrefs {
 
 export function savePrefs(prefs: Required<SavedPrefs>): void {
   safeSet(PREFS_KEY, JSON.stringify(prefs));
+}
+
+export function loadThemeMode(): ThemeMode {
+  return parseThemeMode(safeGet(THEME_STORAGE_KEY));
+}
+
+export function saveThemeMode(mode: ThemeMode): void {
+  safeSet(THEME_STORAGE_KEY, mode);
+}
+
+export function loadContributionDraft<T>(key: string): T | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const raw = window.sessionStorage.getItem(CONTRIB_DRAFT_PREFIX + key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function saveContributionDraft(key: string, value: unknown): void {
+  try {
+    if (typeof window === "undefined") return;
+    window.sessionStorage.setItem(CONTRIB_DRAFT_PREFIX + key, JSON.stringify(value));
+  } catch {
+    // ignore quota / private-mode errors
+  }
+}
+
+export function clearContributionDraft(key: string): void {
+  try {
+    if (typeof window === "undefined") return;
+    window.sessionStorage.removeItem(CONTRIB_DRAFT_PREFIX + key);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadAnnotatorDraft(): { text?: string; docTitle?: string } | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const raw = window.sessionStorage.getItem(ANN_DRAFT_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== "object") return null;
+    return {
+      ...(typeof obj.text === "string" ? { text: obj.text } : {}),
+      ...(typeof obj.docTitle === "string" ? { docTitle: obj.docTitle } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveAnnotatorDraft(draft: { text: string; docTitle: string }): void {
+  try {
+    if (typeof window === "undefined") return;
+    window.sessionStorage.setItem(ANN_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // ignore quota / private-mode errors
+  }
 }
 
 function parseEntryList(raw: string | null): SavedEntry[] {

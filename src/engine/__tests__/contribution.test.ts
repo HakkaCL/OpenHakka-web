@@ -3,6 +3,8 @@ import {
   buildGitHubFallbackUrl,
   buildGitHubIssue,
   escapeMarkdown,
+  formatContributionError,
+  formatContributionPlainText,
   validateContributionPayload,
 } from "../contribution";
 
@@ -134,5 +136,50 @@ describe("contribution schema, validation, and issue builder", () => {
     const url = buildGitHubFallbackUrl(parsed.data);
     expect(url.startsWith("https://github.com/HakkaCL/OpenHakka-web/issues/new?")).toBe(true);
     expect(url.length).toBeLessThan(8000);
+  });
+
+  it("returns structured validation codes and localized error messages", () => {
+    const res = validateContributionPayload({
+      mode: "new-gloss",
+      headword: "測試",
+      zhGloss: "釋義",
+      ccByConsent: false,
+    });
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.code).toBe("consent_required");
+    expect(formatContributionError(res, "zh-Hant")).toContain("CC BY 4.0");
+    expect(formatContributionError(res, "zh-Hant")).toContain("勾選");
+    expect(formatContributionError(res, "zh-Hans")).toContain("勾选");
+    expect(formatContributionError(res, "en")).toBe("CC BY 4.0 originality consent is required");
+
+    const tooLong = validateContributionPayload({
+      mode: "new-gloss",
+      headword: "測試",
+      zhGloss: "a".repeat(1501),
+      ccByConsent: true,
+    });
+    expect(tooLong.ok).toBe(false);
+    if (tooLong.ok) return;
+    expect(tooLong.code).toBe("field_too_long");
+    expect(formatContributionError(tooLong, "zh-Hans")).toContain("中文释义");
+  });
+
+  it("never claims CC BY 4.0 confirmation in fallback outputs when ccByConsent is false", () => {
+    const draft = {
+      mode: "new-gloss" as const,
+      headword: "測試詞",
+      dialect: "huiyang",
+      zhGloss: "未勾選測試",
+      ccByConsent: false,
+    };
+    const issue = buildGitHubIssue(draft, "2026-12-31T00:00:00.000Z");
+    expect(issue.body).toContain("待確認（尚未勾選 CC BY 4.0 原創確認");
+    expect(issue.body).not.toContain("已確認原創並同意以 CC BY 4.0");
+    expect(issue.body).toContain('"license": "PENDING-CC-BY-4.0"');
+
+    const plain = formatContributionPlainText(draft);
+    expect(plain).toContain("待確認（尚未勾選 CC BY 4.0 原創確認）");
+    expect(plain).not.toContain("授權：CC BY 4.0 原創確認");
   });
 });

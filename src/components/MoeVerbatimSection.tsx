@@ -1,6 +1,7 @@
 import type { MoeEntry, NotationMode } from "../types";
 import { matchMoeHeteronym } from "../engine/entryHelpers";
 import { formatMoeReading } from "../engine/phonology";
+import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "./DictSourceBlock";
 
 interface Props {
@@ -47,7 +48,7 @@ function renderMoeInline(text: string) {
     tok.kind === "tag" ? (
       <span
         key={idx}
-        className="mx-0.5 inline-block rounded bg-paper-warm px-1 py-0.5 align-baseline text-[10px] font-medium leading-none text-ink-secondary"
+        className="mx-0.5 inline-block rounded bg-paper-warm px-1 py-0.5 align-baseline text-[11px] font-medium leading-none text-ink-secondary"
       >
         {tok.value}
       </span>
@@ -98,6 +99,9 @@ export function MoeVerbatimSection({
   requestedHeadword,
   activeReadingFilter = null,
 }: Props) {
+  const { locale } = useI18n();
+  const l = (zhHant: string, zhHans: string, en: string) =>
+    locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
   const moedictUrl = `https://www.moedict.tw/:${encodeURIComponent(entry.title)}`;
 
   const meta = (
@@ -105,7 +109,7 @@ export function MoeVerbatimSection({
       {requestedHeadword && requestedHeadword !== entry.title && (
         <>
           <span>
-            異形詞「
+            {l("異形詞「", "异形词「", "variant “")}
             <button
               type="button"
               onClick={() => navigate(`/word/${encodeURIComponent(entry.title)}`)}
@@ -113,12 +117,12 @@ export function MoeVerbatimSection({
             >
               {entry.title}
             </button>
-            」
+            {l("」", "」", "”")}
           </span>
           <span aria-hidden="true">·</span>
         </>
       )}
-      <span>CC BY-ND 3.0 臺灣</span>
+      <span>{l("CC BY-ND 3.0 臺灣", "CC BY-ND 3.0 台湾", "CC BY-ND 3.0 TW")}</span>
       <span aria-hidden="true">·</span>
       <a
         href={moedictUrl}
@@ -126,7 +130,7 @@ export function MoeVerbatimSection({
         rel="noreferrer"
         className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
       >
-        原條目 ↗
+        {l("原條目 ↗", "原条目 ↗", "Source ↗")}
       </a>
     </>
   );
@@ -134,13 +138,12 @@ export function MoeVerbatimSection({
   return (
     <DictSourceBlock
       id="moe"
-      lang="zh-Hant"
-      title="臺灣客語辭典"
+      title={l("臺灣客語辭典", "台湾客语辞典", "Taiwan Hakka Dictionary (MoE)")}
       meta={meta}
       separated={separated}
     >
       {/* Verbatim heteronyms — unified top reading strip + inline badge + 16px body */}
-      <div className="space-y-4">
+      <div className="space-y-4" lang="zh-Hant">
         {(entry.heteronyms ?? []).map((het, hIdx) => {
           const parsedPinyin = het.pinyin ? parseMoePinyin(het.pinyin) : null;
           const syns = parseMoeRelated(het.synonyms);
@@ -165,7 +168,7 @@ export function MoeVerbatimSection({
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                       {parsedPinyin.map((it, idx) => (
                         <span key={`${it.tag}-${idx}`} className="inline-flex items-center gap-1.5" title={it.reading}>
-                          <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-secondary">
+                          <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] font-medium leading-none text-ink-secondary">
                             {it.tag}
                           </span>
                           <span className="font-ipa text-[14px] text-ink">
@@ -188,7 +191,7 @@ export function MoeVerbatimSection({
                       <div className="space-y-2">
                         <div className="text-[16px] leading-relaxed text-ink">
                           {d.type && (
-                            <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary">
+                            <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-ink-secondary">
                               {d.type}
                             </span>
                           )}
@@ -237,7 +240,7 @@ export function MoeVerbatimSection({
                 <div className="space-y-1.5 text-xs">
                   {syns.length > 0 && (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-ink-muted">近義詞</span>
+                      <span className="text-ink-muted">{l("近義詞", "近义词", "Synonyms")}</span>
                       {syns.map((term) => (
                         <button
                           key={term}
@@ -252,7 +255,7 @@ export function MoeVerbatimSection({
                   )}
                   {ants.length > 0 && (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-ink-muted">反義詞</span>
+                      <span className="text-ink-muted">{l("反義詞", "反义词", "Antonyms")}</span>
                       {ants.map((term) => (
                         <button
                           key={term}

@@ -98,6 +98,15 @@ describe("SearchIndex incremental indexing and helpers", () => {
     const limited = idx.search("發", { limit: 2 });
     expect(limited.length).toBe(2);
     expect(limited[0].score).toBeGreaterThanOrEqual(limited[1].score);
+
+    const stats = idx.searchWithStats("發", { limit: 2 });
+    expect(stats.results.length).toBe(2);
+    expect(stats.totalMatches).toBeGreaterThan(2);
+    expect(stats.capped).toBe(true);
+
+    const uncapped = idx.searchWithStats("發", { limit: 20 });
+    expect(uncapped.capped).toBe(false);
+    expect(uncapped.totalMatches).toBe(uncapped.results.length);
   });
 
   it("decodes OHB1 binary shards identically to JSON rows", () => {
@@ -220,8 +229,14 @@ describe("SearchIndex incremental indexing and helpers", () => {
     const charHits = idx.search("teu2", { type: "char" });
     expect(charHits.some((r) => r.headword === "頭" && r.primaryHpp === "teu2")).toBe(true);
     expect(idx.search("tio2", { type: "char" }).some((r) => r.headword === "頭")).toBe(true);
-    expect(idx.search("teu2", { type: "char", dialectBit: 1 << 8 })).toEqual([]);
+    expect(idx.search("teu2", { type: "char", dialectBit: 1 << 8 }).some((r) => r.headword === "頭")).toBe(false);
     expect(idx.search("tio2", { type: "char", dialectBit: 1 << 8 }).some((r) => r.headword === "頭")).toBe(true);
+
+    // Short Hanzi character search honors dialectBit and gradeFilter
+    expect(idx.search("頭", { type: "char", dialectBit: 1 << 0 }).some((r) => r.headword === "頭")).toBe(true);
+    expect(idx.search("頭", { type: "char", dialectBit: 1 << 10 })).toEqual([]);
+    expect(idx.search("頭", { type: "char", grade: "B" }).some((r) => r.headword === "頭")).toBe(true);
+    expect(idx.search("頭", { type: "char", grade: "A" })).toEqual([]);
 
     // OHB2 encode/decode exact parity with appendRows including altHppPipe column
     const encoder = new TextEncoder();

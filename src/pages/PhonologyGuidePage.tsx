@@ -17,11 +17,13 @@ const CONVERTER_PRESETS = ["bod7 mung5", "ngai2", "zon3 vug7 ka1", "shiu3 zhi3 g
 
 const INITIAL_GROUPS: Array<{
   groupZh: string;
+  groupHans: string;
   groupEn: string;
-  items: Array<{ sym: string; ipa: string; ex?: string; note?: string; noteEn?: string }>;
+  items: Array<{ sym: string; ipa: string; ex?: string; note?: string; noteHans?: string; noteEn?: string }>;
 }> = [
   {
     groupZh: "雙唇・唇齒",
+    groupHans: "双唇・唇齿",
     groupEn: "Bilabial & Labiodental",
     items: [
       { sym: "b", ipa: "p", ex: "巴" },
@@ -29,11 +31,12 @@ const INITIAL_GROUPS: Array<{
       { sym: "m", ipa: "m", ex: "媽" },
       { sym: "f", ipa: "f", ex: "花" },
       { sym: "v", ipa: "v", ex: "話" },
-      { sym: "bb", ipa: "b", note: "詔安濁塞", noteEn: "Zhao'an" },
+      { sym: "bb", ipa: "b", note: "詔安濁塞", noteHans: "诏安浊塞", noteEn: "Zhao'an" },
     ],
   },
   {
     groupZh: "舌尖",
+    groupHans: "舌尖",
     groupEn: "Alveolar",
     items: [
       { sym: "d", ipa: "t", ex: "打" },
@@ -44,17 +47,19 @@ const INITIAL_GROUPS: Array<{
   },
   {
     groupZh: "舌根・喉",
+    groupHans: "舌根・喉",
     groupEn: "Velar & Glottal",
     items: [
       { sym: "g", ipa: "k", ex: "家" },
       { sym: "k", ipa: "kʰ", ex: "客" },
       { sym: "ng", ipa: "ŋ", ex: "𠊎" },
       { sym: "h", ipa: "h", ex: "蝦" },
-      { sym: "'", ipa: "ʔ", ex: "阿", note: "零／喉塞", noteEn: "zero/glottal" },
+      { sym: "'", ipa: "ʔ", ex: "阿", note: "零／喉塞", noteHans: "零／喉塞", noteEn: "zero/glottal" },
     ],
   },
   {
     groupZh: "齒齦・捲舌・齦顎",
+    groupHans: "齿龈・卷舌・龈腭",
     groupEn: "Sibilants & Affricates",
     items: [
       { sym: "z", ipa: "ts", ex: "祖" },
@@ -67,18 +72,19 @@ const INITIAL_GROUPS: Array<{
       { sym: "j", ipa: "tɕ", ex: "雞" },
       { sym: "q", ipa: "tɕʰ", ex: "七" },
       { sym: "x", ipa: "ɕ", ex: "西" },
-      { sym: "r", ipa: "ʝ", note: "南四縣", noteEn: "S. Sixian" },
+      { sym: "r", ipa: "ʝ", note: "南四縣", noteHans: "南四县", noteEn: "S. Sixian" },
     ],
   },
   {
     groupZh: "跨腔擴展",
+    groupHans: "跨腔扩展",
     groupEn: "Extended",
     items: [
-      { sym: "nj", ipa: "ȵ", note: "顎鼻音", noteEn: "palatal nasal" },
-      { sym: "sl", ipa: "ɬ", note: "清邊擦", noteEn: "lateral fric." },
-      { sym: "gh", ipa: "ɣ", note: "濁軟顎擦", noteEn: "velar fric." },
-      { sym: "dd / gg / zz / jj / hh", ipa: "d ɡ z ʑ ɦ", note: "濁音系列", noteEn: "voiced series" },
-      { sym: "th", ipa: "θ", note: "清齒間擦", noteEn: "dental fric." },
+      { sym: "nj", ipa: "ȵ", note: "顎鼻音", noteHans: "腭鼻音", noteEn: "palatal nasal" },
+      { sym: "sl", ipa: "ɬ", note: "清邊擦", noteHans: "清边擦", noteEn: "lateral fric." },
+      { sym: "gh", ipa: "ɣ", note: "濁軟顎擦", noteHans: "浊软腭擦", noteEn: "velar fric." },
+      { sym: "dd / gg / zz / jj / hh", ipa: "d ɡ z ʑ ɦ", note: "濁音系列", noteHans: "浊音系列", noteEn: "voiced series" },
+      { sym: "th", ipa: "θ", note: "清齒間擦", noteHans: "清齿间擦", noteEn: "dental fric." },
     ],
   },
 ];
@@ -178,7 +184,7 @@ const TAIWAN_TONE_ROWS: Array<{ name: string; nameHans: string; nameEn: string; 
 ];
 
 export function PhonologyGuidePage(props: Props) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const [sampleInput, setSampleInput] = useState("bod7 mung5");
 
   const activeMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
@@ -257,7 +263,7 @@ export function PhonologyGuidePage(props: Props) {
               <select
                 value={props.activeDialect}
                 onChange={(e) => props.setActiveDialect(e.target.value)}
-                aria-label="Reference dialect for tone values"
+                aria-label={t.referenceDialectAria}
                 className="rounded-full border border-paper-border bg-paper px-2.5 py-0.5 text-ink-secondary focus:border-seal focus:outline-none"
               >
                 {props.manifest.dialects.map((d) => (
@@ -274,8 +280,8 @@ export function PhonologyGuidePage(props: Props) {
             value={sampleInput}
             onChange={(e) => setSampleInput(e.target.value)}
             placeholder="bod7 mung5"
-            aria-label="Hakka Pinyin Plus input"
-            className="w-full rounded-xl border border-paper-borderStrong bg-paper px-3.5 py-2.5 font-mono text-base text-ink focus:border-seal/70 focus:outline-none focus:ring-4 focus:ring-seal/10 sm:px-4 sm:py-3"
+            aria-label={t.hppInputAria}
+            className="w-full rounded-xl border border-paper-control bg-paper px-3.5 py-2.5 font-mono text-base text-ink focus:border-seal/70 focus:outline-none focus:ring-4 focus:ring-seal/10 sm:px-4 sm:py-3"
           />
 
           <div
@@ -314,7 +320,7 @@ export function PhonologyGuidePage(props: Props) {
             {INITIAL_GROUPS.map((grp) => (
               <div key={grp.groupZh} className="grid gap-3 py-4 sm:grid-cols-[150px_1fr]">
                 <div className="text-xs font-medium text-ink-secondary pt-0.5">
-                  {locale === "en" ? grp.groupEn : grp.groupZh}
+                  {locale === "en" ? grp.groupEn : locale === "zh-Hans" ? grp.groupHans : grp.groupZh}
                 </div>
                 <div className="flex flex-wrap gap-x-6 gap-y-2.5">
                   {grp.items.map((it) => (
@@ -324,7 +330,7 @@ export function PhonologyGuidePage(props: Props) {
                       {it.ex && charLink(it.ex)}
                       {(it.note || it.noteEn) && (
                         <span className="text-[11px] text-ink-muted">
-                          {locale === "en" ? it.noteEn : it.note}
+                          {locale === "en" ? it.noteEn : locale === "zh-Hans" ? (it.noteHans ?? it.note) : it.note}
                         </span>
                       )}
                     </div>
@@ -469,6 +475,7 @@ export function PhonologyGuidePage(props: Props) {
               <tbody className="divide-y divide-paper-border/60">
                 {props.manifest.dialects.map((dm) => {
                   const active = dm.slug === props.activeDialect;
+                  const allEmpty = TONE_COLS.every((tc) => !dm.toneValues[tc]);
                   return (
                     <tr
                       key={dm.slug}
@@ -477,19 +484,42 @@ export function PhonologyGuidePage(props: Props) {
                         active ? "bg-seal-soft/50" : "hover:bg-paper/60"
                       }`}
                     >
-                      <td className="px-3.5 py-2 font-medium text-ink whitespace-nowrap">
-                        {formatDialectName(dm, locale)}
-                      </td>
-                      {TONE_COLS.map((tc) => (
-                        <td
-                          key={tc}
-                          className={`px-2.5 py-2 text-center font-mono whitespace-nowrap ${
-                            dm.toneValues[tc] ? "text-seal" : "text-ink-muted/60"
-                          }`}
+                      <td className="px-3.5 py-2 whitespace-nowrap">
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            props.setActiveDialect(dm.slug);
+                          }}
+                          className="rounded text-left font-medium text-ink hover:text-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
                         >
-                          {dm.toneValues[tc] ?? "—"}
+                          {formatDialectName(dm, locale)}
+                        </button>
+                      </td>
+                      {allEmpty ? (
+                        <td
+                          colSpan={TONE_COLS.length}
+                          className="px-2.5 py-2 text-center text-xs text-ink-muted"
+                        >
+                          {locale === "en"
+                            ? "Pitch values pending (converter uses default reference)"
+                            : locale === "zh-Hans"
+                              ? "调值待补（换算暂采默认调值）"
+                              : "調值待補（換算暫採預設調值）"}
                         </td>
-                      ))}
+                      ) : (
+                        TONE_COLS.map((tc) => (
+                          <td
+                            key={tc}
+                            className={`px-2.5 py-2 text-center font-mono whitespace-nowrap ${
+                              dm.toneValues[tc] ? "text-seal" : "text-ink-muted"
+                            }`}
+                          >
+                            {dm.toneValues[tc] ?? "—"}
+                          </td>
+                        ))
+                      )}
                     </tr>
                   );
                 })}
@@ -502,7 +532,7 @@ export function PhonologyGuidePage(props: Props) {
                       <td
                         key={tc}
                         className={`px-2.5 py-2 text-center font-mono whitespace-nowrap ${
-                          row.tv[tc] ? "text-ink" : "text-ink-muted/60"
+                          row.tv[tc] ? "text-ink" : "text-ink-muted"
                         }`}
                       >
                         {row.tv[tc] ?? "—"}

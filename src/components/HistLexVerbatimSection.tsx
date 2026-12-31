@@ -138,7 +138,7 @@ export function HistLexVerbatimSection({
           const zh = ex.gZh?.trim();
           const showDmgPill = Boolean(ex.dmg && zh && !/殘缺|無法辨識/.test(zh));
           const dmgPill = showDmgPill ? (
-            <span className="ml-1.5 inline-block rounded border border-paper-border px-1 py-0.5 align-middle text-[9px] leading-none text-ink-muted">
+            <span className="ml-1.5 inline-block rounded border border-paper-border px-1 py-0.5 align-middle text-[11px] leading-none text-ink-muted">
               {l("殘缺", "残缺", "damaged")}
             </span>
           ) : null;
@@ -259,7 +259,7 @@ export function HistLexVerbatimSection({
                   sense.dmg && senseZh && !/殘缺|無法辨識/.test(senseZh),
                 );
                 const senseDmgPill = showSenseDmgPill ? (
-                  <span className="ml-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-muted">
+                  <span className="ml-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-ink-muted">
                     {l("原文殘缺", "原文残缺", "damaged")}
                   </span>
                 ) : null;
@@ -270,13 +270,13 @@ export function HistLexVerbatimSection({
                       locale === "en" ? (
                         <div className="space-y-1">
                           <div className="text-[16px] leading-relaxed text-ink">
-                            <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium uppercase leading-none text-ink-secondary">
+                            <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[11px] font-medium uppercase leading-none text-ink-secondary">
                               {sense.l}
                             </span>
                             <span lang={sense.l}>{sense.g}</span>
                           </div>
                           <p className="text-[13px] leading-relaxed text-ink-secondary">
-                            <span className="mr-1.5 inline-block rounded border border-paper-borderStrong px-1 py-0.5 align-middle text-[9px] font-medium leading-none text-ink-muted">
+                            <span className="mr-1.5 inline-block rounded border border-paper-borderStrong px-1 py-0.5 align-middle text-[11px] font-medium leading-none text-ink-muted">
                               中
                             </span>
                             <span lang="zh-Hant">{senseZh}</span>
@@ -290,7 +290,7 @@ export function HistLexVerbatimSection({
                             {senseDmgPill}
                           </div>
                           <p className="text-[13px] leading-relaxed text-ink-secondary">
-                            <span className="mr-1.5 inline-block rounded border border-paper-borderStrong px-1 py-0.5 align-middle font-mono text-[9px] font-medium uppercase leading-none text-ink-muted">
+                            <span className="mr-1.5 inline-block rounded border border-paper-borderStrong px-1 py-0.5 align-middle font-mono text-[11px] font-medium uppercase leading-none text-ink-muted">
                               {sense.l}
                             </span>
                             <span lang={sense.l}>{sense.g}</span>
@@ -299,7 +299,7 @@ export function HistLexVerbatimSection({
                       )
                     ) : (
                       <div className="text-[16px] leading-relaxed text-ink">
-                        <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium uppercase leading-none text-ink-secondary">
+                        <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[11px] font-medium uppercase leading-none text-ink-secondary">
                           {sense.l}
                         </span>
                         <span lang={sense.l}>{sense.g}</span>
@@ -378,7 +378,7 @@ export function HistLexVerbatimSection({
                                     {ex.h}
                                   </span>
                                   {ex.c && ex.c.length > 0 && (
-                                    <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[10px] text-ink-muted">
+                                    <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] text-ink-muted">
                                       {ex.c.map((t) => formatHistCitationTag(t, locale)).join(" · ")}
                                     </span>
                                   )}
@@ -426,7 +426,7 @@ export function HistLexVerbatimSection({
                     {/* Flush-left reading strip — matches MoeVerbatimSection & HakkaCertVerbatimSection */}
                     {(sense.hpp || sense.r) && (
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                        <span className="self-center rounded bg-paper-warm px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-secondary">
+                        <span className="self-center rounded bg-paper-warm px-1.5 py-0.5 text-[11px] font-medium leading-none text-ink-secondary">
                           {dialectLabel}
                         </span>
                         {sense.hpp ? (
@@ -445,8 +445,32 @@ export function HistLexVerbatimSection({
                           <span className="font-ipa text-[14px] italic text-ink">{sense.r}</span>
                         )}
                         {sense.xr && sense.xr.length > 0 && (
-                          <span className="text-[11px] text-ink-muted">
-                            （{l("參", "参", "cf.")} {sense.xr.join(", ")}）
+                          <span
+                            className="inline-flex flex-wrap items-center gap-1 rounded border border-paper-border bg-paper-warm/60 px-1.5 py-0.5 text-[11px] text-ink-muted"
+                            title={l("原書交叉參引", "原书交叉参引", "Original 1926 book cross-reference")}
+                          >
+                            <span className="font-medium text-ink-secondary">
+                              {l("原書參照", "原书参照", "Ref.")}
+                            </span>
+                            {sense.xr.map((x, xi) => {
+                              const hasHan = /[\u3400-\u9fff\u{20000}-\u{2ffff}]/u.test(x);
+                              return (
+                                <span key={`${x}-${xi}`} className="inline-flex items-center">
+                                  {xi > 0 && <span className="mr-1">·</span>}
+                                  {hasHan ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => navigate(`/word/${encodeURIComponent(x)}`)}
+                                      className="font-serif underline decoration-paper-borderStrong underline-offset-2 hover:text-seal"
+                                    >
+                                      {x}
+                                    </button>
+                                  ) : (
+                                    <span className="font-ipa italic">{x}</span>
+                                  )}
+                                </span>
+                              );
+                            })}
                           </span>
                         )}
                       </div>

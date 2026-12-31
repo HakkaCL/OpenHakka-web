@@ -41,13 +41,17 @@
   --border-line-rgb: 230 223 211;
   --border-strong: #d2c8b8;
   --border-strong-rgb: 210 200 184;
+  --border-control: #8f8679;
+  --border-control-rgb: 143 134 121;
 
   --text-ink: #1c1b19;
   --text-ink-rgb: 28 27 25;
   --text-secondary: #534f49;
   --text-secondary-rgb: 83 79 73;
-  --text-muted: #827b71;
-  --text-muted-rgb: 130 123 113;
+  --text-muted: #676158;
+  --text-muted-rgb: 103 97 88;
+  --bar-ungraded: #8e867a;
+  --bar-ungraded-rgb: 142 134 122;
 
   --accent-indigo: #1c365b;
   --accent-indigo-rgb: 28 54 91;
@@ -64,16 +68,20 @@
   --accent-seal-hover-rgb: 153 46 30;
   --accent-seal-soft: #faf0ed;
   --accent-seal-soft-rgb: 250 240 237;
+  --accent-seal-on: #ffffff;
+  --accent-seal-on-rgb: 255 255 255;
 
   --accent-malachite: #2a7562;
   --accent-malachite-rgb: 42 117 98;
   --accent-malachite-soft: #eaf4f0;
   --accent-malachite-soft-rgb: 234 244 240;
 
-  --accent-ochre: #a96b16;
-  --accent-ochre-rgb: 169 107 22;
+  --accent-ochre: #87530e;
+  --accent-ochre-rgb: 135 83 14;
   --accent-ochre-soft: #f9f0df;
   --accent-ochre-soft-rgb: 249 240 223;
+  --accent-ochre-on: #ffffff;
+  --accent-ochre-on-rgb: 255 255 255;
 
   --shadow-sheet: 0 1px 2px rgba(28, 27, 25, 0.05);
   --shadow-card: 0 10px 28px -10px rgba(28, 27, 25, 0.14);
@@ -91,16 +99,20 @@ html.dark {
   --border-line-rgb: 51 47 42;
   --border-strong: #464038;
   --border-strong-rgb: 70 64 56;
+  --border-control: #736b60;
+  --border-control-rgb: 115 107 96;
 
   --text-ink: #f2ece1;
   --text-ink-rgb: 242 236 225;
   --text-secondary: #b8b0a4;
   --text-secondary-rgb: 184 176 164;
-  --text-muted: #867e72;
-  --text-muted-rgb: 134 126 114;
+  --text-muted: #a39b8f;
+  --text-muted-rgb: 163 155 143;
+  --bar-ungraded: #857d71;
+  --bar-ungraded-rgb: 133 125 113;
 
-  --accent-indigo: #2f4f7d;
-  --accent-indigo-rgb: 47 79 125;
+  --accent-indigo: #6c96cc;
+  --accent-indigo-rgb: 108 150 204;
   --accent-indigo-deep: #243e63;
   --accent-indigo-deep-rgb: 36 62 99;
   --accent-indigo-soft: #1e2c3e;
@@ -114,6 +126,8 @@ html.dark {
   --accent-seal-hover-rgb: 240 132 114;
   --accent-seal-soft: #311d1a;
   --accent-seal-soft-rgb: 49 29 26;
+  --accent-seal-on: #161513;
+  --accent-seal-on-rgb: 22 21 19;
 
   --accent-malachite: #5cb19a;
   --accent-malachite-rgb: 92 177 154;
@@ -124,6 +138,8 @@ html.dark {
   --accent-ochre-rgb: 224 164 75;
   --accent-ochre-soft: #2e2416;
   --accent-ochre-soft-rgb: 46 36 22;
+  --accent-ochre-on: #161513;
+  --accent-ochre-on-rgb: 22 21 19;
 
   --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-card: 0 14px 36px -10px rgba(0, 0, 0, 0.55);
@@ -177,8 +193,14 @@ rt {
   letter-spacing: 0.06em;
 }
 
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .polyphone-mark {
-  border-bottom: 1.5px dotted var(--accent-seal);
+  border-bottom: 2px dotted var(--accent-seal);
   cursor: pointer;
 }
 
@@ -188,12 +210,15 @@ rt {
 }
 
 .predicted-mark {
-  border-bottom: 1.5px dotted var(--accent-ochre);
+  border-bottom: none;
+  text-decoration: underline wavy var(--accent-ochre);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
 .custom-mark {
-  border-bottom: 1.5px solid var(--accent-malachite);
+  border-bottom: 2px solid var(--accent-malachite);
   cursor: pointer;
 }
 
@@ -210,6 +235,7 @@ rt {
   .predicted-mark,
   .custom-mark {
     border-bottom: none !important;
+    text-decoration: none !important;
   }
   .print-sheet {
     border: none !important;
@@ -233,4 +259,22 @@ rt {
 
 .animate-rise {
   animation: riseIn 220ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+@keyframes fadeInReduced {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise {
+    animation: fadeInReduced 120ms ease-out backwards;
+  }
+  html {
+    scroll-behavior: auto;
+  }
 }

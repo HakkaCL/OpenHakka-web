@@ -8,6 +8,7 @@ import type {
   NotationMode,
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
+import { useAnnounce } from "../engine/a11y";
 import { prefetchChar, prefetchWord } from "../engine/dataLoader";
 import { formatHppSequence } from "../engine/phonology";
 import type { MatchKind, SearchResultItem } from "../engine/search";
@@ -16,6 +17,7 @@ import type { SidebarCharPreview } from "../engine/searchIndex";
 import type { SavedEntry } from "../engine/userStorage";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
+import { GradeBadge } from "../components/GradeBadge";
 
 interface Props {
   manifest: Manifest;
@@ -37,22 +39,33 @@ const INITIAL_VISIBLE_COUNT = 25;
 
 export function DictionaryPage(props: Props) {
   const { t, locale } = useI18n();
+  const announce = useAnnounce();
   const [typeFilter, setTypeFilter] = useState<"all" | "word" | "char">("all");
   const [dialectFilter, setDialectFilter] = useState<string>("ALL");
   const [draft, setDraft] = useState(props.initialQuery);
   const [activeQuery, setActiveQuery] = useState(props.initialQuery);
   const [results, setResults] = useState<SearchResultItem[]>([]);
+  const [totalMatches, setTotalMatches] = useState(0);
+  const [capped, setCapped] = useState(false);
   const [sidebarChars, setSidebarChars] = useState<SidebarCharPreview[]>([]);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isComposingRef = useRef(false);
   const urlTimerRef = useRef<number | null>(null);
+  const searchTimerRef = useRef<number | null>(null);
   const reqIdRef = useRef(0);
 
   const clearUrlTimer = () => {
     if (urlTimerRef.current !== null) {
       window.clearTimeout(urlTimerRef.current);
       urlTimerRef.current = null;
+    }
+  };
+
+  const clearSearchTimer = () => {
+    if (searchTimerRef.current !== null) {
+      window.clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
     }
   };
 
@@ -74,19 +87,43 @@ export function DictionaryPage(props: Props) {
     }, delayMs);
   };
 
+  const scheduleSearchQuery = (nextQuery: string, delayMs = 100) => {
+    clearSearchTimer();
+    if (!nextQuery.trim()) {
+      setActiveQuery("");
+      syncUrlNow("");
+      return;
+    }
+    searchTimerRef.current = window.setTimeout(() => {
+      searchTimerRef.current = null;
+      if (!isComposingRef.current) {
+        setActiveQuery(nextQuery);
+      }
+    }, delayMs);
+    scheduleUrlSync(nextQuery, 300);
+  };
+
   const commitQueryNow = (nextQuery: string) => {
+    clearSearchTimer();
     setActiveQuery(nextQuery);
     syncUrlNow(nextQuery);
   };
 
   useEffect(() => {
     if (!isComposingRef.current) {
+      clearSearchTimer();
       setDraft(props.initialQuery);
       setActiveQuery(props.initialQuery);
     }
   }, [props.initialQuery]);
 
-  useEffect(() => () => clearUrlTimer(), []);
+  useEffect(
+    () => () => {
+      clearUrlTimer();
+      clearSearchTimer();
+    },
+    [],
+  );
 
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
@@ -124,6 +161,8 @@ export function DictionaryPage(props: Props) {
     if (!q) {
       reqIdRef.current += 1;
       setResults([]);
+      setTotalMatches(0);
+      setCapped(false);
       setSidebarChars([]);
       return;
     }
@@ -137,7 +176,14 @@ export function DictionaryPage(props: Props) {
       .then((resp) => {
         if (reqId === reqIdRef.current) {
           setResults(resp.results);
+          setTotalMatches(resp.totalMatches);
+          setCapped(resp.capped);
           setSidebarChars(resp.sidebarChars);
+          announce(
+            resp.capped
+              ? t.resultsCountCapped(resp.results.length, resp.totalMatches)
+              : t.resultsCount(resp.results.length),
+          );
         }
       });
   }, [
@@ -149,6 +195,8 @@ export function DictionaryPage(props: Props) {
     props.searchStatus.searchCoreReady,
     props.searchStatus.coreCharsReady,
     props.searchStatus.extendedReady,
+    announce,
+    t,
   ]);
 
   const wordResults = useMemo(
@@ -181,11 +229,26 @@ export function DictionaryPage(props: Props) {
     }
   };
 
-  const formatPron = (hpp: string) =>
-    formatHppSequence(hpp, props.notation, props.activeDialect, {
+  const huiyangMeta = props.manifest.dialects.find((d) => d.slug === "huiyang");
+  const formatPronForDialect = (hpp: string, dialectSlug: string) => {
+    const dm = props.manifest.dialects.find((d) => d.slug === dialectSlug) ?? huiyangMeta;
+    return formatHppSequence(hpp, props.notation, dm?.slug ?? "huiyang", {
       nlFuzzy: props.nlFuzzy,
-      toneValues: activeDialectMeta?.toneValues,
+      toneValues: dm?.toneValues,
     });
+  };
+  const formatHuiyangRef = (hpp: string) =>
+    formatHppSequence(hpp, props.notation, "huiyang", {
+      nlFuzzy: props.nlFuzzy,
+      toneValues: huiyangMeta?.toneValues,
+    });
+  const formatResultPron = (item: SearchResultItem) => {
+    const matchedDialect =
+      dialectFilter !== "ALL" && (item.dialectMask & (dialectBit ?? 0)) !== 0
+        ? dialectFilter
+        : "huiyang";
+    return formatPronForDialect(item.primaryHpp, matchedDialect);
+  };
 
   const featuredWordItems = useMemo<FeaturedWordPreview[]>(
     () => props.manifest.featuredWordItems ?? [],
@@ -250,8 +313,8 @@ export function DictionaryPage(props: Props) {
             }}
             className={
               isSearching
-                ? "flex h-[54px] items-center gap-3"
-                : "mt-7 rounded-2xl border border-paper-borderStrong bg-paper-elevated shadow-sheet transition-all focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10"
+                ? "flex h-[54px] items-center gap-3 rounded-xl px-1 focus-within:ring-2 focus-within:ring-seal/40"
+                : "mt-7 rounded-2xl border border-paper-control bg-paper-elevated shadow-sheet transition-all focus-within:border-seal/70 focus-within:ring-4 focus-within:ring-seal/10"
             }
           >
             <div className={isSearching ? "flex w-full items-center gap-3" : "flex h-[56px] items-center gap-3 px-4 sm:px-5"}>
@@ -263,34 +326,31 @@ export function DictionaryPage(props: Props) {
                 onCompositionStart={() => {
                   isComposingRef.current = true;
                   clearUrlTimer();
+                  clearSearchTimer();
                 }}
                 onCompositionEnd={(e) => {
                   isComposingRef.current = false;
                   const val = e.currentTarget.value;
                   setDraft(val);
-                  setActiveQuery(val);
-                  if (val.trim() === "") syncUrlNow("");
-                  else scheduleUrlSync(val, 300);
+                  scheduleSearchQuery(val, 100);
                 }}
                 onChange={(e) => {
                   const val = e.target.value;
                   setDraft(val);
                   if (isComposingRef.current || (e.nativeEvent as InputEvent).isComposing) {
                     clearUrlTimer();
+                    clearSearchTimer();
                     return;
                   }
-                  setActiveQuery(val);
-                  if (val.trim() === "") syncUrlNow("");
-                  else scheduleUrlSync(val, 300);
+                  scheduleSearchQuery(val, 100);
                 }}
                 placeholder={t.searchPlaceholder}
-                autoFocus={!isSearching}
                 className={
                   isSearching
-                    ? "w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted/75 focus:outline-none"
-                    : "w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted/75 focus:outline-none sm:text-[17px]"
+                    ? "w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted focus:outline-none"
+                    : "w-full bg-transparent text-[16px] text-ink placeholder:text-ink-muted focus:outline-none sm:text-[17px]"
                 }
-                aria-label="Dictionary search"
+                aria-label={t.searchAriaLabel}
               />
               {(draft || isSearching) && (
                 <button
@@ -300,8 +360,8 @@ export function DictionaryPage(props: Props) {
                     commitQueryNow("");
                     searchInputRef.current?.focus();
                   }}
-                  aria-label="Clear search"
-                  className="rounded-full p-1 text-ink-muted hover:bg-paper-warm hover:text-ink"
+                  aria-label={t.clearSearchAria}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full p-1.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -404,9 +464,16 @@ export function DictionaryPage(props: Props) {
           <div className="mx-auto grid max-w-[1040px] gap-12 px-4 py-10 sm:px-6 lg:grid-cols-[1.55fr_1fr]">
             {/* Left: borderless 2-column hairline list of featured A-grade words */}
             <div>
-              <h2 className="border-b border-paper-border pb-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                {t.featuredTitle}
-              </h2>
+              <div className="flex items-baseline justify-between border-b border-paper-border pb-2.5">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                  {t.featuredTitle}
+                </h2>
+                {props.activeDialect !== "huiyang" && (
+                  <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-muted">
+                    {t.huiyangRefTag}
+                  </span>
+                )}
+              </div>
               <div className="grid gap-x-8 sm:grid-cols-2">
                 {featuredWordItems.map((item) => (
                   <button
@@ -422,7 +489,7 @@ export function DictionaryPage(props: Props) {
                         {item.w}
                       </span>
                       <span className="truncate font-ipa text-[13px] text-seal">
-                        {formatPron(item.p)}
+                        {formatHuiyangRef(item.p)}
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-1 text-xs text-ink-secondary">
@@ -441,7 +508,9 @@ export function DictionaryPage(props: Props) {
               <div className="mt-4 grid grid-cols-4 gap-2">
                 {props.manifest.featuredChars.map((ch) => {
                   const rec = featuredCharMap.get(ch);
-                  const hy = rec?.r?.[props.activeDialect]?.[0] ?? rec?.r?.huiyang?.[0] ?? "";
+                  const activeReading = rec?.r?.[props.activeDialect]?.[0];
+                  const hy = activeReading ?? rec?.r?.huiyang?.[0] ?? "";
+                  const readingDialect = activeReading ? props.activeDialect : "huiyang";
                   return (
                     <button
                       key={ch}
@@ -449,19 +518,26 @@ export function DictionaryPage(props: Props) {
                       onMouseEnter={() => prefetchChar(ch)}
                       onFocus={() => prefetchChar(ch)}
                       onClick={() => props.navigate(`/char/${encodeURIComponent(ch)}`)}
-                      className="group flex flex-col items-center rounded-lg border border-paper-border bg-paper-elevated px-1.5 py-3 transition-colors hover:border-seal/50"
+                      className="group flex min-h-[96px] flex-col items-center justify-center rounded-lg border border-paper-border bg-paper-elevated px-1.5 py-3 transition-colors hover:border-seal/50"
                     >
                       <span className="font-serif text-[30px] leading-none text-ink transition-colors group-hover:text-seal">
                         {ch}
                       </span>
                       <span className="mt-1.5 truncate max-w-full font-ipa text-[11px] text-seal">
-                        {hy ? formatPron(hy) : "—"}
+                        {hy ? formatPronForDialect(hy, readingDialect) : "—"}
                       </span>
-                      {rec?.mc && (
-                        <span className="mt-0.5 truncate max-w-full text-[10px] text-ink-muted">
-                          {rec.mc}
-                        </span>
-                      )}
+                      <span
+                        className="mt-0.5 truncate max-w-full text-[11px] text-ink-muted"
+                        title={rec?.mc || undefined}
+                      >
+                        {rec?.mc
+                          ? rec.mc.replace(/([三四])[A-C]/g, "$1")
+                          : locale === "en"
+                            ? "Colloquial"
+                            : locale === "zh-Hans"
+                              ? "口语本字"
+                              : "口語本字"}
+                      </span>
                     </button>
                   );
                 })}
@@ -494,6 +570,7 @@ export function DictionaryPage(props: Props) {
                   <button
                     key={tp}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setTypeFilter(tp)}
                     className={`rounded-full px-3 py-0.5 transition-all ${
                       active
@@ -511,8 +588,8 @@ export function DictionaryPage(props: Props) {
             <select
               value={dialectFilter}
               onChange={(e) => setDialectFilter(e.target.value)}
-              aria-label="Filter by dialect"
-              className="rounded-full border border-paper-border bg-paper-elevated px-2.5 py-0.5 text-ink-secondary focus:border-seal focus:outline-none"
+              aria-label={t.filterDialectAria}
+              className="rounded-full border border-paper-border bg-paper-elevated px-2.5 py-1 text-ink-secondary focus:border-seal focus:outline-none"
             >
               <option value="ALL">
                 {locale === "en" ? "All dialects" : locale === "zh-Hans" ? "全部方言" : "全部方言"}
@@ -525,10 +602,25 @@ export function DictionaryPage(props: Props) {
             </select>
           </div>
 
-          <div className="text-ink-muted">
+          <div className="flex flex-wrap items-center gap-2 text-ink-muted">
             <span className="font-medium text-ink-secondary">
-              {!isReadyForCurrentType && results.length === 0 ? t.loadingIndex : t.resultsCount(results.length)}
+              {!isReadyForCurrentType && results.length === 0
+                ? t.loadingIndex
+                : capped
+                  ? t.resultsCountCapped(results.length, totalMatches)
+                  : typeFilter === "all" && results.length !== primaryList.length
+                    ? locale === "en"
+                      ? `${results.length} results (${primaryList.length} words · ${results.length - primaryList.length} chars)`
+                      : locale === "zh-Hans"
+                        ? `找到 ${results.length} 笔（${primaryList.length} 词 · ${results.length - primaryList.length} 字）`
+                        : `找到 ${results.length} 筆（${primaryList.length} 詞 · ${results.length - primaryList.length} 字）`
+                    : t.resultsCount(results.length)}
             </span>
+            {!props.searchStatus.extendedReady && (
+              <span className="rounded-full bg-paper-warm px-2 py-0.5 text-[11px] text-ink-muted">
+                {t.loadingExtended}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -542,13 +634,26 @@ export function DictionaryPage(props: Props) {
               {typeFilter === "char" ? t.charsSidebarTitle : t.wordsColumnTitle}
               <span className="ml-2 font-sans text-xs font-normal text-ink-muted">
                 — {typeFilter === "char" ? results.length : primaryList.length}
+                {capped &&
+                  (locale === "en"
+                    ? ` (within top ${results.length})`
+                    : locale === "zh-Hans"
+                      ? `（前 ${results.length} 笔内）`
+                      : `（前 ${results.length} 筆內）`)}
               </span>
             </h2>
+            {dialectFilter === "ALL" && props.activeDialect !== "huiyang" && (
+              <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-muted">
+                {t.huiyangRefTag}
+              </span>
+            )}
           </div>
 
           {results.length === 0 ? (
-            !isReadyForCurrentType ? (
-              <div className="py-16 text-center text-sm text-ink-muted">{t.loadingIndex}</div>
+            !isReadyForCurrentType || (typeFilter !== "char" && !props.searchStatus.extendedReady) ? (
+              <div className="py-16 text-center text-sm text-ink-muted">
+                {!isReadyForCurrentType ? t.loadingIndex : t.loadingExtended}
+              </div>
             ) : (
               <div className="py-16 text-center space-y-4">
                 <p className="text-sm text-ink-secondary">{t.noResults}</p>
@@ -563,7 +668,7 @@ export function DictionaryPage(props: Props) {
                           dialect: props.activeDialect,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full border border-seal/40 bg-seal-soft px-4 py-1.5 text-xs font-medium text-seal transition-colors hover:bg-seal hover:text-white"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-seal/40 bg-seal-soft px-4 py-1.5 text-xs font-medium text-seal transition-colors hover:bg-seal hover:text-seal-on"
                     >
                       {locale === "en"
                         ? `Missing "${activeQuery.trim()}"? Contribute it →`
@@ -607,12 +712,15 @@ export function DictionaryPage(props: Props) {
                         {item.headword}
                       </span>
                       <span className="font-ipa text-[13px] text-seal">
-                        {formatPron(item.primaryHpp)}
+                        {formatResultPron(item)}
                       </span>
                     </div>
                     <div className="min-w-0 space-y-1">
                       {(item.match === "mandarin" || item.match === "english" || item.match === "pinyin" || item.match === "fuzzy") && (
-                        <div className="text-[11px] text-ink-muted">{matchLabel(item.match)}</div>
+                        <div className="flex items-center gap-2 text-[11px] text-ink-muted">
+                          <GradeBadge grade={item.grade} compact />
+                          <span>{matchLabel(item.match)}</span>
+                        </div>
                       )}
                       <p className="text-[14px] text-ink-secondary">
                         {locale === "en" ? item.enSnippet || item.zhSnippet : item.zhSnippet || item.enSnippet}
@@ -639,7 +747,9 @@ export function DictionaryPage(props: Props) {
             <div className="py-12 text-sm text-ink-muted">
               {locale === "en"
                 ? "No multi-character word matches — see matching characters on the right."
-                : "無多字詞彙命中，請見右側相關單字。"}
+                : locale === "zh-Hans"
+                  ? "无多字词汇命中，请见右侧相关单字。"
+                  : "無多字詞彙命中，請見右側相關單字。"}
             </div>
           ) : (
             <div>
@@ -657,7 +767,7 @@ export function DictionaryPage(props: Props) {
                   <div className="min-w-0 space-y-0.5">
                     {item.primaryHpp && (
                       <div className="truncate font-ipa text-[13px] text-seal">
-                        {formatPron(item.primaryHpp)}
+                        {formatResultPron(item)}
                       </div>
                     )}
                     <div className="flex items-baseline gap-1.5">
@@ -668,8 +778,11 @@ export function DictionaryPage(props: Props) {
                         <span className="text-xs text-ink-muted">({item.simp})</span>
                       )}
                     </div>
-                    <div className="pt-0.5 font-mono text-[11px] text-ink-muted">
-                      {item.dialectCount} {locale === "en" ? "dialects" : "腔"}
+                    <div className="flex items-center gap-2 pt-0.5 font-mono text-[11px] text-ink-muted">
+                      <GradeBadge grade={item.grade} compact />
+                      <span>
+                        {item.dialectCount} {locale === "en" ? "dialects" : "腔"}
+                      </span>
                     </div>
                   </div>
 
@@ -689,7 +802,7 @@ export function DictionaryPage(props: Props) {
                           {item.enSnippet && (
                             <p className="text-[13px] leading-snug text-ink-secondary">
                               {locale !== "en" && !item.zhSnippet && (
-                                <span className="mr-1.5 rounded bg-paper-warm px-1 py-0.5 font-mono text-[10px] text-ink-muted">
+                                <span className="mr-1.5 rounded bg-paper-warm px-1 py-0.5 font-mono text-[11px] text-ink-muted">
                                   EN
                                 </span>
                               )}
@@ -699,7 +812,7 @@ export function DictionaryPage(props: Props) {
                         </div>
                       )}
                     </div>
-                    <div className="flex justify-end text-[11px] text-ink-muted opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="flex justify-end text-[11px] text-ink-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                       <span className="inline-flex items-center gap-0.5 text-seal">
                         {t.detailsLabel}
                         <ChevronRight className="h-3 w-3" />
@@ -740,7 +853,11 @@ export function DictionaryPage(props: Props) {
 
             {sidebarChars.length === 0 ? (
               <p className="py-6 text-xs text-ink-muted">
-                {locale === "en" ? "No single-character profiles matched." : "暫無關聯單字條目。"}
+                {locale === "en"
+                  ? "No single-character profiles matched."
+                  : locale === "zh-Hans"
+                    ? "暂无关联单字条目。"
+                    : "暫無關聯單字條目。"}
               </p>
             ) : (
               <div className="divide-y divide-paper-border">
@@ -760,7 +877,7 @@ export function DictionaryPage(props: Props) {
                       <div className="flex items-baseline gap-2">
                         {c.hpp && (
                           <span className="font-ipa text-[13px] font-medium text-seal">
-                            {formatPron(c.hpp)}
+                            {formatPronForDialect(c.hpp, props.activeDialect)}
                           </span>
                         )}
                         {c.mc && (
@@ -773,7 +890,11 @@ export function DictionaryPage(props: Props) {
                         </p>
                       )}
                       <div className="pt-0.5 text-[11px] text-ink-muted group-hover:text-seal transition-colors">
-                        {locale === "en" ? "Character profile ▸" : "單字詳情 ▸"}
+                        {locale === "en"
+                          ? "Character profile ▸"
+                          : locale === "zh-Hans"
+                            ? "单字详情 ▸"
+                            : "單字詳情 ▸"}
                       </div>
                     </div>
                   </button>

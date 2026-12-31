@@ -32,6 +32,7 @@ export function NotationPills({
           <button
             key={item.mode}
             type="button"
+            aria-pressed={active}
             onClick={() => setNotation(item.mode)}
             className={`rounded-full px-2.5 py-1 transition-all whitespace-nowrap border ${
               active
@@ -46,6 +47,7 @@ export function NotationPills({
       {isHkilang ? (
         <button
           type="button"
+          aria-pressed={true}
           onClick={() => setNotation(notation === "hkilang" ? "hkilang_numeric" : "hkilang")}
           title={
             locale === "en"

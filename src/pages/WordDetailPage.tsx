@@ -9,6 +9,8 @@ import type {
   WordRecord,
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
+import { useAnnounce } from "../engine/a11y";
+import { copyToClipboard } from "../engine/clipboard";
 import {
   loadHakkaCertEntry,
   loadHistLexEntry,
@@ -43,8 +45,114 @@ interface Props {
   openContribute: (trigger: ContributionTrigger) => void;
 }
 
+function formatDialectNoteSources(
+  list: Array<{ s?: string; n?: string }>,
+  locale: string,
+): string {
+  const mapSource = (raw: string): string => {
+    const t = raw.trim().replace(/\s+/g, "");
+    if (!t) return "";
+    if (t === "to-hakka標準惠陽" || t === "to-hakka") {
+      return locale === "en"
+        ? "HakkaCL Huiyang Standard"
+        : locale === "zh-Hans"
+          ? "HakkaCL 标准惠阳音系"
+          : "HakkaCL 標準惠陽音系";
+    }
+    if (t === "詞典") {
+      return locale === "en"
+        ? "Core lexicon"
+        : locale === "zh-Hans"
+          ? "核心客语词典"
+          : "核心客語詞典";
+    }
+    if (t === "HKILANG詞表") {
+      return locale === "en"
+        ? "HKILANG glossary"
+        : locale === "zh-Hans"
+          ? "香港客拼词表（HKILANG）"
+          : "香港客拼詞表（HKILANG）";
+    }
+    if (locale === "en") {
+      return raw
+        .trim()
+        .replace(/寶安腔辭典/g, "Bao'an Dict")
+        .replace(/梅縣方言詞典/g, "Meixian Dict")
+        .replace(/梅縣/g, "Meixian")
+        .replace(/長汀詞典/g, "Changting Dict")
+        .replace(/長汀/g, "Changting")
+        .replace(/興寧/g, "Xingning")
+        .replace(/五華/g, "Wuhua")
+        .replace(/大埔/g, "Dabu")
+        .replace(/惠陽/g, "Huiyang")
+        .replace(/惠東/g, "Huidong")
+        .replace(/香港新界/g, "HK New Territories")
+        .replace(/確定/g, "verified")
+        .replace(/存疑/g, "uncertain");
+    }
+    if (locale === "zh-Hans") {
+      return raw
+        .trim()
+        .replace(/寶/g, "宝")
+        .replace(/辭/g, "辞")
+        .replace(/詞/g, "词")
+        .replace(/縣/g, "县")
+        .replace(/長/g, "长")
+        .replace(/興/g, "兴")
+        .replace(/寧/g, "宁")
+        .replace(/華/g, "华")
+        .replace(/陽/g, "阳")
+        .replace(/東/g, "东")
+        .replace(/確/g, "确")
+        .replace(/讀/g, "读")
+        .replace(/語/g, "语")
+        .replace(/標準/g, "标准");
+    }
+    return raw.trim();
+  };
+  const mapNote = (raw: string): string => {
+    const t = raw.trim();
+    if (!t) return "";
+    if (locale === "en") {
+      return t
+        .replace(/又讀/g, "alt. reading")
+        .replace(/文讀/g, "literary")
+        .replace(/白讀/g, "colloquial")
+        .replace(/確定/g, "verified")
+        .replace(/存疑/g, "uncertain");
+    }
+    if (locale === "zh-Hans") {
+      return t.replace(/讀/g, "读").replace(/確/g, "确").replace(/異/g, "异").replace(/舊/g, "旧");
+    }
+    return t;
+  };
+  const notesBySource = new Map<string, Set<string>>();
+  for (const r of list) {
+    const src = r.s ? mapSource(r.s) : "";
+    const note = r.n ? mapNote(r.n) : "";
+    const key = src || note;
+    if (!key) continue;
+    if (src) {
+      let set = notesBySource.get(src);
+      if (!set) {
+        set = new Set<string>();
+        notesBySource.set(src, set);
+      }
+      if (note) set.add(note);
+    } else if (!notesBySource.has(note)) {
+      notesBySource.set(note, new Set<string>());
+    }
+  }
+  const parts: string[] = [];
+  for (const [src, notes] of notesBySource.entries()) {
+    parts.push(notes.size > 0 ? `${src} · ${Array.from(notes).join("、")}` : src);
+  }
+  return parts.join(" | ");
+}
+
 export function WordDetailPage(props: Props) {
   const { t, locale } = useI18n();
+  const announce = useAnnounce();
   const [record, setRecord] = useState<WordRecord | null>(null);
   const [moeEntry, setMoeEntry] = useState<MoeEntry | null>(null);
   const [hakkaCertEntry, setHakkaCertEntry] = useState<HakkaCertEntry | null>(null);
@@ -52,12 +160,18 @@ export function WordDetailPage(props: Props) {
   const [charReadings, setCharReadings] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
   const [showSecondary, setShowSecondary] = useState(false);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setShowSecondary(false);
+    setRecord(null);
+    setMoeEntry(null);
+    setHakkaCertEntry(null);
+    setHistLexEntry(null);
+    setCharReadings({});
     Promise.all([
       loadWordRecord(props.headword).catch(() => null),
       loadMoeEntry(props.headword).catch(() => null),
@@ -99,32 +213,74 @@ export function WordDetailPage(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [record?.w, props.activeDialect, props.coreCharsReady]);
 
-  const copyText = (key: string, text: string) => {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1600);
+  const copyText = async (key: string, text: string) => {
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopyFailedKey(null);
+      setCopiedKey(key);
+      announce(t.copied);
+      window.setTimeout(() => setCopiedKey(null), 1600);
+    } else {
+      setCopiedKey(null);
+      setCopyFailedKey(key);
+      announce(t.copyFailed);
+      window.setTimeout(() => setCopyFailedKey(null), 2600);
+    }
   };
 
-  if (loading && !record && !moeEntry && !hakkaCertEntry) {
+  if (loading && !record && !moeEntry && !hakkaCertEntry && !histLexEntry) {
     return (
       <div className="min-h-[60vh] bg-paper-elevated px-4 py-16 text-center text-sm text-ink-muted">
-        Loading…
+        {t.loadingGeneric}
       </div>
     );
   }
 
   if (!record) {
+    const fallbackTitle = moeEntry?.title ?? hakkaCertEntry?.title ?? histLexEntry?.title ?? props.headword;
+    const hasVerbatim = Boolean(moeEntry || hakkaCertEntry || histLexEntry);
+    const fbBibtex = `@misc{openhakka_dict_${encodeURIComponent(fallbackTitle).replace(/%/g, "")},\n  author = {{OpenHakka / HakkaCL Contributors}},\n  title = {${fallbackTitle} — OpenHakka Open Dictionary},\n  year = {2026},\n  url = {https://openhakka.com/word/${encodeURIComponent(fallbackTitle)}}\n}`;
+    const fbToc: EntryTocItem[] = hasVerbatim
+      ? [
+          ...(moeEntry ? [{ id: "moe", label: t.moeRefTitle }] : []),
+          ...(hakkaCertEntry ? [{ id: "hakka-cert", label: locale === "en" ? "Hakka Cert" : locale === "zh-Hans" ? "客语认证" : "客語認證" }] : []),
+          ...(histLexEntry ? [{ id: "hist-lex", label: locale === "en" ? "Historical" : locale === "zh-Hans" ? "历史辞书" : "歷史辭書" }] : []),
+        ]
+      : [];
     return (
-      <div className="min-h-[60vh] bg-paper-elevated">
-        <div className="mx-auto max-w-[760px] px-4 py-12 space-y-6">
-          {moeEntry || hakkaCertEntry ? (
+      <EntryLayout
+        tocItems={fbToc}
+        isBookmarked={props.isBookmarked}
+        onToggleBookmark={props.onToggleBookmark}
+        onSendToAnnotator={() => props.sendToAnnotator(fallbackTitle)}
+        imeHref="https://ime.hakkacl.org"
+        onCopyBibtex={() => copyText("bib", fbBibtex)}
+        copiedBibtex={copiedKey === "bib"}
+        reportLabel={hasVerbatim ? t.reportEntry : locale === "en" ? "Contribute word" : locale === "zh-Hans" ? "贡献新词" : "貢獻新詞"}
+        onReport={() =>
+          props.openContribute({
+            mode: hasVerbatim ? "new-gloss" : "new-word",
+            headword: props.headword,
+            dialect: props.activeDialect,
+          })
+        }
+      >
+        <div className="space-y-6">
+          {hasVerbatim ? (
             <>
               <header className="border-b border-paper-border pb-5">
                 <h1 className="font-serif text-[46px] font-semibold leading-none tracking-tight text-ink sm:text-[54px]">
-                  {moeEntry?.title ?? hakkaCertEntry!.title}
+                  {fallbackTitle}
                 </h1>
-                <div className="mt-4">
+                <div className="mt-4 flex flex-wrap items-center gap-3">
                   <NotationPills notation={props.notation} setNotation={props.setNotation} />
+                  <button
+                    type="button"
+                    onClick={() => props.navigate("/")}
+                    className="text-xs text-ink-muted underline decoration-paper-borderStrong underline-offset-4 hover:text-seal"
+                  >
+                    {t.backToDict}
+                  </button>
                 </div>
               </header>
               {moeEntry && (
@@ -149,19 +305,53 @@ export function WordDetailPage(props: Props) {
                   />
                 </div>
               )}
+              {histLexEntry && (
+                <div className={moeEntry || hakkaCertEntry ? "border-t border-paper-border pt-6" : ""}>
+                  <HistLexVerbatimSection
+                    entry={histLexEntry}
+                    navigate={props.navigate}
+                    notation={props.notation}
+                    nlFuzzy={props.nlFuzzy}
+                    requestedHeadword={props.headword}
+                  />
+                </div>
+              )}
             </>
           ) : (
-            <div className="space-y-3 py-4">
+            <div className="space-y-4 py-6">
               <h1 className="font-serif text-4xl font-semibold text-ink">{props.headword}</h1>
-              <p className="text-sm text-ink-muted">{t.noResults}</p>
+              <p className="text-sm text-ink-secondary">{t.noResults}</p>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => props.navigate("/")}
+                  className="inline-flex items-center rounded-full border border-paper-control bg-paper px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-seal"
+                >
+                  {t.backToDict}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    props.openContribute({
+                      mode: "new-word",
+                      headword: props.headword,
+                      dialect: props.activeDialect,
+                    })
+                  }
+                  className="inline-flex items-center rounded-full bg-seal px-4 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                >
+                  {locale === "en" ? "Contribute this word" : locale === "zh-Hans" ? "贡献这个词条" : "貢獻這個詞條"}
+                </button>
+              </div>
             </div>
           )}
         </div>
-      </div>
+      </EntryLayout>
     );
   }
 
   const activeMeta = props.manifest.dialects.find((d) => d.slug === props.activeDialect);
+  const huiyangMeta = props.manifest.dialects.find((d) => d.slug === "huiyang");
   const activeReadings = record.d[props.activeDialect] ?? [];
   const primaryHpp = activeReadings[0]?.p ?? record.p;
   const mastheadReadings =
@@ -177,9 +367,9 @@ export function WordDetailPage(props: Props) {
         ? [
             {
               raw: primaryHpp,
-              display: formatHppSequence(primaryHpp, props.notation, props.activeDialect, {
+              display: formatHppSequence(primaryHpp, props.notation, "huiyang", {
                 nlFuzzy: props.nlFuzzy,
-                toneValues: activeMeta?.toneValues,
+                toneValues: huiyangMeta?.toneValues,
               }),
             },
           ]
@@ -378,12 +568,12 @@ export function WordDetailPage(props: Props) {
                         {gl.zh ? (
                           <div className="text-[16px] leading-relaxed text-ink">
                             {gl.pos && (
-                              <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary">
+                              <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-ink-secondary">
                                 {gl.pos}
                               </span>
                             )}
                             {gl.reg && (
-                              <span className="mr-2 inline-block rounded border border-paper-border px-1.5 py-0.5 align-middle text-[10px] leading-none text-ink-muted">
+                              <span className="mr-2 inline-block rounded border border-paper-border px-1.5 py-0.5 align-middle text-[11px] leading-none text-ink-muted">
                                 {gl.reg}
                               </span>
                             )}
@@ -399,17 +589,17 @@ export function WordDetailPage(props: Props) {
                               }`}
                             >
                               {gl.pos && (
-                                <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none text-ink-secondary">
+                                <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-ink-secondary">
                                   {gl.pos}
                                 </span>
                               )}
                               {gl.reg && (
-                                <span className="mr-2 inline-block rounded border border-paper-border px-1.5 py-0.5 align-middle text-[10px] leading-none text-ink-muted">
+                                <span className="mr-2 inline-block rounded border border-paper-border px-1.5 py-0.5 align-middle text-[11px] leading-none text-ink-muted">
                                   {gl.reg}
                                 </span>
                               )}
                               {locale !== "en" && (
-                                <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[10px] font-medium leading-none text-ink-secondary">
+                                <span className="mr-2 inline-block rounded border border-paper-borderStrong px-1.5 py-0.5 align-middle font-mono text-[11px] font-medium leading-none text-ink-secondary">
                                   EN
                                 </span>
                               )}
@@ -463,36 +653,134 @@ export function WordDetailPage(props: Props) {
           })}
 
           {moeEntry && (
-            <MoeVerbatimSection
-              entry={moeEntry}
-              navigate={props.navigate}
-              notation={props.notation}
-              nlFuzzy={props.nlFuzzy}
-              separated={primaryGroups.length > 0}
-              requestedHeadword={record.w}
-            />
+            primaryGroups.length > 0 ? (
+              <details className="group border-t border-paper-border/60 pt-3">
+                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-xs text-ink-secondary hover:text-seal">
+                  <span className="font-medium">
+                    {t.moeRefTitle}
+                    <span className="ml-2 font-normal text-ink-muted">
+                      · {moeEntry.heteronyms.reduce((s, h) => s + (h.definitions?.length ?? 0), 0)}{" "}
+                      {locale === "en" ? "senses" : locale === "zh-Hans" ? "义项" : "義項"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-ink-muted group-open:hidden">
+                    {locale === "en" ? "Expand ▸" : locale === "zh-Hans" ? "展开 ▸" : "展開 ▸"}
+                  </span>
+                  <span className="hidden shrink-0 text-[11px] text-ink-muted group-open:inline">
+                    {locale === "en" ? "Collapse ▾" : locale === "zh-Hans" ? "收起 ▾" : "收合 ▾"}
+                  </span>
+                </summary>
+                <div className="mt-3">
+                  <MoeVerbatimSection
+                    entry={moeEntry}
+                    navigate={props.navigate}
+                    notation={props.notation}
+                    nlFuzzy={props.nlFuzzy}
+                    separated={false}
+                    requestedHeadword={record.w}
+                  />
+                </div>
+              </details>
+            ) : (
+              <MoeVerbatimSection
+                entry={moeEntry}
+                navigate={props.navigate}
+                notation={props.notation}
+                nlFuzzy={props.nlFuzzy}
+                separated={false}
+                requestedHeadword={record.w}
+              />
+            )
           )}
 
           {hakkaCertEntry && (
-            <HakkaCertVerbatimSection
-              entry={hakkaCertEntry}
-              navigate={props.navigate}
-              notation={props.notation}
-              nlFuzzy={props.nlFuzzy}
-              separated={primaryGroups.length > 0 || Boolean(moeEntry)}
-              requestedHeadword={record.w}
-            />
+            primaryGroups.length > 0 || Boolean(moeEntry) ? (
+              <details className="group border-t border-paper-border/60 pt-3">
+                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-xs text-ink-secondary hover:text-seal">
+                  <span className="font-medium">
+                    {locale === "en"
+                      ? "Hakka Cert Basic Vocab"
+                      : locale === "zh-Hans"
+                        ? "客语能力认证基本词汇"
+                        : "客語能力認證基本詞彙"}
+                    <span className="ml-2 font-normal text-ink-muted">
+                      · {hakkaCertEntry.items.length}{" "}
+                      {locale === "en" ? "rows" : locale === "zh-Hans" ? "条" : "筆"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-ink-muted group-open:hidden">
+                    {locale === "en" ? "Expand ▸" : locale === "zh-Hans" ? "展开 ▸" : "展開 ▸"}
+                  </span>
+                  <span className="hidden shrink-0 text-[11px] text-ink-muted group-open:inline">
+                    {locale === "en" ? "Collapse ▾" : locale === "zh-Hans" ? "收起 ▾" : "收合 ▾"}
+                  </span>
+                </summary>
+                <div className="mt-3">
+                  <HakkaCertVerbatimSection
+                    entry={hakkaCertEntry}
+                    navigate={props.navigate}
+                    notation={props.notation}
+                    nlFuzzy={props.nlFuzzy}
+                    separated={false}
+                    requestedHeadword={record.w}
+                  />
+                </div>
+              </details>
+            ) : (
+              <HakkaCertVerbatimSection
+                entry={hakkaCertEntry}
+                navigate={props.navigate}
+                notation={props.notation}
+                nlFuzzy={props.nlFuzzy}
+                separated={false}
+                requestedHeadword={record.w}
+              />
+            )
           )}
 
           {histLexEntry && (
-            <HistLexVerbatimSection
-              entry={histLexEntry}
-              navigate={props.navigate}
-              notation={props.notation}
-              nlFuzzy={props.nlFuzzy}
-              separated={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
-              requestedHeadword={record.w}
-            />
+            primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry) ? (
+              <details className="group border-t border-paper-border/60 pt-3">
+                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-xs text-ink-secondary hover:text-seal">
+                  <span className="font-medium">
+                    {locale === "en"
+                      ? "1926 Historical Dictionaries (Rey · MacIver)"
+                      : locale === "zh-Hans"
+                        ? "1926 年历史辞书（雷却利 · 纪多纳）"
+                        : "1926 年歷史辭書（雷卻利 · 紀多納）"}
+                    <span className="ml-2 font-normal text-ink-muted">
+                      · {histLexEntry.sources.length}{" "}
+                      {locale === "en" ? "sources" : locale === "zh-Hans" ? "部" : "部"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-ink-muted group-open:hidden">
+                    {locale === "en" ? "Expand ▸" : locale === "zh-Hans" ? "展开 ▸" : "展開 ▸"}
+                  </span>
+                  <span className="hidden shrink-0 text-[11px] text-ink-muted group-open:inline">
+                    {locale === "en" ? "Collapse ▾" : locale === "zh-Hans" ? "收起 ▾" : "收合 ▾"}
+                  </span>
+                </summary>
+                <div className="mt-3">
+                  <HistLexVerbatimSection
+                    entry={histLexEntry}
+                    navigate={props.navigate}
+                    notation={props.notation}
+                    nlFuzzy={props.nlFuzzy}
+                    separated={false}
+                    requestedHeadword={record.w}
+                  />
+                </div>
+              </details>
+            ) : (
+              <HistLexVerbatimSection
+                entry={histLexEntry}
+                navigate={props.navigate}
+                notation={props.notation}
+                nlFuzzy={props.nlFuzzy}
+                separated={false}
+                requestedHeadword={record.w}
+              />
+            )
           )}
 
           {isEnOnlyView && t.enOnlyNote && (
@@ -546,7 +834,7 @@ export function WordDetailPage(props: Props) {
                     <div key={`sec-${gl.src}-${idx}`} className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
                         <span className="font-medium text-ink-secondary">{gl.src}</span>
-                        <span className="font-mono text-[10px]">{gl.license}</span>
+                        <span className="font-mono text-[11px]">{gl.license}</span>
                         {gl.via && (
                           <span>
                             {locale === "en"
@@ -565,7 +853,7 @@ export function WordDetailPage(props: Props) {
                           </span>
                         )}
                         {gl.pos && (
-                          <span className="rounded border border-paper-border px-1 py-0 text-[10px]">
+                          <span className="rounded border border-paper-border px-1 py-0 text-[11px]">
                             {gl.pos}
                           </span>
                         )}
@@ -629,8 +917,18 @@ export function WordDetailPage(props: Props) {
                       active ? "bg-seal-soft/50" : "hover:bg-paper"
                     }`}
                   >
-                    <td className="whitespace-nowrap py-3 pr-4 font-medium text-ink">
-                      {formatDialectName(dm, locale)}
+                    <td className="whitespace-nowrap py-3 pr-4">
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          props.setActiveDialect(dm.slug);
+                        }}
+                        className="rounded text-left font-medium text-ink transition-colors hover:text-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+                      >
+                        {formatDialectName(dm, locale)}
+                      </button>
                     </td>
                     <td className="py-3 pr-4 font-ipa text-[15px] text-seal">
                       {list
@@ -643,10 +941,7 @@ export function WordDetailPage(props: Props) {
                         .join(" / ")}
                     </td>
                     <td className="py-3 text-xs text-ink-secondary">
-                      {list
-                        .map((r) => [r.s, r.n].filter(Boolean).join(" · "))
-                        .filter(Boolean)
-                        .join(" | ")}
+                      {formatDialectNoteSources(list, locale)}
                     </td>
                   </tr>
                 );
@@ -669,6 +964,14 @@ export function WordDetailPage(props: Props) {
       reportLabel={t.reportEntry}
       onReport={openCorrection}
       externalLinks={externalLinksContent}
+      mobileFooter={
+        <details className="rounded-xl border border-paper-border bg-paper px-4 py-3">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+            {t.externalRefsTitle}
+          </summary>
+          <div className="mt-3">{externalLinksContent}</div>
+        </details>
+      }
     >
       <EntryMasthead
         headword={record.w}
@@ -676,7 +979,7 @@ export function WordDetailPage(props: Props) {
         metaInline={
           record.s && record.s !== record.w ? (
             <span className="text-sm text-ink-muted">
-              （{locale === "en" ? "Simp." : "簡"}：{record.s}）
+              （{locale === "en" ? "Simp." : locale === "zh-Hans" ? "简" : "簡"}：{record.s}）
             </span>
           ) : undefined
         }
@@ -694,6 +997,7 @@ export function WordDetailPage(props: Props) {
         setNotation={props.setNotation}
         onCopyPron={() => copyText("pron", copyPronText)}
         copiedPron={copiedKey === "pron"}
+        copyPronFailed={copyFailedKey === "pron"}
         dialectChips={attestedDialects.map((dm) => ({
           meta: dm,
           hpps: (record.d[dm.slug] ?? []).map((r) => r.p),
@@ -706,6 +1010,7 @@ export function WordDetailPage(props: Props) {
         isBookmarked={props.isBookmarked}
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(record.ex?.[0]?.hak || record.w)}
+        imeHref="https://ime.hakkacl.org"
         onCopyBibtex={() => copyText("bib", bibtex)}
         copiedBibtex={copiedKey === "bib"}
         reportLabel={t.reportEntry}
@@ -748,7 +1053,7 @@ export function WordDetailPage(props: Props) {
                   </div>
                   {ex.zh && <p className="text-sm text-ink-secondary">{ex.zh}</p>}
                   {ex.en && <p className="text-xs italic text-ink-muted">{ex.en}</p>}
-                  <footer className="pt-0.5 font-mono text-[10px] text-ink-muted">{ex.src}</footer>
+                  <footer className="pt-0.5 font-mono text-[11px] text-ink-muted">{ex.src}</footer>
                 </blockquote>
               );
             })}
@@ -832,7 +1137,7 @@ export function WordDetailPage(props: Props) {
                     {formatted && (
                       <span className="mt-0.5 font-ipa text-[11px] text-seal">{formatted}</span>
                     )}
-                    <span className="mt-0.5 font-mono text-[10px] text-ink-muted">
+                    <span className="mt-0.5 font-mono text-[11px] text-ink-muted">
                       U+{ch.codePointAt(0)?.toString(16).toUpperCase()}
                     </span>
                   </button>

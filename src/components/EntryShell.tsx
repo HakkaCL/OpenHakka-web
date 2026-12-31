@@ -38,7 +38,7 @@ export function EntryLayout(props: EntryLayoutProps) {
     <div className="min-h-[calc(100vh-150px)] bg-paper-elevated">
       <article className="mx-auto grid max-w-[1140px] items-start gap-10 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[210px_1fr]">
         {/* Unified OED-style Left Rail */}
-        <aside className="hidden lg:block self-start space-y-6">
+        <aside className="hidden lg:block lg:sticky lg:top-[116px] lg:max-h-[calc(100vh-132px)] lg:overflow-y-auto self-start space-y-6">
           {props.tocItems.length > 0 && (
             <div>
               <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-seal">
@@ -162,6 +162,7 @@ export interface EntryMastheadProps {
   setNotation: (mode: NotationMode) => void;
   onCopyPron: () => void;
   copiedPron: boolean;
+  copyPronFailed?: boolean;
   dialectChips: MastheadDialectChip[];
   hideDialectStrip?: boolean;
   activeDialect: string;
@@ -171,6 +172,7 @@ export interface EntryMastheadProps {
   isBookmarked: boolean;
   onToggleBookmark: () => void;
   onSendToAnnotator?: () => void;
+  imeHref?: string;
   onCopyBibtex: () => void;
   copiedBibtex: boolean;
   reportLabel: string;
@@ -211,7 +213,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-ink-muted">{props.activeDialectLabel}</span>
           <span className="inline-flex flex-wrap items-baseline gap-1 text-[22px] leading-none">
-            <span className="text-paper-borderStrong">[</span>
+            <span className="text-ink-muted">[</span>
             {props.readings.length > 0 ? (
               props.readings.map((r, idx) => {
                 const isSelected = props.selectedReading === r.raw;
@@ -242,15 +244,16 @@ export function EntryMasthead(props: EntryMastheadProps) {
             ) : (
               <span className="text-sm text-ink-muted">—</span>
             )}
-            <span className="text-paper-borderStrong">]</span>
+            <span className="text-ink-muted">]</span>
           </span>
 
           {props.readings.length > 0 && (
             <button
               type="button"
               onClick={props.onCopyPron}
-              className="rounded-full p-1 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
-              title="Copy pronunciation"
+              className="rounded-full p-2 -m-1 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+              aria-label={t.copyPronAria}
+              title={t.copyPronAria}
             >
               {props.copiedPron ? (
                 <Check className="h-3.5 w-3.5 text-malachite" />
@@ -258,6 +261,10 @@ export function EntryMasthead(props: EntryMastheadProps) {
                 <Copy className="h-3.5 w-3.5" />
               )}
             </button>
+          )}
+
+          {props.copyPronFailed && (
+            <span className="text-[11px] text-seal">{t.copyFailed}</span>
           )}
 
           {props.notation !== "hpp" && props.primaryHppSubtitle && (
@@ -310,8 +317,8 @@ export function EntryMasthead(props: EntryMastheadProps) {
                   className="inline-flex items-center gap-1.5 text-left transition-opacity hover:opacity-80"
                 >
                   <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium leading-none ${
-                      active ? "bg-seal text-white" : "bg-paper-warm text-ink-secondary"
+                    className={`rounded px-1.5 py-0.5 text-[11px] font-medium leading-none ${
+                      active ? "bg-seal text-seal-on" : "bg-paper-warm text-ink-secondary"
                     }`}
                   >
                     {shortLabel}
@@ -323,7 +330,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
                   >
                     {shown.join("/")}
                     {extra > 0 && (
-                      <span className="ml-0.5 font-mono text-[10px] font-normal text-ink-muted">
+                      <span className="ml-0.5 font-mono text-[11px] font-normal text-ink-muted">
                         +{extra}
                       </span>
                     )}
@@ -348,7 +355,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
         <button
           type="button"
           onClick={props.onToggleBookmark}
-          className={`inline-flex items-center gap-1 ${
+          className={`inline-flex min-h-[38px] items-center gap-1 ${
             props.isBookmarked ? "font-medium text-seal" : "hover:text-ink"
           }`}
         >
@@ -359,16 +366,27 @@ export function EntryMasthead(props: EntryMastheadProps) {
           <button
             type="button"
             onClick={props.onSendToAnnotator}
-            className="inline-flex items-center gap-1 hover:text-ink"
+            className="inline-flex min-h-[38px] items-center gap-1 hover:text-ink"
           >
             <Type className="h-3.5 w-3.5" />
             {t.openInAnnotator}
           </button>
         )}
+        {props.imeHref && (
+          <a
+            href={props.imeHref}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-[38px] items-center gap-1 hover:text-ink"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            {t.tryInIme}
+          </a>
+        )}
         <button
           type="button"
           onClick={props.onCopyBibtex}
-          className="inline-flex items-center gap-1 hover:text-ink"
+          className="inline-flex min-h-[38px] items-center gap-1 hover:text-ink"
         >
           <BookMarked className="h-3.5 w-3.5" />
           {props.copiedBibtex ? t.copied : t.copyBibtex}
@@ -376,7 +394,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
         <button
           type="button"
           onClick={props.onReport}
-          className="inline-flex items-center gap-1 text-seal"
+          className="inline-flex min-h-[38px] items-center gap-1 text-seal"
         >
           <Flag className="h-3.5 w-3.5" />
           {props.reportLabel}

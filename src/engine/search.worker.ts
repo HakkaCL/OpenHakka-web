@@ -33,6 +33,8 @@ type OutgoingMessage =
       id: number;
       results: SearchResultItem[];
       sidebarChars: SidebarCharPreview[];
+      totalMatches: number;
+      capped: boolean;
     }
   | {
       type: "charResult";
@@ -206,7 +208,7 @@ workerSelf.addEventListener("message", (event: Event) => {
   }
 
   if (msg.type === "search") {
-    const results = index.search(msg.query, msg.filters);
+    const { results, totalMatches, capped } = index.searchWithStats(msg.query, msg.filters);
     const sidebarChars = msg.includeSidebar
       ? index.computeSidebarChars(msg.query, results, msg.activeDialect ?? "huiyang")
       : [];
@@ -215,6 +217,8 @@ workerSelf.addEventListener("message", (event: Event) => {
       id: msg.id,
       results,
       sidebarChars,
+      totalMatches,
+      capped,
     });
     return;
   }

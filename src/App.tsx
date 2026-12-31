@@ -1,22 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Locale, Manifest, NotationMode, ThemeMode } from "./types";
+import { LiveAnnouncerProvider } from "./engine/a11y";
 import { loadManifest } from "./engine/dataLoader";
 import { searchClient, type SearchIndexStatus } from "./engine/searchClient";
-import {
-  cycleThemeMode,
-  parseThemeMode,
-  resolveIsDark,
-  THEME_STORAGE_KEY,
-} from "./engine/theme";
+import { cycleThemeMode, resolveIsDark } from "./engine/theme";
 import {
   clearRecent as clearStoredRecent,
   loadBookmarks,
   loadPrefs,
   loadRecent,
   loadSubmittedContributions,
+  loadThemeMode,
   pushRecent,
   recordSubmittedContribution,
   savePrefs,
+  saveThemeMode,
   type SavedEntry,
   type SubmittedContribution,
   toggleBookmark as toggleStoredBookmark,
@@ -27,11 +25,82 @@ import { Header, type RouteName } from "./components/Header";
 import { SearchStrip, type SearchStripTab } from "./components/SearchStrip";
 import { ContributionDrawer } from "./components/ContributionDrawer";
 import { DictionaryPage } from "./pages/DictionaryPage";
-import { WordDetailPage } from "./pages/WordDetailPage";
-import { CharDetailPage } from "./pages/CharDetailPage";
-import { AnnotatorPage } from "./pages/AnnotatorPage";
-import { ReviewQueuePage } from "./pages/ReviewQueuePage";
-import { PhonologyGuidePage } from "./pages/PhonologyGuidePage";
+
+const WordDetailPage = lazy(() =>
+  import("./pages/WordDetailPage").then((m) => ({ default: m.WordDetailPage })),
+);
+const CharDetailPage = lazy(() =>
+  import("./pages/CharDetailPage").then((m) => ({ default: m.CharDetailPage })),
+);
+const AnnotatorPage = lazy(() =>
+  import("./pages/AnnotatorPage").then((m) => ({ default: m.AnnotatorPage })),
+);
+const ReviewQueuePage = lazy(() =>
+  import("./pages/ReviewQueuePage").then((m) => ({ default: m.ReviewQueuePage })),
+);
+const PhonologyGuidePage = lazy(() =>
+  import("./pages/PhonologyGuidePage").then((m) => ({ default: m.PhonologyGuidePage })),
+);
+
+const CJK_FONTS_TC =
+  "https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap";
+const CJK_FONTS_SC =
+  "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap";
+
+function safeDecodeURIComponent(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+class AppErrorBoundary extends Component<
+  {
+    title: string;
+    desc: string;
+    reloadLabel: string;
+    backLabel: string;
+    onBack: () => void;
+    children: ReactNode;
+  },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div className="mx-auto max-w-lg px-4 py-24 text-center space-y-4">
+        <h1 className="font-serif text-2xl font-semibold text-ink">{this.props.title}</h1>
+        <p className="text-sm text-ink-secondary">{this.props.desc}</p>
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-sm font-medium text-seal-on transition-colors hover:bg-seal-hover"
+          >
+            {this.props.reloadLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ hasError: false });
+              this.props.onBack();
+            }}
+            className="inline-flex items-center rounded-full border border-paper-control bg-paper-elevated px-5 py-2 text-sm font-medium text-ink transition-colors hover:border-seal"
+          >
+            {this.props.backLabel}
+          </button>
+        </div>
+      </div>
+    );
+  }
+}
 
 function parseLocation(pathname: string, search: string): { route: RouteName; param: string; fromWord: string } {
   const clean = pathname.replace(/\/+$/, "") || "/";
@@ -41,12 +110,16 @@ function parseLocation(pathname: string, search: string): { route: RouteName; pa
   if (clean === "/annotate") return { route: "annotate", param: "", fromWord: "" };
   if (clean === "/review") return { route: "review", param: "", fromWord: "" };
   if (clean.startsWith("/word/")) {
-    return { route: "word", param: decodeURIComponent(clean.slice(6)), fromWord: "" };
+    const decoded = safeDecodeURIComponent(clean.slice(6));
+    if (decoded === null || !decoded) return { route: "notfound", param: clean, fromWord: "" };
+    return { route: "word", param: decoded, fromWord: "" };
   }
   if (clean.startsWith("/char/")) {
-    return { route: "char", param: decodeURIComponent(clean.slice(6)), fromWord };
+    const decoded = safeDecodeURIComponent(clean.slice(6));
+    if (decoded === null || !decoded) return { route: "notfound", param: clean, fromWord: "" };
+    return { route: "char", param: decoded, fromWord };
   }
-  return { route: "dict", param: "", fromWord: "" };
+  return { route: "notfound", param: clean, fromWord: "" };
 }
 
 export function App() {
@@ -63,6 +136,7 @@ export function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [searchStatus, setSearchStatus] = useState<SearchIndexStatus>(() => searchClient.getStatus());
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [manifestReloadSeq, setManifestReloadSeq] = useState(0);
 
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [activeDialect, setActiveDialect] = useState(initialPrefs.activeDialect ?? "huiyang");
@@ -75,10 +149,7 @@ export function App() {
     loadSubmittedContributions(),
   );
   const [contributionTrigger, setContributionTrigger] = useState<ContributionTrigger | null>(null);
-  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
-    if (typeof window === "undefined") return "system";
-    return parseThemeMode(window.localStorage.getItem(THEME_STORAGE_KEY));
-  });
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
   const [systemDark, setSystemDark] = useState<boolean>(() => {
     if (typeof window === "undefined" || !window.matchMedia) return false;
     return window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -101,11 +172,18 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
+    saveThemeMode(themeMode);
   }, [dark, themeMode]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    const link = document.getElementById("openhakka-cjk-fonts") as HTMLLinkElement | null;
+    if (link) {
+      const targetHref = locale === "zh-Hans" ? CJK_FONTS_SC : CJK_FONTS_TC;
+      if (link.getAttribute("href") !== targetHref) {
+        link.setAttribute("href", targetHref);
+      }
+    }
   }, [locale]);
 
   useEffect(() => {
@@ -129,6 +207,7 @@ export function App() {
 
   useEffect(() => {
     let alive = true;
+    setLoadError(null);
     loadManifest()
       .then((m) => {
         if (!alive) return;
@@ -145,7 +224,7 @@ export function App() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [manifestReloadSeq]);
 
   const navigate = useCallback((nextPath: string) => {
     const currentFull = window.location.pathname + window.location.search;
@@ -173,6 +252,26 @@ export function App() {
 
   const { route, param, fromWord } = parseLocation(loc.pathname, loc.search);
   const t = MESSAGES[locale];
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const base = `${t.siteTitle}｜OpenHakka`;
+    if (route === "word" && param) {
+      document.title = `${param} — ${base}`;
+    } else if (route === "char" && param) {
+      document.title = `${param} — ${base}`;
+    } else if (route === "guide") {
+      document.title = `${t.navGuide} — ${base}`;
+    } else if (route === "annotate") {
+      document.title = `${t.annTitle} — ${base}`;
+    } else if (route === "review") {
+      document.title = `${t.reviewTitle} — ${base}`;
+    } else if (route === "notfound") {
+      document.title = `${t.notFoundTitle} — ${base}`;
+    } else {
+      document.title = base;
+    }
+  }, [route, param, t]);
 
   useEffect(() => {
     if (route === "word" && param) {
@@ -245,8 +344,15 @@ export function App() {
 
   return (
     <I18nContext.Provider value={{ locale, t }}>
-      <div className="flex min-h-screen flex-col">
-        {manifest && (
+      <LiveAnnouncerProvider>
+        <div className="flex min-h-screen flex-col">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-seal focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-seal-on focus:shadow-card"
+        >
+          {t.skipToMain}
+        </a>
+        {manifest ? (
           <Header
             route={route}
             navigate={navigate}
@@ -264,6 +370,21 @@ export function App() {
             setThemeMode={setThemeMode}
             cycleTheme={() => setThemeMode((m) => cycleThemeMode(m))}
           />
+        ) : (
+          <header className="no-print sticky top-0 z-30 border-b border-paper-border bg-paper/95 backdrop-blur-md">
+            <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-2.5 px-4 sm:px-6">
+              <img
+                src={dark ? "/hakkacl-symbol-on-dark.svg" : "/hakkacl-symbol-color.svg"}
+                alt="HakkaCL"
+                width={30}
+                height={30}
+                className="h-7 w-7 shrink-0 sm:h-[30px] sm:w-[30px]"
+              />
+              <span className="font-serif text-[15px] font-semibold tracking-tight text-ink sm:text-[16px]">
+                {t.navTitle}
+              </span>
+            </div>
+          </header>
         )}
 
         {manifest && (route === "word" || route === "char") && (
@@ -280,95 +401,141 @@ export function App() {
           />
         )}
 
-        <main className="flex-1">
+        <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+          <AppErrorBoundary
+            title={t.unexpectedErrorTitle}
+            desc={t.unexpectedErrorDesc}
+            reloadLabel={t.reloadPageLabel}
+            backLabel={t.backToDict}
+            onBack={() => navigate("/")}
+          >
           {loadError ? (
             <div className="mx-auto max-w-xl px-4 py-20 text-center">
-              <div className="rounded-xl border border-seal/30 bg-seal-soft p-6 text-sm text-seal">
-                {loadError}
+              <div role="alert" className="space-y-4 rounded-xl border border-seal/30 bg-seal-soft p-6 text-sm text-seal">
+                <p className="font-medium">{t.loadErrorLabel}</p>
+                <details className="text-left text-xs text-ink-secondary">
+                  <summary className="cursor-pointer select-none text-center text-ink-muted hover:text-ink">
+                    {locale === "en" ? "Technical details" : locale === "zh-Hans" ? "技术详情" : "技術詳情"}
+                  </summary>
+                  <p className="mt-2 break-all rounded bg-paper px-3 py-2 font-mono">{loadError}</p>
+                </details>
+                <button
+                  type="button"
+                  onClick={() => setManifestReloadSeq((n) => n + 1)}
+                  className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                >
+                  {t.retryLabel}
+                </button>
               </div>
             </div>
           ) : !manifest ? (
             <div className="mx-auto max-w-xl px-4 py-28 text-center">
-              <div className="font-serif text-xl text-ink-secondary">客家話開放詞典</div>
-              <div className="mt-2 font-mono text-xs text-ink-muted">Loading dictionary index…</div>
+              <div className="font-serif text-xl text-ink-secondary">{t.siteTitle}</div>
+              <div className="mt-2 font-mono text-xs text-ink-muted">{t.loadingIndex}</div>
             </div>
-          ) : route === "word" ? (
-            <WordDetailPage
-              headword={param}
-              manifest={manifest}
-              coreCharsReady={searchStatus.coreCharsReady}
-              activeDialect={activeDialect}
-              setActiveDialect={setActiveDialect}
-              notation={notation}
-              setNotation={setNotation}
-              nlFuzzy={nlFuzzy}
-              isBookmarked={bookmarks.some((b) => b.kind === "word" && b.text === param)}
-              onToggleBookmark={() => handleToggleBookmark({ kind: "word", text: param })}
-              navigate={navigate}
-              sendToAnnotator={handleSendToAnnotator}
-              openContribute={setContributionTrigger}
-            />
-          ) : route === "char" ? (
-            <CharDetailPage
-              char={param}
-              manifest={manifest}
-              coreCharsReady={searchStatus.coreCharsReady}
-              activeDialect={activeDialect}
-              setActiveDialect={setActiveDialect}
-              notation={notation}
-              setNotation={setNotation}
-              nlFuzzy={nlFuzzy}
-              dark={dark}
-              isBookmarked={bookmarks.some((b) => b.kind === "char" && b.text === param)}
-              onToggleBookmark={() => handleToggleBookmark({ kind: "char", text: param })}
-              navigate={navigate}
-              sendToAnnotator={handleSendToAnnotator}
-              openContribute={setContributionTrigger}
-            />
-          ) : route === "guide" ? (
-            <PhonologyGuidePage
-              manifest={manifest}
-              activeDialect={activeDialect}
-              setActiveDialect={setActiveDialect}
-              nlFuzzy={nlFuzzy}
-              navigate={navigate}
-            />
-          ) : route === "annotate" ? (
-            <AnnotatorPage
-              manifest={manifest}
-              activeDialect={activeDialect}
-              setActiveDialect={setActiveDialect}
-              notation={notation}
-              setNotation={setNotation}
-              nlFuzzy={nlFuzzy}
-              initialText={annotatorDraft}
-              navigate={navigate}
-            />
-          ) : route === "review" ? (
-            <ReviewQueuePage
-              manifest={manifest}
-              notation={notation}
-              nlFuzzy={nlFuzzy}
-              navigate={navigate}
-              openContribute={setContributionTrigger}
-              submittedMap={submittedMap}
-            />
+          ) : route === "notfound" ? (
+            <div className="mx-auto max-w-lg px-4 py-24 text-center space-y-4">
+              <div className="font-mono text-xs text-ink-muted">{param}</div>
+              <h1 className="font-serif text-2xl font-semibold text-ink">{t.notFoundTitle}</h1>
+              <p className="text-sm text-ink-secondary">{t.notFoundDesc}</p>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => navigate("/")}
+                  className="inline-flex items-center rounded-full bg-seal px-5 py-2 text-sm font-medium text-seal-on transition-colors hover:bg-seal-hover"
+                >
+                  {t.backToDict}
+                </button>
+              </div>
+            </div>
           ) : (
-            <DictionaryPage
-              manifest={manifest}
-              searchStatus={searchStatus}
-              activeDialect={activeDialect}
-              notation={notation}
-              nlFuzzy={nlFuzzy}
-              dark={dark}
-              initialQuery={query}
-              recent={recent}
-              onClearRecent={handleClearRecent}
-              bookmarks={bookmarks}
-              navigate={navigate}
-              openContribute={setContributionTrigger}
-            />
+            <Suspense
+              fallback={
+                <div className="min-h-[60vh] bg-paper-elevated px-4 py-20 text-center text-sm text-ink-muted">
+                  {t.loadingGeneric}
+                </div>
+              }
+            >
+              {route === "word" ? (
+                <WordDetailPage
+                  headword={param}
+                  manifest={manifest}
+                  coreCharsReady={searchStatus.coreCharsReady}
+                  activeDialect={activeDialect}
+                  setActiveDialect={setActiveDialect}
+                  notation={notation}
+                  setNotation={setNotation}
+                  nlFuzzy={nlFuzzy}
+                  isBookmarked={bookmarks.some((b) => b.kind === "word" && b.text === param)}
+                  onToggleBookmark={() => handleToggleBookmark({ kind: "word", text: param })}
+                  navigate={navigate}
+                  sendToAnnotator={handleSendToAnnotator}
+                  openContribute={setContributionTrigger}
+                />
+              ) : route === "char" ? (
+                <CharDetailPage
+                  char={param}
+                  manifest={manifest}
+                  coreCharsReady={searchStatus.coreCharsReady}
+                  activeDialect={activeDialect}
+                  setActiveDialect={setActiveDialect}
+                  notation={notation}
+                  setNotation={setNotation}
+                  nlFuzzy={nlFuzzy}
+                  dark={dark}
+                  isBookmarked={bookmarks.some((b) => b.kind === "char" && b.text === param)}
+                  onToggleBookmark={() => handleToggleBookmark({ kind: "char", text: param })}
+                  navigate={navigate}
+                  sendToAnnotator={handleSendToAnnotator}
+                  openContribute={setContributionTrigger}
+                />
+              ) : route === "guide" ? (
+                <PhonologyGuidePage
+                  manifest={manifest}
+                  activeDialect={activeDialect}
+                  setActiveDialect={setActiveDialect}
+                  nlFuzzy={nlFuzzy}
+                  navigate={navigate}
+                />
+              ) : route === "annotate" ? (
+                <AnnotatorPage
+                  manifest={manifest}
+                  activeDialect={activeDialect}
+                  setActiveDialect={setActiveDialect}
+                  notation={notation}
+                  setNotation={setNotation}
+                  nlFuzzy={nlFuzzy}
+                  initialText={annotatorDraft}
+                  navigate={navigate}
+                />
+              ) : route === "review" ? (
+                <ReviewQueuePage
+                  manifest={manifest}
+                  notation={notation}
+                  nlFuzzy={nlFuzzy}
+                  navigate={navigate}
+                  openContribute={setContributionTrigger}
+                  submittedMap={submittedMap}
+                />
+              ) : (
+                <DictionaryPage
+                  manifest={manifest}
+                  searchStatus={searchStatus}
+                  activeDialect={activeDialect}
+                  notation={notation}
+                  nlFuzzy={nlFuzzy}
+                  dark={dark}
+                  initialQuery={query}
+                  recent={recent}
+                  onClearRecent={handleClearRecent}
+                  bookmarks={bookmarks}
+                  navigate={navigate}
+                  openContribute={setContributionTrigger}
+                />
+              )}
+            </Suspense>
           )}
+          </AppErrorBoundary>
         </main>
 
         <footer className="no-print border-t border-paper-border bg-paper py-5 text-[11px] text-ink-muted">
@@ -398,7 +565,8 @@ export function App() {
             onSubmitted={handleContributionSubmitted}
           />
         )}
-      </div>
+        </div>
+      </LiveAnnouncerProvider>
     </I18nContext.Provider>
   );
 }

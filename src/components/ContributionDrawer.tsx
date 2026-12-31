@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Copy, ExternalLink, S
 import type { Manifest } from "../types";
 import {
   buildGitHubFallbackUrl,
+  formatContributionError,
   formatContributionPlainText,
   validateContributionPayload,
   type CleanContribution,
@@ -12,7 +13,14 @@ import {
   type ContributionTrigger,
   type CorrectionKind,
 } from "../engine/contribution";
-import type { SubmittedContribution } from "../engine/userStorage";
+import { useAnnounce, useDialogFocus } from "../engine/a11y";
+import { copyToClipboard } from "../engine/clipboard";
+import {
+  clearContributionDraft,
+  loadContributionDraft,
+  saveContributionDraft,
+  type SubmittedContribution,
+} from "../engine/userStorage";
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 
@@ -83,7 +91,8 @@ function loadTurnstileScript(): Promise<void> {
 const CORRECTION_KINDS: CorrectionKind[] = ["reading", "gloss", "example", "variant", "other"];
 
 export function ContributionDrawer(props: Props) {
-  const { locale } = useI18n();
+  const { locale, t: msgs } = useI18n();
+  const announce = useAnnounce();
   const trigger = props.trigger;
 
   const [config, setConfig] = useState<ContributionApiConfig | null>(null);
@@ -104,14 +113,22 @@ export function ContributionDrawer(props: Props) {
   const [showOptional, setShowOptional] = useState(false);
 
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const [restoredDraft, setRestoredDraft] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<ContributionSubmitResult | null>(null);
   const [copiedFallback, setCopiedFallback] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const openedAtRef = useRef<number>(Date.now());
   const turnstileBoxRef = useRef<HTMLDivElement>(null);
+  const drawerPanelRef = useRef<HTMLDivElement>(null);
+  const keepEditingBtnRef = useRef<HTMLButtonElement>(null);
+  const errorBannerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const draftKey = trigger ? `${trigger.mode}:${trigger.headword}` : "";
 
   const copy = useMemo(() => {
     if (locale === "en") {
@@ -167,6 +184,16 @@ export function ContributionDrawer(props: Props) {
         copyDraft: "Copy draft",
         copied: "Copied",
         turnstileWait: "Please complete the quick security check below.",
+        turnstileBlocked:
+          "Security verification could not load (possibly blocked by network or extension). Use the GitHub prefill or copy-draft fallback below.",
+        apiDisabled:
+          "Direct in-site submission is currently unavailable. You can still send your contribution via prefilled GitHub issue or copy the draft.",
+        draftRestored: "Restored your unsaved draft.",
+        clearDraft: "Discard draft",
+        confirmCloseMsg: "You have unsaved text (saved as a local draft for this session). Close drawer?",
+        keepEditing: "Keep editing",
+        closeKeepDraft: "Close (keep draft)",
+        discardAndClose: "Discard & close",
         close: "Close",
       };
     }
@@ -223,6 +250,16 @@ export function ContributionDrawer(props: Props) {
         copyDraft: "复制投稿内容",
         copied: "已复制",
         turnstileWait: "请先完成下方的安全验证。",
+        turnstileBlocked:
+          "安全验证脚本未能加载（可能受网络或拦截插件影响）。请直接使用下方 GitHub 预填或复制内容提交。",
+        apiDisabled:
+          "站内直传接口当前暂未启用。你可以直接使用下方 GitHub 预填链接或复制投稿内容提交。",
+        draftRestored: "已恢复未提交的暂存草稿。",
+        clearDraft: "清空草稿",
+        confirmCloseMsg: "尚有未提交内容（已暂存为本次会话草稿），确定关闭吗？",
+        keepEditing: "继续编辑",
+        closeKeepDraft: "关闭并保留草稿",
+        discardAndClose: "放弃草稿并关闭",
         close: "关闭",
       };
     }
@@ -278,6 +315,16 @@ export function ContributionDrawer(props: Props) {
       copyDraft: "複製投稿內容",
       copied: "已複製",
       turnstileWait: "請先完成下方的安全驗證。",
+      turnstileBlocked:
+        "安全驗證腳本未能載入（可能受網路或攔截外掛影響）。請直接使用下方 GitHub 預填或複製內容提交。",
+      apiDisabled:
+        "站內直傳介面目前暫未啟用。你可以直接使用下方 GitHub 預填連結或複製投稿內容提交。",
+      draftRestored: "已恢復未提交的暫存草稿。",
+      clearDraft: "清空草稿",
+      confirmCloseMsg: "尚有未提交內容（已暫存為本次會話草稿），確定關閉嗎？",
+      keepEditing: "繼續編輯",
+      closeKeepDraft: "關閉並保留草稿",
+      discardAndClose: "放棄草稿並關閉",
       close: "關閉",
     };
   }, [locale]);
@@ -289,25 +336,67 @@ export function ContributionDrawer(props: Props) {
 
   useEffect(() => {
     if (!trigger) return;
+    const key = `${trigger.mode}:${trigger.headword}`;
     openedAtRef.current = Date.now();
-    setHeadword(trigger.headword);
-    setDialect(trigger.dialect || props.activeDialect || "huiyang");
-    setCustomDialect("");
-    setCorrectionKind(trigger.mode === "char-correction" ? "reading" : "gloss");
-    setSuggestedReading("");
-    setMandarin("");
-    setZhGloss("");
-    setEnGloss("");
-    setExampleHak("");
-    setExampleZh("");
-    setNote("");
+    const saved = loadContributionDraft<{
+      headword?: string;
+      dialect?: string;
+      customDialect?: string;
+      correctionKind?: CorrectionKind;
+      suggestedReading?: string;
+      mandarin?: string;
+      zhGloss?: string;
+      enGloss?: string;
+      exampleHak?: string;
+      exampleZh?: string;
+      note?: string;
+      contributor?: string;
+      ccByConsent?: boolean;
+      showOptional?: boolean;
+    }>(key);
+
+    const hasDraftContent = Boolean(
+      saved &&
+        (saved.suggestedReading ||
+          saved.mandarin ||
+          saved.zhGloss ||
+          saved.enGloss ||
+          saved.exampleHak ||
+          saved.exampleZh ||
+          saved.note ||
+          saved.customDialect ||
+          (trigger.mode === "new-word" && saved.headword)),
+    );
+
+    setHeadword(hasDraftContent && saved?.headword ? saved.headword : trigger.headword);
+    setDialect(hasDraftContent && saved?.dialect ? saved.dialect : trigger.dialect || props.activeDialect || "huiyang");
+    setCustomDialect(hasDraftContent ? saved?.customDialect ?? "" : "");
+    setCorrectionKind(
+      hasDraftContent && saved?.correctionKind
+        ? saved.correctionKind
+        : trigger.mode === "char-correction"
+          ? "reading"
+          : "gloss",
+    );
+    setSuggestedReading(hasDraftContent ? saved?.suggestedReading ?? "" : "");
+    setMandarin(hasDraftContent ? saved?.mandarin ?? "" : "");
+    setZhGloss(hasDraftContent ? saved?.zhGloss ?? "" : "");
+    setEnGloss(hasDraftContent ? saved?.enGloss ?? "" : "");
+    setExampleHak(hasDraftContent ? saved?.exampleHak ?? "" : "");
+    setExampleZh(hasDraftContent ? saved?.exampleZh ?? "" : "");
+    setNote(hasDraftContent ? saved?.note ?? "" : "");
+    if (hasDraftContent && saved?.contributor) setContributor(saved.contributor);
     setWebsite("");
-    setCcByConsent(false);
-    setShowOptional(false);
+    setCcByConsent(hasDraftContent ? Boolean(saved?.ccByConsent) : false);
+    setShowOptional(hasDraftContent ? Boolean(saved?.showOptional) : false);
+    setRestoredDraft(hasDraftContent);
+    setConfirmDiscard(false);
     setErrorMsg(null);
     setSubmitted(null);
     setCopiedFallback(false);
+    setCopyFailed(false);
     setTurnstileToken("");
+    setTurnstileFailed(false);
     const api = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
     if (api && widgetIdRef.current) {
       try {
@@ -318,23 +407,120 @@ export function ContributionDrawer(props: Props) {
     }
   }, [trigger, props.activeDialect]);
 
+  const isDirty = Boolean(
+    trigger &&
+      !submitted &&
+      (customDialect.trim() ||
+        suggestedReading.trim() ||
+        mandarin.trim() ||
+        zhGloss.trim() ||
+        enGloss.trim() ||
+        exampleHak.trim() ||
+        exampleZh.trim() ||
+        note.trim() ||
+        (trigger.mode === "new-word" && headword.trim() && headword.trim() !== trigger.headword)),
+  );
+
   useEffect(() => {
-    if (!trigger) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") props.onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [trigger, props.onClose]);
+    if (!trigger || submitted || !draftKey) return;
+    if (isDirty) {
+      saveContributionDraft(draftKey, {
+        headword,
+        dialect,
+        customDialect,
+        correctionKind,
+        suggestedReading,
+        mandarin,
+        zhGloss,
+        enGloss,
+        exampleHak,
+        exampleZh,
+        note,
+        contributor,
+        ccByConsent,
+        showOptional,
+      });
+    }
+  }, [
+    trigger,
+    submitted,
+    draftKey,
+    isDirty,
+    headword,
+    dialect,
+    customDialect,
+    correctionKind,
+    suggestedReading,
+    mandarin,
+    zhGloss,
+    enGloss,
+    exampleHak,
+    exampleZh,
+    note,
+    contributor,
+    ccByConsent,
+    showOptional,
+  ]);
+
+  const requestClose = () => {
+    if (isDirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setConfirmDiscard(false);
+    props.onClose();
+  };
+
+  const handleDiscardAndClose = () => {
+    if (draftKey) clearContributionDraft(draftKey);
+    setConfirmDiscard(false);
+    props.onClose();
+  };
+
+  const handleClearDraft = () => {
+    if (draftKey) clearContributionDraft(draftKey);
+    setCustomDialect("");
+    setSuggestedReading("");
+    setMandarin("");
+    setZhGloss("");
+    setEnGloss("");
+    setExampleHak("");
+    setExampleZh("");
+    setNote("");
+    setCcByConsent(false);
+    setRestoredDraft(false);
+    if (trigger?.mode === "new-word") setHeadword(trigger.headword);
+  };
+
+  useDialogFocus(Boolean(trigger), drawerPanelRef, requestClose);
+
+  useEffect(() => {
+    if (confirmDiscard) {
+      window.requestAnimationFrame(() => keepEditingBtnRef.current?.focus());
+    }
+  }, [confirmDiscard]);
+
+  useEffect(() => {
+    if (errorMsg) {
+      window.requestAnimationFrame(() => {
+        errorBannerRef.current?.scrollIntoView({ block: "nearest" });
+        errorBannerRef.current?.focus();
+      });
+    }
+  }, [errorMsg]);
 
   useEffect(() => {
     if (!trigger || submitted || !config?.turnstileSiteKey || !turnstileBoxRef.current) return;
     let alive = true;
+    setTurnstileFailed(false);
     loadTurnstileScript()
       .then(() => {
         if (!alive || !turnstileBoxRef.current) return;
         const api = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
-        if (!api) return;
+        if (!api) {
+          setTurnstileFailed(true);
+          return;
+        }
         if (widgetIdRef.current) {
           try {
             api.remove(widgetIdRef.current);
@@ -346,12 +532,20 @@ export function ContributionDrawer(props: Props) {
         widgetIdRef.current = api.render(turnstileBoxRef.current, {
           sitekey: config.turnstileSiteKey!,
           theme: props.dark ? "dark" : "light",
-          callback: (token) => setTurnstileToken(token),
+          callback: (token) => {
+            setTurnstileFailed(false);
+            setTurnstileToken(token);
+          },
           "expired-callback": () => setTurnstileToken(""),
-          "error-callback": () => setTurnstileToken(""),
+          "error-callback": () => {
+            setTurnstileToken("");
+            setTurnstileFailed(true);
+          },
         });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setTurnstileFailed(true);
+      });
     return () => {
       alive = false;
       const api = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
@@ -386,22 +580,36 @@ export function ContributionDrawer(props: Props) {
     ...(exampleZh.trim() ? { exampleZh: exampleZh.trim() } : {}),
     ...(note.trim() ? { note: note.trim() } : {}),
     ...(contributor.trim() ? { contributor: contributor.trim() } : {}),
-    ccByConsent: true,
+    ccByConsent,
     ...(trigger.contextDialects ? { contextDialects: trigger.contextDialects } : {}),
     ...(trigger.fieldworkPts !== undefined ? { fieldworkPts: trigger.fieldworkPts } : {}),
   });
 
-  const handleCopyFallback = () => {
+  const handleCopyFallback = async () => {
     const text = formatContributionPlainText(buildCurrentClean());
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedFallback(true);
-    window.setTimeout(() => setCopiedFallback(false), 1800);
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopyFailed(false);
+      setCopiedFallback(true);
+      announce(copy.copied);
+      window.setTimeout(() => setCopiedFallback(false), 1800);
+    } else {
+      setCopiedFallback(false);
+      setCopyFailed(true);
+      announce(msgs.copyFailed);
+      window.setTimeout(() => setCopyFailed(false), 3000);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting || submitted) return;
     setErrorMsg(null);
+
+    if (config && !config.enabled) {
+      setErrorMsg(copy.apiDisabled);
+      return;
+    }
 
     const payload = {
       mode: trigger.mode,
@@ -428,7 +636,11 @@ export function ContributionDrawer(props: Props) {
 
     const validated = validateContributionPayload(payload);
     if (!validated.ok) {
-      setErrorMsg(validated.error);
+      setErrorMsg(formatContributionError(validated, locale));
+      return;
+    }
+    if (config?.turnstileSiteKey && turnstileFailed) {
+      setErrorMsg(copy.turnstileBlocked);
       return;
     }
     if (config?.turnstileSiteKey && !turnstileToken) {
@@ -463,6 +675,8 @@ export function ContributionDrawer(props: Props) {
         issueNumber: data.issueNumber,
         issueUrl: data.issueUrl,
       };
+      if (draftKey) clearContributionDraft(draftKey);
+      setRestoredDraft(false);
       setSubmitted(result);
       props.onSubmitted({
         headword: validated.data.headword,
@@ -478,16 +692,24 @@ export function ContributionDrawer(props: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
+    <div
+      className="fixed inset-0 z-50 flex justify-end"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="contrib-drawer-title"
+    >
       <div
         className="absolute inset-0 bg-ink/40 backdrop-blur-[1px]"
-        onClick={props.onClose}
+        onClick={requestClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 flex h-full w-full max-w-[500px] flex-col border-l border-paper-border bg-paper-elevated shadow-card">
+      <div
+        ref={drawerPanelRef}
+        className="relative z-10 flex h-full w-full max-w-[500px] flex-col border-l border-paper-border bg-paper-elevated shadow-card"
+      >
         {/* Drawer header */}
         <div className="flex items-center justify-between gap-4 border-b border-paper-border px-5 py-4">
-          <h2 className="font-serif text-lg font-semibold text-ink">
+          <h2 id="contrib-drawer-title" className="font-serif text-lg font-semibold text-ink">
             {copy.titles[trigger.mode]}
             {headwordLocked && (
               <span className="ml-2 font-serif text-seal">{trigger.headword}</span>
@@ -495,13 +717,47 @@ export function ContributionDrawer(props: Props) {
           </h2>
           <button
             type="button"
-            onClick={props.onClose}
+            onClick={requestClose}
             aria-label={copy.close}
-            className="rounded-full p-1.5 text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {/* Unsaved draft close confirmation bar */}
+        {confirmDiscard && (
+          <div
+            role="alert"
+            className="space-y-2 border-b border-ochre/30 bg-ochre-soft px-5 py-3 text-xs text-ochre"
+          >
+            <p className="font-medium">{copy.confirmCloseMsg}</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                ref={keepEditingBtnRef}
+                type="button"
+                onClick={() => setConfirmDiscard(false)}
+                className="rounded-full bg-paper-elevated px-3 py-1 font-medium text-ink shadow-sheet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal"
+              >
+                {copy.keepEditing}
+              </button>
+              <button
+                type="button"
+                onClick={props.onClose}
+                className="rounded-full border border-ochre/40 px-3 py-1 text-ochre hover:bg-ochre hover:text-ochre-on"
+              >
+                {copy.closeKeepDraft}
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardAndClose}
+                className="rounded-full border border-seal/40 px-3 py-1 text-seal hover:bg-seal hover:text-seal-on"
+              >
+                {copy.discardAndClose}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Drawer body */}
         <div className="flex-1 overflow-y-auto px-5 py-5">
@@ -519,7 +775,7 @@ export function ContributionDrawer(props: Props) {
                   <button
                     type="button"
                     onClick={trigger.onNext}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-seal px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-seal-hover"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-seal px-5 py-2 text-sm font-medium text-seal-on transition-colors hover:bg-seal-hover"
                   >
                     {copy.nextEntry}
                     <ArrowRight className="h-4 w-4" />
@@ -546,7 +802,44 @@ export function ContributionDrawer(props: Props) {
               </div>
             </div>
           ) : (
-            <form id="contribution-form" onSubmit={handleSubmit} className="space-y-4">
+            <form id="contribution-form" noValidate onSubmit={handleSubmit} className="space-y-4">
+              {config && !config.enabled && (
+                <div className="space-y-2 rounded-lg border border-ochre/30 bg-ochre-soft px-3.5 py-2.5 text-xs text-ochre">
+                  <p className="font-medium">{copy.apiDisabled}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={buildGitHubFallbackUrl(buildCurrentClean())}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-ochre/40 bg-paper-elevated px-3 py-1 text-[11px] font-medium text-ink hover:border-seal hover:text-seal"
+                    >
+                      {copy.fallbackGithub}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleCopyFallback}
+                      className="inline-flex items-center gap-1 rounded-full border border-paper-border bg-paper-elevated px-3 py-1 text-[11px] text-ink-secondary hover:text-ink"
+                    >
+                      <Copy className="h-3 w-3" />
+                      {copiedFallback ? copy.copied : copy.copyDraft}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {restoredDraft && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-malachite/25 bg-malachite-soft px-3.5 py-2 text-xs text-malachite">
+                  <span>{copy.draftRestored}</span>
+                  <button
+                    type="button"
+                    onClick={handleClearDraft}
+                    className="shrink-0 underline underline-offset-2 hover:text-seal"
+                  >
+                    {copy.clearDraft}
+                  </button>
+                </div>
+              )}
               {/* Context reference readings */}
               {(trigger.currentReading ||
                 (trigger.contextDialects && Object.keys(trigger.contextDialects).length > 0)) && (
@@ -617,6 +910,7 @@ export function ContributionDrawer(props: Props) {
                         <button
                           key={k}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => setCorrectionKind(k)}
                           className={`rounded-full border px-3 py-1 text-xs transition-colors ${
                             active
@@ -661,6 +955,40 @@ export function ContributionDrawer(props: Props) {
 
               {/* Primary fields by mode */}
               {isCorrection ? (
+                correctionKind === "example" ? (
+                  <>
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-ink-secondary">{copy.exampleHak}</span>
+                      <input
+                        type="text"
+                        value={exampleHak}
+                        onChange={(e) => setExampleHak(e.target.value)}
+                        className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-ink-secondary">{copy.exampleZh}</span>
+                      <input
+                        type="text"
+                        value={exampleZh}
+                        onChange={(e) => setExampleZh(e.target.value)}
+                        className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-ink-secondary">
+                        {copy.correctionNote}
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={zhGloss}
+                        onChange={(e) => setZhGloss(e.target.value)}
+                        placeholder={copy.correctionNotePlaceholder}
+                        className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                      />
+                    </label>
+                  </>
+                ) : (
                 <>
                   <label className="block space-y-1">
                     <span className="text-xs font-medium text-ink-secondary">
@@ -671,7 +999,7 @@ export function ContributionDrawer(props: Props) {
                       value={suggestedReading}
                       onChange={(e) => setSuggestedReading(e.target.value)}
                       placeholder={copy.suggestedReadingPlaceholder}
-                      className="w-full rounded-lg border border-paper-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                      className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
                     />
                   </label>
                   <label className="block space-y-1">
@@ -683,10 +1011,11 @@ export function ContributionDrawer(props: Props) {
                       value={zhGloss}
                       onChange={(e) => setZhGloss(e.target.value)}
                       placeholder={copy.correctionNotePlaceholder}
-                      className="w-full rounded-lg border border-paper-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none"
+                      className="w-full rounded-lg border border-paper-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
                     />
                   </label>
                 </>
+                )
               ) : (
                 <>
                   <label className="block space-y-1">
@@ -754,24 +1083,28 @@ export function ContributionDrawer(props: Props) {
                       />
                     </label>
                   )}
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-ink-secondary">{copy.exampleHak}</span>
-                    <input
-                      type="text"
-                      value={exampleHak}
-                      onChange={(e) => setExampleHak(e.target.value)}
-                      className="w-full rounded-lg border border-paper-border bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none"
-                    />
-                  </label>
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-ink-secondary">{copy.exampleZh}</span>
-                    <input
-                      type="text"
-                      value={exampleZh}
-                      onChange={(e) => setExampleZh(e.target.value)}
-                      className="w-full rounded-lg border border-paper-border bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none"
-                    />
-                  </label>
+                  {!(isCorrection && correctionKind === "example") && (
+                    <>
+                      <label className="block space-y-1">
+                        <span className="text-xs font-medium text-ink-secondary">{copy.exampleHak}</span>
+                        <input
+                          type="text"
+                          value={exampleHak}
+                          onChange={(e) => setExampleHak(e.target.value)}
+                          className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-xs font-medium text-ink-secondary">{copy.exampleZh}</span>
+                        <input
+                          type="text"
+                          value={exampleZh}
+                          onChange={(e) => setExampleZh(e.target.value)}
+                          className="w-full rounded-lg border border-paper-control bg-paper-elevated px-3 py-1.5 text-sm text-ink focus:border-seal focus:outline-none focus:ring-2 focus:ring-seal/30"
+                        />
+                      </label>
+                    </>
+                  )}
                   <label className="block space-y-1">
                     <span className="text-xs font-medium text-ink-secondary">{copy.enGloss}</span>
                     <input
@@ -811,17 +1144,30 @@ export function ContributionDrawer(props: Props) {
                   type="checkbox"
                   checked={ccByConsent}
                   onChange={(e) => setCcByConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-paper-borderStrong text-seal focus:ring-seal"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-paper-control text-seal focus:ring-seal"
                 />
                 <span>{copy.consent}</span>
               </label>
 
               {/* Managed Turnstile widget */}
-              {config?.turnstileSiteKey && <div ref={turnstileBoxRef} className="pt-1" />}
+              {config?.turnstileSiteKey && (
+                turnstileFailed ? (
+                  <div className="space-y-2 rounded-lg border border-ochre/30 bg-ochre-soft px-3.5 py-2.5 text-xs text-ochre">
+                    <p>{copy.turnstileBlocked}</p>
+                  </div>
+                ) : (
+                  <div ref={turnstileBoxRef} className="pt-1" />
+                )
+              )}
 
               {/* Error + graceful fallback */}
               {errorMsg && (
-                <div className="space-y-2 rounded-lg border border-seal/30 bg-seal-soft px-3.5 py-2.5 text-xs text-seal">
+                <div
+                  ref={errorBannerRef}
+                  tabIndex={-1}
+                  role="alert"
+                  className="space-y-2 rounded-lg border border-seal/30 bg-seal-soft px-3.5 py-2.5 text-xs text-seal focus:outline-none focus:ring-2 focus:ring-seal/50"
+                >
                   <p className="font-medium">{errorMsg}</p>
                   <p className="text-ink-secondary">{copy.fallbackHint}</p>
                   <div className="flex flex-wrap gap-2 pt-0.5">
@@ -843,6 +1189,7 @@ export function ContributionDrawer(props: Props) {
                       {copiedFallback ? copy.copied : copy.copyDraft}
                     </button>
                   </div>
+                  {copyFailed && <p className="text-[11px] text-seal">{msgs.copyFailed}</p>}
                 </div>
               )}
             </form>
@@ -854,7 +1201,7 @@ export function ContributionDrawer(props: Props) {
           <div className="flex items-center justify-end gap-2.5 border-t border-paper-border bg-paper/60 px-5 py-3.5">
             <button
               type="button"
-              onClick={props.onClose}
+              onClick={requestClose}
               className="rounded-full border border-paper-border px-4 py-1.5 text-xs text-ink-secondary transition-colors hover:border-paper-borderStrong hover:text-ink"
             >
               {copy.close}
@@ -862,8 +1209,8 @@ export function ContributionDrawer(props: Props) {
             <button
               type="submit"
               form="contribution-form"
-              disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-full bg-seal px-5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-seal-hover disabled:opacity-60"
+              disabled={submitting || Boolean(config && !config.enabled)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-seal px-5 py-1.5 text-xs font-medium text-seal-on transition-colors hover:bg-seal-hover disabled:border disabled:border-paper-control disabled:bg-paper-warm disabled:text-ink-muted disabled:opacity-100 disabled:cursor-not-allowed"
             >
               <Send className="h-3.5 w-3.5" />
               {submitting ? copy.submitting : copy.submit}

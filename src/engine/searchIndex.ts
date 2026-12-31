@@ -557,8 +557,15 @@ export class SearchIndex {
   }
 
   search(rawQuery: string, filters: SearchFilters = {}): SearchResultItem[] {
+    return this.searchWithStats(rawQuery, filters).results;
+  }
+
+  searchWithStats(
+    rawQuery: string,
+    filters: SearchFilters = {},
+  ): { results: SearchResultItem[]; totalMatches: number; capped: boolean } {
     const q = rawQuery.trim();
-    if (!q) return [];
+    if (!q) return { results: [], totalMatches: 0, capped: false };
 
     const qLower = q.toLowerCase();
     const qNoSpace = qLower.replace(WS_RE, "");
@@ -575,6 +582,7 @@ export class SearchIndex {
     const gradeFilter = filters.grade;
 
     const heap: HeapItem[] = [];
+    let totalMatches = 0;
 
     // 1. Character results (when query is short Han)
     if (filters.type !== "word" && qHasHan) {
@@ -589,20 +597,30 @@ export class SearchIndex {
         for (const ch of targetChars) {
           const rec = this.coreChars[ch];
           if (!rec) continue;
-          const hyP = rec.r?.huiyang?.[0] ?? Object.values(rec.r ?? {})[0]?.[0] ?? "";
+          const readings = rec.r ?? {};
+          const dialectKeys = Object.keys(readings);
+          let dMask = 0;
+          for (let dIdx = 0; dIdx < dialectKeys.length; dIdx += 1) {
+            dMask |= DIALECT_SLUG_BIT[dialectKeys[dIdx]] ?? 0;
+          }
+          if (dialectBit != null && (dMask & dialectBit) === 0) continue;
+          const charGrade = rec.g ?? (rec.mc ? "B" : "U");
+          if (gradeFilter && gradeFilter !== "ALL" && charGrade !== gradeFilter) continue;
+          const hyP = readings.huiyang?.[0] ?? Object.values(readings)[0]?.[0] ?? "";
           const charItem: SearchResultItem = {
             kind: "char",
             headword: ch,
             simp: rec.s ?? "",
             primaryHpp: hyP,
-            dialectMask: 0,
-            dialectCount: Object.keys(rec.r ?? {}).length,
-            grade: rec.g ?? (rec.mc ? "B" : "U"),
+            dialectMask: dMask,
+            dialectCount: dialectKeys.length,
+            grade: charGrade,
             zhSnippet: rec.zh ?? (rec.mc ? `《廣韻》${rec.mc}` : ""),
             enSnippet: rec.en ?? "",
             match: "exact",
             score: charScore,
           };
+          totalMatches += 1;
           pushTopK(heap, { score: charScore, len: 1, headword: ch, docId: -1, match: "exact", charItem }, limit);
         }
       }
@@ -647,6 +665,7 @@ export class SearchIndex {
           match: best.match,
           score: totalScore,
         };
+        totalMatches += 1;
         pushTopK(
           heap,
           { score: totalScore, len: 1, headword: ch, docId: -1, match: best.match, charItem },
@@ -855,6 +874,7 @@ export class SearchIndex {
         }
 
         if (!match) continue;
+        totalMatches += 1;
         const totalScore = score + this.baseBonus[i];
         if (heap.length >= limit && totalScore < heap[0].score) continue;
         pushTopK(
@@ -890,7 +910,7 @@ export class SearchIndex {
         };
       }
     }
-    return out;
+    return { results: out, totalMatches, capped: totalMatches > out.length };
   }
 
   computeSidebarChars(

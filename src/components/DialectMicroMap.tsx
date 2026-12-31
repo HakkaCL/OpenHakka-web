@@ -10,6 +10,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Compass, Minus, Plus, Type, X } from "lucide-react";
 import type { CldfFormTuple, CldfVarietyMeta, NotationMode } from "../types";
 import { classifyFormBucket, type MapColorMode } from "../engine/mapGrouping";
+import { prefersReducedMotion, useAnnounce } from "../engine/a11y";
 import { formatCldfReading } from "../engine/phonology";
 import { useI18n } from "../i18n/messages";
 
@@ -19,15 +20,26 @@ if (typeof window !== "undefined") {
   setWorkerUrl(new URL(maplibreWorkerUrl, window.location.origin).href);
 }
 
-const PALETTE = [
-  "#b83b28", // terracotta
-  "#244c6e", // indigo
-  "#2a7b68", // malachite
-  "#c48324", // ochre
-  "#6e4a8c", // plum
-  "#3b7a9e", // slate blue
-  "#8c5630", // umber
-  "#5a6b78", // stone
+const PALETTE_LIGHT = [
+  "#b83b28", // terracotta (5.09:1 on Paper)
+  "#244c6e", // indigo (8.06:1)
+  "#2a7b68", // malachite (4.55:1)
+  "#9c6212", // ochre (4.51:1)
+  "#6e4a8c", // plum (6.23:1)
+  "#2d698c", // slate blue (5.36:1)
+  "#8c5630", // umber (5.39:1)
+  "#556673", // stone (5.32:1)
+];
+
+const PALETTE_DARK = [
+  "#e36b56", // terracotta (4.84:1 on Inkstone)
+  "#6da3dc", // indigo (5.90:1)
+  "#5cb89f", // malachite (6.56:1)
+  "#e0a44b", // ochre (7.14:1)
+  "#b28be0", // plum (5.71:1)
+  "#6cc0e0", // slate blue (7.64:1)
+  "#cc9066", // umber (5.77:1)
+  "#96a8b8", // stone (6.40:1)
 ];
 
 const INITIAL_CENTER: [number, number] = [115.6, 24.4];
@@ -301,8 +313,10 @@ export function DialectMicroMap({
   onSelectVariety,
   focusRequest,
 }: Props) {
-  const { locale } = useI18n();
+  const { locale, t: msgs } = useI18n();
+  const announce = useAnnounce();
   const containerRef = useRef<HTMLDivElement>(null);
+  const mobileInspectorRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
@@ -372,12 +386,13 @@ export function DialectMicroMap({
       }
     }
 
+    const activePalette = dark ? PALETTE_DARK : PALETTE_LIGHT;
     const topBuckets = [...bucketCounts.entries()]
       .sort((a, b) => b[1] - a[1])
-      .slice(0, PALETTE.length)
+      .slice(0, activePalette.length)
       .map(([k]) => k);
     const colorOf = new Map<string, string>();
-    topBuckets.forEach((b, i) => colorOf.set(b, PALETTE[i]));
+    topBuckets.forEach((b, i) => colorOf.set(b, activePalette[i]));
 
     const pts: PointDatum[] = [];
     const lookup = new Map<number, PointDatum>();
@@ -407,7 +422,7 @@ export function DialectMicroMap({
         allForms: formattedList,
         buckets,
         primaryBucket,
-        color: colorOf.get(primaryBucket) ?? "#6c7582",
+        color: colorOf.get(primaryBucket) ?? (dark ? "#96a8b8" : "#556673"),
         labelShort,
         isCore: v.tier === "standard" || v.tier === "core",
       };
@@ -423,13 +438,25 @@ export function DialectMicroMap({
       legend: topBuckets.map((b) => ({
         label: b,
         count: bucketCounts.get(b) ?? 0,
-        color: colorOf.get(b) ?? "#6c7582",
+        color: colorOf.get(b) ?? (dark ? "#96a8b8" : "#556673"),
       })),
     };
-  }, [varieties, forms, colorMode, locale, notation, nlFuzzy]);
+  }, [varieties, forms, colorMode, locale, notation, nlFuzzy, dark]);
 
   const pinned = pinnedLidx != null ? (pointsByLidx.get(pinnedLidx) ?? null) : null;
   const hoverDatum = hoverInfo != null ? (pointsByLidx.get(hoverInfo.lidx) ?? null) : null;
+
+  useEffect(() => {
+    if (!pinned) return;
+    const readings = pinned.allForms.map((f) => f.display).join(" / ");
+    announce(`${pinned.v.name}${pinned.v.loc ? ` (${pinned.v.loc})` : ""}: ${readings}`);
+    if (typeof window !== "undefined" && window.innerWidth < 640) {
+      mobileInspectorRef.current?.scrollIntoView({
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        block: "nearest",
+      });
+    }
+  }, [pinned, announce]);
 
   // Clear pinned/filter when char forms change
   useEffect(() => {
@@ -453,7 +480,7 @@ export function DialectMicroMap({
       map.flyTo({
         center: [datum.v.lng!, datum.v.lat!],
         zoom: Math.max(map.getZoom(), 7.2),
-        duration: 600,
+        duration: prefersReducedMotion() ? 0 : 600,
       });
     }
   }, [focusRequest, pointsByLidx]);
@@ -627,6 +654,7 @@ export function DialectMicroMap({
         minZoom: 3.0,
         maxZoom: 11.5,
         attributionControl: false,
+        cooperativeGestures: true,
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
@@ -714,7 +742,7 @@ export function DialectMicroMap({
     mapRef.current?.flyTo({
       center: preset.center,
       zoom: preset.zoom,
-      duration: 650,
+      duration: prefersReducedMotion() ? 0 : 650,
     });
   };
 
@@ -747,6 +775,7 @@ export function DialectMicroMap({
               <button
                 key={modeKey}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setColorMode(modeKey)}
                 className={`rounded-full px-3 py-0.5 transition-all ${
                   active
@@ -778,7 +807,7 @@ export function DialectMicroMap({
       {legend.length > 0 && (() => {
         const legendTotal = legend.reduce((sum, item) => sum + item.count, 0) || 1;
         return (
-          <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full bg-paper-warm">
+          <div className="flex w-full items-center gap-[2px]">
             {legend.map((item) => {
               const pct = (item.count / legendTotal) * 100;
               const active = activeBucket === item.label;
@@ -787,24 +816,44 @@ export function DialectMicroMap({
                 <button
                   key={item.label}
                   type="button"
+                  aria-pressed={active}
+                  aria-label={`${item.label}: ${item.count} (${pct.toFixed(1)}%)`}
                   onClick={() => setActiveBucket((cur) => (cur === item.label ? null : item.label))}
                   title={`${item.label} · ${item.count} (${pct.toFixed(1)}%)`}
-                  style={{ width: `${pct}%`, backgroundColor: item.color }}
-                  className={`h-full border-0 p-0 transition-opacity ${dimmed ? "opacity-25 hover:opacity-70" : "opacity-100"}`}
-                />
+                  style={{ width: `${pct}%` }}
+                  className={`group flex min-h-[24px] items-center border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60`}
+                >
+                  <span
+                    style={{ backgroundColor: item.color }}
+                    className={`block h-2 w-full rounded-full transition-opacity ${dimmed ? "opacity-25 group-hover:opacity-70" : "opacity-100"}`}
+                  />
+                </button>
               );
             })}
           </div>
         );
       })()}
 
+      <p className="sr-only">
+        {t(
+          "提示：地圖散點僅支援指標點擊，鍵盤與讀屏使用者可直接於下方方言列表按 Enter 定位並檢視讀音。",
+          "提示：地图散点仅支持指针点击，键盘与读屏用户可直接在下方方言列表按 Enter 定位并检视读音。",
+          "Tip: map dots are pointer-interactive; keyboard and screen-reader users can select any variety in the table below to inspect readings.",
+        )}
+      </p>
+
       <div className="relative h-[380px] overflow-hidden rounded-xl border border-paper-border bg-paper sm:h-[440px]">
         <div ref={containerRef} className="h-full w-full" />
 
         {/* Subtle Top-left Hint when nothing pinned */}
         {!pinned && (
-          <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-paper-border/80 bg-paper-elevated/85 px-2.5 py-1 text-[11px] text-ink-muted backdrop-blur-sm">
-            {t("可拖曳縮放 · 點擊圓點查看詳情（深邊圈含多讀）", "可拖拽缩放 · 点击圆点查看详情（深边圈含多读）", "Drag & zoom · Click dot (dark ring = multi-reading)")}
+          <div className="pointer-events-none absolute left-3 top-3 max-w-[calc(100%-24px)] truncate rounded-full border border-paper-border/80 bg-paper-elevated/90 px-2.5 py-1 text-[11px] text-ink-muted backdrop-blur-sm">
+            <span className="sm:hidden">
+              {t("點擊圓點看詳情 · 雙指縮放", "点击圆点看详情 · 双指缩放", "Tap dot for details · Two-finger zoom")}
+            </span>
+            <span className="hidden sm:inline">
+              {t("可拖曳縮放 · 點擊圓點查看詳情（深邊圈含多讀）", "可拖拽缩放 · 点击圆点查看详情（深边圈含多读）", "Drag & zoom · Click dot (dark ring = multi-reading)")}
+            </span>
           </div>
         )}
 
@@ -829,7 +878,7 @@ export function DialectMicroMap({
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-ink">{hoverDatum.v.name}</span>
                 {hoverDatum.allForms.length > 1 && (
-                  <span className="rounded bg-paper-warm px-1 text-[9px] text-ink-muted">
+                  <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-muted">
                     {t(`${hoverDatum.allForms.length} 讀`, `${hoverDatum.allForms.length} 读`, `${hoverDatum.allForms.length}x`)}
                   </span>
                 )}
@@ -838,7 +887,7 @@ export function DialectMicroMap({
                 {hoverDatum.allForms.map((f) => f.display).join(" · ")}
               </div>
               {showRawRef && (
-                <div className="font-ipa text-[10px] text-ink-muted">
+                <div className="font-ipa text-[11px] text-ink-muted">
                   /{hoverDatum.allForms.map((f) => f.val || f.ipa).join(" · ")}/
                 </div>
               )}
@@ -846,9 +895,9 @@ export function DialectMicroMap({
           );
         })()}
 
-        {/* Click-to-pin Inspector Card */}
+        {/* Click-to-pin Inspector Card (floating on desktop; rendered below map on mobile) */}
         {pinned && (
-          <div className="absolute right-3 top-3 z-20 w-[240px] rounded-xl border border-paper-borderStrong bg-paper-elevated/95 p-3.5 text-xs shadow-card backdrop-blur-sm space-y-2">
+          <div className="hidden sm:block absolute right-3 top-3 z-20 w-[240px] rounded-xl border border-paper-borderStrong bg-paper-elevated/95 p-3.5 text-xs shadow-card backdrop-blur-sm space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -856,17 +905,17 @@ export function DialectMicroMap({
                     {pinned.v.name}
                   </span>
                   {pinned.allForms.length > 1 && (
-                    <span className="rounded bg-paper-warm px-1 text-[9px] text-ink-secondary">
+                    <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-secondary">
                       {t(`${pinned.allForms.length} 讀`, `${pinned.allForms.length} 读`, `${pinned.allForms.length} readings`)}
                     </span>
                   )}
                   {pinned.v.isHist && (
-                    <span className="rounded bg-ochre-soft px-1 text-[9px] text-ochre">
+                    <span className="rounded bg-ochre-soft px-1.5 py-0.5 text-[11px] leading-none text-ochre">
                       {t("歷史", "历史", "Hist.")}
                     </span>
                   )}
                   {pinned.v.isShe && (
-                    <span className="rounded bg-malachite-soft px-1 text-[9px] text-malachite">
+                    <span className="rounded bg-malachite-soft px-1.5 py-0.5 text-[11px] leading-none text-malachite">
                       {t("畬", "畲", "She")}
                     </span>
                   )}
@@ -878,8 +927,8 @@ export function DialectMicroMap({
               <button
                 type="button"
                 onClick={() => setPinnedLidx(null)}
-                aria-label="Close inspector"
-                className="rounded-full p-0.5 text-ink-muted hover:bg-paper-warm hover:text-ink"
+                aria-label={msgs.closeInspectorAria}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper-warm hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -901,7 +950,7 @@ export function DialectMicroMap({
                 );
               })}
               {pinned.v.year && (
-                <div className="font-mono text-[10px] text-ink-muted">{pinned.v.year}</div>
+                <div className="font-mono text-[11px] text-ink-muted">{pinned.v.year}</div>
               )}
             </div>
 
@@ -909,7 +958,7 @@ export function DialectMicroMap({
               <button
                 type="button"
                 onClick={() => onSelectVariety(pinned.v.name)}
-                className="w-full rounded-full border border-seal/35 bg-seal-soft py-1 text-[11px] font-medium text-seal transition-colors hover:bg-seal hover:text-white"
+                className="w-full rounded-full border border-seal/35 bg-seal-soft py-1.5 text-[11px] font-medium text-seal transition-colors hover:bg-seal hover:text-seal-on"
               >
                 {t("篩選下方列表", "筛选下方列表", "Filter list below")}
               </button>
@@ -917,16 +966,17 @@ export function DialectMicroMap({
           </div>
         )}
 
-        {/* Bottom-left Camera Preset Bar */}
-        <div className="absolute bottom-3 left-3 right-14 z-10 flex flex-wrap items-center gap-1">
+        {/* Bottom-left Camera Preset Bar (single scrollable row with fade mask on mobile) */}
+        <div className="absolute bottom-3 left-3 right-14 z-10 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 pr-6 [mask-image:linear-gradient(to_right,black_86%,transparent)] sm:flex-wrap sm:overflow-visible sm:pr-0 sm:[mask-image:none]">
           {REGION_PRESETS.map((p) => {
             const active = activePreset === p.key;
             return (
               <button
                 key={p.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => flyToPreset(p)}
-                className={`rounded-full border px-2.5 py-1 text-[11px] backdrop-blur-sm transition-colors ${
+                className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] backdrop-blur-sm transition-colors ${
                   active
                     ? "border-seal/50 bg-paper-elevated font-medium text-seal shadow-sheet"
                     : "border-paper-border/90 bg-paper-elevated/85 text-ink-secondary hover:border-paper-borderStrong hover:text-ink"
@@ -942,17 +992,17 @@ export function DialectMicroMap({
         <div className="absolute bottom-3 right-3 z-10 flex flex-col overflow-hidden rounded-xl border border-paper-borderStrong/80 bg-paper-elevated/92 shadow-sheet backdrop-blur-sm">
           <button
             type="button"
-            onClick={() => mapRef.current?.zoomIn({ duration: 250 })}
-            aria-label="Zoom in"
-            className="flex h-8 w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+            onClick={() => mapRef.current?.zoomIn({ duration: prefersReducedMotion() ? 0 : 250 })}
+            aria-label={msgs.zoomInAria}
+            className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
-            onClick={() => mapRef.current?.zoomOut({ duration: 250 })}
-            aria-label="Zoom out"
-            className="flex h-8 w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+            onClick={() => mapRef.current?.zoomOut({ duration: prefersReducedMotion() ? 0 : 250 })}
+            aria-label={msgs.zoomOutAria}
+            className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
@@ -960,21 +1010,25 @@ export function DialectMicroMap({
             type="button"
             onClick={() => {
               setActivePreset("homeland");
-              mapRef.current?.flyTo({ center: INITIAL_CENTER, zoom: INITIAL_ZOOM, duration: 550 });
+              mapRef.current?.flyTo({
+                center: INITIAL_CENTER,
+                zoom: INITIAL_ZOOM,
+                duration: prefersReducedMotion() ? 0 : 550,
+              });
             }}
-            aria-label="Reset view"
-            title={t("重設視角", "重设视角", "Reset view")}
-            className="flex h-8 w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
+            aria-label={msgs.resetViewAria}
+            title={msgs.resetViewAria}
+            className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center border-b border-paper-border text-ink-secondary hover:bg-paper-warm hover:text-ink transition-colors"
           >
             <Compass className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={() => setShowLabels((v) => !v)}
-            aria-label="Toggle reading labels"
+            aria-label={msgs.toggleLabelsAria}
             aria-pressed={showLabels}
-            title={t("顯示／隱藏讀音標籤", "显示／隐藏读音标签", "Toggle reading labels")}
-            className={`flex h-8 w-8 items-center justify-center transition-colors ${
+            title={msgs.toggleLabelsAria}
+            className={`flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center transition-colors ${
               showLabels
                 ? "bg-seal-soft text-seal"
                 : "text-ink-secondary hover:bg-paper-warm hover:text-ink"
@@ -985,33 +1039,115 @@ export function DialectMicroMap({
         </div>
       </div>
 
-      {/* Interactive Consonant-Group Filter Legend + Attribution */}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-        {legend.map((item) => {
-          const active = activeBucket === item.label;
-          const dimmed = activeBucket !== null && !active;
-          return (
+      {/* Mobile full-width pinned inspector sheet directly below map */}
+      {pinned && (
+        <div
+          ref={mobileInspectorRef}
+          className="sm:hidden rounded-xl border border-paper-borderStrong bg-paper-elevated p-3.5 text-xs shadow-sheet space-y-2"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-serif text-[15px] font-semibold text-ink">
+                  {pinned.v.name}
+                </span>
+                {pinned.allForms.length > 1 && (
+                  <span className="rounded bg-paper-warm px-1.5 py-0.5 text-[11px] leading-none text-ink-secondary">
+                    {t(`${pinned.allForms.length} 讀`, `${pinned.allForms.length} 读`, `${pinned.allForms.length} readings`)}
+                  </span>
+                )}
+                {pinned.v.isHist && (
+                  <span className="rounded bg-ochre-soft px-1.5 py-0.5 text-[11px] leading-none text-ochre">
+                    {t("歷史", "历史", "Hist.")}
+                  </span>
+                )}
+                {pinned.v.isShe && (
+                  <span className="rounded bg-malachite-soft px-1.5 py-0.5 text-[11px] leading-none text-malachite">
+                    {t("畬", "畲", "She")}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-ink-muted">
+                {pinned.v.loc || pinned.v.subgroup}
+              </div>
+            </div>
             <button
-              key={item.label}
               type="button"
-              onClick={() => setActiveBucket((cur) => (cur === item.label ? null : item.label))}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 transition-all ${
-                active
-                  ? "border-seal/50 bg-seal-soft font-medium text-ink"
-                  : dimmed
-                    ? "border-transparent opacity-45 hover:opacity-80"
-                    : "border-paper-border bg-paper hover:border-paper-borderStrong"
-              }`}
+              onClick={() => setPinnedLidx(null)}
+              aria-label={msgs.closeInspectorAria}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper-warm hover:text-ink"
             >
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-              <span className="font-ipa">{item.label}</span>
-              <span className="text-[11px] text-ink-muted">({item.count})</span>
+              <X className="h-4 w-4" />
             </button>
-          );
-        })}
-        <span className="ml-auto font-mono text-[10px] text-ink-muted">
-          {t("邊界參考：DataV.GeoAtlas · Natural Earth", "边界参考：DataV.GeoAtlas · Natural Earth", "Basemap: DataV.GeoAtlas · Natural Earth")}
-        </span>
+          </div>
+          <div className="space-y-1.5 border-t border-paper-border/70 pt-2">
+            {pinned.allForms.map((f, idx) => {
+              const rawRef = !IPA_MODES.has(notation) ? f.val || f.ipa : f.ipa;
+              const showRef = Boolean(rawRef) && rawRef !== f.display;
+              return (
+                <div key={`m-${f.val}-${f.ipa}-${idx}`} className="flex items-baseline justify-between gap-2">
+                  <span className="font-ipa text-[15px] font-semibold text-seal">{f.display}</span>
+                  {showRef && (
+                    <span className="font-ipa text-[11px] text-ink-muted">/{rawRef}/</span>
+                  )}
+                </div>
+              );
+            })}
+            {pinned.v.year && (
+              <div className="font-mono text-[11px] text-ink-muted">{pinned.v.year}</div>
+            )}
+          </div>
+          {onSelectVariety && (
+            <button
+              type="button"
+              onClick={() => onSelectVariety(pinned.v.name)}
+              className="w-full rounded-full border border-seal/35 bg-seal-soft py-2 text-xs font-medium text-seal transition-colors hover:bg-seal hover:text-seal-on"
+            >
+              {t("篩選下方列表", "筛选下方列表", "Filter list below")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Interactive Consonant-Group Filter Legend + Attribution */}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+          {legend.map((item) => {
+            const active = activeBucket === item.label;
+            const dimmed = activeBucket !== null && !active;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setActiveBucket((cur) => (cur === item.label ? null : item.label))}
+                className={`inline-flex min-h-[36px] sm:min-h-[28px] items-center gap-1.5 rounded-full border px-2.5 py-1 transition-all ${
+                  active
+                    ? "border-seal/50 bg-seal-soft font-medium text-ink"
+                    : dimmed
+                      ? "border-transparent opacity-45 hover:opacity-80"
+                      : "border-paper-border bg-paper hover:border-paper-borderStrong"
+                }`}
+              >
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+                <span className="font-ipa">{item.label}</span>
+                <span className="text-[11px] text-ink-muted">({item.count})</span>
+              </button>
+            );
+          })}
+          <span className="ml-auto font-mono text-[11px] text-ink-muted">
+            {t("邊界參考：DataV.GeoAtlas · Natural Earth", "边界参考：DataV.GeoAtlas · Natural Earth", "Basemap: DataV.GeoAtlas · Natural Earth")}
+          </span>
+        </div>
+        {points.some((p) => p.allForms.length > 1) && (
+          <p className="text-[11px] text-ink-muted">
+            {t(
+              "註：多讀方言點會分別計入各對應類別，因此圖例計數合計可能高於點位總數。",
+              "注：多读方言点会分别计入各对应类别，因此图例计数合计可能高于点位总数。",
+              "Note: multi-reading points count toward each matching bucket, so legend totals can exceed point count.",
+            )}
+          </p>
+        )}
       </div>
     </div>
   );
