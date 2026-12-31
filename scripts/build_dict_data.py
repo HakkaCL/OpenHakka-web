@@ -182,8 +182,8 @@ def parse_hakka_cert_ods(ods_path: Path, level: str, dialect: str) -> list[tuple
 # Public Domain historical dictionaries (from HakkaCL/Hakka-Historical-Dicts)
 # Merged into public/data/hist_lex/x000..x255.json (one source block per dictionary).
 HIST_LEX_SOURCES: tuple[tuple[str, str, str], ...] = (
-    ("rey1926", "data/rey1926/rey1926.json.gz", "v0.4.0"),
-    ("maciver1926", "data/maciver1926/maciver1926.json.gz", "v0.3.0"),
+    ("rey1926", "data/rey1926/rey1926.json.gz", "v0.5.0"),
+    ("maciver1926", "data/maciver1926/maciver1926.json.gz", "v0.4.0"),
 )
 
 
