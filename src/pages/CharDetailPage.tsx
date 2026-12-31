@@ -677,25 +677,19 @@ export function CharDetailPage(props: Props) {
       )}
       <span className="font-mono text-xs text-ink-muted">U+{cpHex}</span>
       {rec?.mc && (
-        <a
-          href="#guangyun"
-          title={l(
-            mcCount > 1 ? `查看全部 ${mcCount} 個《廣韻》音` : "查看《廣韻》音韻地位",
-            mcCount > 1 ? `查看全部 ${mcCount} 个《广韵》音` : "查看《广韵》音韵地位",
-            mcCount > 1 ? `View all ${mcCount} Guangyun readings` : "View Guangyun position",
-          )}
-          className="inline-flex items-baseline gap-1.5 font-serif text-sm font-medium text-seal underline-offset-4 hover:underline"
-        >
-          <span>
+        <span className="inline-flex flex-wrap items-baseline gap-x-1.5 font-serif text-sm">
+          <span className="font-medium text-seal">
             《{l("廣韻", "广韵", "Guangyun")}》
-            {l("中古音", "中古音", "Middle Chinese")}
+          </span>
+          <span className="font-medium text-seal">
+            {mcLegend.map((entry) => entry.position).join("、")}
           </span>
           {mcCount > 1 && (
             <span className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10px] font-normal text-ink-secondary">
               {l(`共 ${mcCount} 音`, `共 ${mcCount} 音`, `${mcCount} readings`)}
             </span>
           )}
-        </a>
+        </span>
       )}
     </>
   );
