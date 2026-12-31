@@ -59,6 +59,7 @@ WIKI_LOCAL_FALLBACK = (
 UA = "OpenHakka-DictBuilder/0.1 (https://github.com/HakkaCL/OpenHakka-web)"
 NUM_BUCKETS = 256
 OPENCC_DIR = ROOT / "scripts" / "vendor" / "opencc"
+CLDF_RELEASE_TAG = "v0.1.4"
 
 
 def _load_opencc_table(name: str) -> dict[str, str]:
@@ -793,9 +794,9 @@ def download_cached(url: str, cache_name: str, *, binary: bool = False) -> Path:
     return target
 
 
-def gh_raw_url(repo: str, path: str) -> str:
+def gh_raw_url(repo: str, path: str, ref: str = "main") -> str:
     qpath = urllib.parse.quote(path)
-    return f"https://raw.githubusercontent.com/{repo}/main/{qpath}"
+    return f"https://raw.githubusercontent.com/{repo}/{ref}/{qpath}"
 
 
 def read_tsv_rows(path: Path) -> list[dict[str, str]]:
@@ -1682,23 +1683,23 @@ def main(argv: list[str] | None = None) -> None:
 
     # 4. Load Hakka-CLDF (231 varieties, parameters w/ Middle Chinese, 714k forms)
     cldf_langs_p = download_cached(
-        gh_raw_url(REPOS["cldf"], "cldf/wordlist/languages.csv"), "cldf_languages.csv"
+        gh_raw_url(REPOS["cldf"], "cldf/wordlist/languages.csv", CLDF_RELEASE_TAG), "cldf_languages.csv"
     )
     cldf_params_p = download_cached(
-        gh_raw_url(REPOS["cldf"], "cldf/wordlist/parameters.csv"), "cldf_parameters.csv"
+        gh_raw_url(REPOS["cldf"], "cldf/wordlist/parameters.csv", CLDF_RELEASE_TAG), "cldf_parameters.csv"
     )
     cldf_forms_p = CACHE_DIR / "cldf_forms.csv"
     if not cldf_forms_p.exists():
         tar_p = download_cached(
-            "https://github.com/HakkaCL/Hakka-CLDF/releases/download/v0.1.2/hakka-cldf-v0.1.2-cldf.tar.gz",
-            "hakka-cldf-v0.1.2-cldf.tar.gz",
+            f"https://github.com/HakkaCL/Hakka-CLDF/releases/download/{CLDF_RELEASE_TAG}/hakka-cldf-{CLDF_RELEASE_TAG}-cldf.tar.gz",
+            f"hakka-cldf-{CLDF_RELEASE_TAG}-cldf.tar.gz",
             binary=True,
         )
-        print("  [extract] Extracting forms.csv from hakka-cldf-v0.1.2-cldf.tar.gz...", flush=True)
+        print(f"  [extract] Extracting forms.csv from hakka-cldf-{CLDF_RELEASE_TAG}-cldf.tar.gz...", flush=True)
         with tarfile.open(tar_p, "r:gz") as tf:
             member = next((m for m in tf.getmembers() if m.name.endswith("wordlist/forms.csv")), None)
             if member is None:
-                raise RuntimeError("wordlist/forms.csv not found inside hakka-cldf-v0.1.2-cldf.tar.gz")
+                raise RuntimeError(f"wordlist/forms.csv not found inside hakka-cldf-{CLDF_RELEASE_TAG}-cldf.tar.gz")
             extracted = tf.extractfile(member)
             assert extracted is not None
             cldf_forms_p.write_bytes(extracted.read())
