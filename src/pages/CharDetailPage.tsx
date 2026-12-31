@@ -312,11 +312,21 @@ export function CharDetailPage(props: Props) {
   const copyPronText = mastheadReadings.map((r) => r.display).join(" · ");
   const activeReadingFilter = readingFilter && readingFilter !== "__other" ? readingFilter : null;
 
+  const tradForms = useMemo(() => {
+    if (!rec) return [];
+    if (rec.ts && rec.ts.length > 0) return rec.ts;
+    return rec.t ? [rec.t] : [];
+  }, [rec]);
+
   const hakkaVariants = useMemo(() => {
-    return generateHakkaVariants(props.char, 6).filter(
-      (v) => v !== props.char && v !== rec?.s && v !== rec?.t,
-    );
-  }, [props.char, rec?.s, rec?.t]);
+    const merged = new Set([
+      ...(rec?.v ?? []),
+      ...generateHakkaVariants(props.char, 6),
+    ]);
+    return [...merged]
+      .filter((v) => v !== props.char && v !== rec?.s && !tradForms.includes(v))
+      .slice(0, 6);
+  }, [props.char, rec?.s, rec?.v, tradForms]);
 
   const showIpaContrast = !IPA_MODES.has(props.notation);
 
@@ -571,6 +581,8 @@ export function CharDetailPage(props: Props) {
           （{l("簡", "简", "Simp.")}：
           <button
             type="button"
+            lang="zh-Hans"
+            title={l("簡體寫法", "简体写法", "Simplified form")}
             onClick={() => props.navigate(`/char/${encodeURIComponent(rec.s!)}`)}
             className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
           >
@@ -579,16 +591,23 @@ export function CharDetailPage(props: Props) {
           ）
         </span>
       )}
-      {rec?.t && rec.t !== props.char && (
+      {tradForms.length > 0 && (
         <span className="text-sm text-ink-muted">
           （{l("繁", "繁", "Trad.")}：
-          <button
-            type="button"
-            onClick={() => props.navigate(`/char/${encodeURIComponent(rec.t!)}`)}
-            className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-          >
-            {rec.t}
-          </button>
+          {tradForms.map((form, index) => (
+            <span key={form}>
+              {index > 0 && (locale === "en" ? ", " : "、")}
+              <button
+                type="button"
+                lang="zh-Hant"
+                title={l("繁體寫法", "繁体写法", "Traditional form")}
+                onClick={() => props.navigate(`/char/${encodeURIComponent(form)}`)}
+                className="font-serif text-ink-secondary underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+              >
+                {form}
+              </button>
+            </span>
+          ))}
           ）
         </span>
       )}

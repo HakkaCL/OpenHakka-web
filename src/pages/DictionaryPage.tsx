@@ -1039,7 +1039,13 @@ export function DictionaryPage(props: Props) {
                         {item.headword}
                       </span>
                       {item.simp && item.simp !== item.headword && (
-                        <span className="text-xs text-ink-muted">({item.simp})</span>
+                        <span className="text-xs text-ink-muted">
+                          {locale === "en"
+                            ? "(Simp.: "
+                            : `（${locale === "zh-Hans" ? "简" : "簡"}：`}
+                          <span lang="zh-Hans">{item.simp}</span>
+                          {locale === "en" ? ")" : "）"}
+                        </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 pt-0.5 font-mono text-[11px] text-ink-muted">

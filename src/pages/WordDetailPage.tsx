@@ -957,7 +957,9 @@ export function WordDetailPage(props: Props) {
         metaInline={
           record.s && record.s !== record.w ? (
             <span className="text-sm text-ink-muted">
-              （{locale === "en" ? "Simp." : locale === "zh-Hans" ? "简" : "簡"}：{record.s}）
+              {locale === "en" ? "(Simp.: " : `（${locale === "zh-Hans" ? "简" : "簡"}：`}
+              <span lang="zh-Hans">{record.s}</span>
+              {locale === "en" ? ")" : "）"}
             </span>
           ) : undefined
         }

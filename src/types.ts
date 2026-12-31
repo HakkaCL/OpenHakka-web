@@ -107,7 +107,12 @@ export interface CharRecord {
   mcc?: number;
   r?: Record<string, string[]>;
   s?: string;
+  /** Preferred Traditional form (first item of `ts` when `ts` is present) */
   t?: string;
+  /** All canonical Traditional candidates for a one-to-many Simplified char */
+  ts?: string[];
+  /** Orthographic variants (異體 / 異形) from the build-time relation graph */
+  v?: string[];
   g?: QualityGrade;
   zh?: string;
   en?: string;

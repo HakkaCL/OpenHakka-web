@@ -56,6 +56,141 @@ WIKI_LOCAL_FALLBACK = (
 
 UA = "OpenHakka-DictBuilder/0.1 (https://github.com/HakkaCL/OpenHakka-web)"
 NUM_BUCKETS = 256
+OPENCC_DIR = ROOT / "scripts" / "vendor" / "opencc"
+
+
+def _load_opencc_table(name: str) -> dict[str, str]:
+    """Load an OpenCC text dictionary, keeping the first (preferred) candidate."""
+    table: dict[str, str] = {}
+    with (OPENCC_DIR / name).open(encoding="utf-8") as fh:
+        for line in fh:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#") or "\t" not in line:
+                continue
+            src, dst = line.split("\t", 1)
+            table[src] = dst.split(" ")[0]
+    return table
+
+
+def _load_opencc_candidates(name: str) -> dict[str, list[str]]:
+    """Load all candidates (OpenCC STCharacters can be one-to-many)."""
+    table: dict[str, list[str]] = {}
+    with (OPENCC_DIR / name).open(encoding="utf-8") as fh:
+        for line in fh:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#") or "\t" not in line:
+                continue
+            src, dst = line.split("\t", 1)
+            table[src] = [candidate for candidate in dst.split(" ") if candidate]
+    return table
+
+
+# OpenCC is the authority for *display* conversion.  The to-hakka bridge is
+# intentionally kept separate below: it is a lookup lexicon (and contains
+# variant→canonical shorthands), not a Simplified/Traditional standard.
+OPENCC_TS_CHARS = _load_opencc_table("TSCharacters.txt")
+OPENCC_TS_PHRASES = _load_opencc_table("TSPhrases.txt")
+OPENCC_ST_CANDIDATES = _load_opencc_candidates("STCharacters.txt")
+OPENCC_TS_MAX_PHRASE = max(map(len, OPENCC_TS_PHRASES), default=1)
+OPENCC_SIMPLIFIED_TARGETS = set(OPENCC_TS_CHARS.values())
+
+
+def _opencc_longest_match(
+    text: str,
+    chars: dict[str, str],
+    phrases: dict[str, str],
+    max_phrase: int,
+) -> str:
+    """Longest-match conversion (equivalent to OpenCC's dictionary pass here)."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        matched = False
+        for size in range(min(max_phrase, n - i), 0, -1):
+            chunk = text[i : i + size]
+            if chunk in phrases:
+                out.append(phrases[chunk])
+                i += size
+                matched = True
+                break
+            if size == 1 and chunk in chars:
+                out.append(chars[chunk])
+                i += 1
+                matched = True
+                break
+        if not matched:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def to_simp_display(text: str) -> str:
+    """Canonical Simplified Chinese display form, with phrase-level disambiguation."""
+    return _opencc_longest_match(
+        text,
+        OPENCC_TS_CHARS,
+        OPENCC_TS_PHRASES,
+        OPENCC_TS_MAX_PHRASE,
+    )
+
+
+def _canonicalize_variant(ch: str, canonical: dict[str, str]) -> str:
+    seen: set[str] = set()
+    while ch in canonical and ch not in seen:
+        seen.add(ch)
+        ch = canonical[ch]
+    return ch
+
+
+def to_trad_display_chars(ch: str, canonical: dict[str, str]) -> list[str]:
+    """All Traditional candidates for a Simplified character, canonicalized."""
+    forms: list[str] = []
+    for candidate in OPENCC_ST_CANDIDATES.get(ch, [ch]):
+        form = _canonicalize_variant(candidate, canonical)
+        if form != ch and form not in forms:
+            forms.append(form)
+    return forms
+
+
+def traditional_display_forms(
+    ch: str,
+    cedict_candidates: set[str],
+    ch_is_cedict_headword: bool,
+    canonical: dict[str, str],
+) -> list[str]:
+    """Choose the Traditional display candidates for one character.
+
+    CC-CEDICT is used as the primary evidence because it lists actual
+    Traditional headwords and their Simplified mapping.  This avoids turning
+    OpenCC s2t's sense-specific alternatives (e.g. 旋→鏇) into a false 繁 link.
+    OpenCC is only a fallback for rare Simplified characters absent from
+    CC-CEDICT.  Pure variants (爲/麪/僞) are canonicalized or dropped.
+    """
+    opencc_forms = to_trad_display_chars(ch, canonical)
+    if cedict_candidates:
+        canonical_candidates = {
+            _canonicalize_variant(candidate, canonical)
+            for candidate in cedict_candidates
+        }
+        canonical_candidates.discard(ch)
+        # Keep OpenCC's preference order for known forms, then append any
+        # additional Traditional headwords attested by CC-CEDICT.
+        ordered = [form for form in opencc_forms if form in canonical_candidates]
+        ordered.extend(sorted(canonical_candidates - set(ordered)))
+        return ordered
+    if not ch_is_cedict_headword:
+        return opencc_forms
+    return []
+
+
+def is_orthographic_variant(ch: str, pure_variants: set[str]) -> bool:
+    """True for variant forms that are not themselves standard Simplified forms.
+
+    Example: 眞 is a variant of 真, while 从 is both a variant of 從 and a
+    standard Simplified character; only the former should suppress 簡/繁 links.
+    """
+    return ch in pure_variants and ch not in OPENCC_SIMPLIFIED_TARGETS
 
 # Taiwan Hakka Affairs Council — 115年度《客語能力認證基本詞彙》 (CC BY-NC-ND 3.0 臺灣)
 # Strictly isolated in public/data/hakka_cert_ncnd/ — NEVER mixed into core/search/annotator/review.
@@ -1037,10 +1172,29 @@ def load_zenodo_meihui(
     return entries, dict(synsets), ref_py
 
 
-def load_cedict(path: Path) -> tuple[dict[str, dict[str, object]], dict[str, str]]:
-    """Parse CC-CEDICT into trad->record map + simp->trad helper."""
+def load_cedict(
+    path: Path,
+) -> tuple[
+    dict[str, dict[str, object]],
+    dict[str, str],
+    dict[str, set[str]],
+    set[str],
+    dict[str, set[str]],
+    dict[str, set[str]],
+]:
+    """Parse CC-CEDICT into glosses + a typed orthographic relation graph.
+
+    Only entries whose *entire* definition is "variant of ..." (or "old
+    variant of ...") are treated as pure orthographic variants.  This is
+    deliberately stricter than the lookup bridge: 與 is a variant of 歟 in one
+    reading but is also a normal traditional character, so it must not be
+    collapsed.  The returned graph is bidirectional for display; the directed
+    map is used to choose a canonical variant target.
+    """
     out: dict[str, dict[str, object]] = {}
     s2t: dict[str, str] = {}
+    trad_candidates: dict[str, set[str]] = defaultdict(set)
+    defs_by_trad: dict[str, list[str]] = defaultdict(list)
     raw = gzip.decompress(path.read_bytes()).decode("utf-8", errors="replace")
     pat = re.compile(r"^(\S+)\s+(\S+)\s+\[([^\]]+)\]\s+/(.+)/$")
     for line in raw.splitlines():
@@ -1050,6 +1204,8 @@ def load_cedict(path: Path) -> tuple[dict[str, dict[str, object]], dict[str, str
         if not m:
             continue
         trad, simp, py, defs_raw = m.groups()
+        raw_defs = [d.strip() for d in defs_raw.split("/") if d.strip()]
+        defs_by_trad[trad].extend(raw_defs)
         defs = [clean_gloss(d) for d in defs_raw.split("/") if d.strip()]
         # Deprioritize pure variant/surname lines
         defs_filtered = [
@@ -1069,7 +1225,42 @@ def load_cedict(path: Path) -> tuple[dict[str, dict[str, object]], dict[str, str
                     existing.append(d)
         if len(simp) == 1 and len(trad) == 1 and simp != trad:
             s2t.setdefault(simp, trad)
-    return out, s2t
+            trad_candidates[simp].add(trad)
+
+    variant_re = re.compile(r"^(?:old |ancient |erhua )?variant of ")
+    variant_graph: dict[str, set[str]] = defaultdict(set)
+    variant_targets: dict[str, set[str]] = defaultdict(set)
+    pure_variants: set[str] = set()
+    for trad, defs in defs_by_trad.items():
+        variant_defs = [d for d in defs if variant_re.match(d)]
+        if not variant_defs:
+            continue
+        if not all(
+            variant_re.match(d)
+            or d.startswith("CL:")
+            or d.startswith("classifier ")
+            for d in defs
+        ):
+            continue
+        pure_variants.add(trad)
+        for definition in variant_defs:
+            target = variant_re.sub("", definition)
+            target = re.sub(r"\[[^\]]*\]", "", target)
+            target = target.split("|")[0].split(",")[0].strip()
+            if len(target) != 1 or target == trad:
+                continue
+            variant_targets[trad].add(target)
+            variant_graph[trad].add(target)
+            variant_graph[target].add(trad)
+
+    return (
+        out,
+        s2t,
+        dict(variant_graph),
+        pure_variants,
+        dict(variant_targets),
+        dict(trad_candidates),
+    )
 
 
 EX_NON_HAKKA_TAGS = {
@@ -1260,13 +1451,11 @@ def main(argv: list[str] | None = None) -> None:
     # 1. Fetch to-hakka simp/trad + full runtime chars/words (v0.2.0)
     st_path = download_cached(gh_raw_url(REPOS["to-hakka"], "data/simp_trad.tsv"), "to_hakka_simp_trad.tsv")
     simp_trad: dict[str, str] = {}
-    trad_to_simp: dict[str, str] = {}
     for line in st_path.read_text(encoding="utf-8").splitlines():
         if "\t" in line:
             s, t = line.split("\t", 1)
             if len(s) == 1 and len(t) == 1:
                 simp_trad[s] = t
-                trad_to_simp.setdefault(t, s)
     # Keep a clean snapshot of to-hakka's 1-to-1 bridge before CC-CEDICT extends simp_trad.
     to_hakka_simp_trad: dict[str, str] = dict(simp_trad)
 
@@ -1526,15 +1715,28 @@ def main(argv: list[str] | None = None) -> None:
         "cedict.txt.gz",
         binary=True,
     )
-    cedict, cedict_s2t = load_cedict(cedict_p)
+    (
+        cedict,
+        cedict_s2t,
+        cedict_variant_graph,
+        cedict_pure_variants,
+        cedict_variant_targets,
+        cedict_trad_candidates,
+    ) = load_cedict(cedict_p)
     for s, t in cedict_s2t.items():
         simp_trad.setdefault(s, t)
-        trad_to_simp.setdefault(t, s)
+    # Directed variant→canonical map, used only to clean the preferred
+    # Traditional candidate returned by OpenCC (e.g. 僞 → 偽).
+    variant_canonical = {
+        variant: sorted(targets)[0]
+        for variant, targets in cedict_variant_targets.items()
+        if targets
+    }
     print(f"  [cedict] {len(cedict):,} unique trad headwords.", flush=True)
 
     # Helper to compute simplified/traditional display strings
     def to_simp(word: str) -> str:
-        return "".join(trad_to_simp.get(c, c) for c in word)
+        return to_simp_display(word)
 
     def to_trad(word: str) -> str:
         return "".join(simp_trad.get(c, c) for c in word)
@@ -1956,10 +2158,27 @@ def main(argv: list[str] | None = None) -> None:
                 rec["mcc"] = meta["mcc"]
         if readings:
             rec["r"] = readings
-        if ch in trad_to_simp:
-            rec["s"] = trad_to_simp[ch]
-        if ch in simp_trad:
-            rec["t"] = simp_trad[ch]
+        # A pure variant (眞/峯/麪) is neither a Simplified nor a Traditional
+        # standard form; keep it out of 簡/繁 and expose it through 異體 instead.
+        if not is_orthographic_variant(ch, cedict_pure_variants):
+            simp_char = to_simp_display(ch)
+            if simp_char != ch:
+                rec["s"] = simp_char
+            trad_forms = traditional_display_forms(
+                ch,
+                cedict_trad_candidates.get(ch, set()),
+                ch in cedict,
+                variant_canonical,
+            )
+            if trad_forms:
+                rec["t"] = trad_forms[0]
+                if len(trad_forms) > 1:
+                    rec["ts"] = trad_forms
+        variant_forms = sorted(
+            v for v in cedict_variant_graph.get(ch, set()) if v != ch
+        )
+        if variant_forms:
+            rec["v"] = variant_forms
         if g_entry:
             rec["g"] = "A"
             rec["zh"] = g_entry["zh"]

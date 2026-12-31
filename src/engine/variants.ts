@@ -44,6 +44,7 @@ const ORTHO_VARIANT_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["糭", "粽"],
   ["糉", "粽"],
   ["晒", "曬"],
+  ["両", "兩"],
 ];
 
 const HAKKA_VARIANT_PAIRS: ReadonlyArray<readonly [string, string]> = [

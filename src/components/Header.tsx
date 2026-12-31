@@ -50,6 +50,16 @@ const SHORT_NOTATION: Record<NotationMode, { zh: string; zhHans: string; en: str
   hkilang_numeric: { zh: "HK 1–6", zhHans: "HK 1–6", en: "HK 1–6" },
 };
 
+const LOCALE_CHOICES: ReadonlyArray<{
+  loc: Locale;
+  label: string;
+  short: string;
+}> = [
+  { loc: "zh-Hant", label: "繁體中文", short: "繁" },
+  { loc: "zh-Hans", label: "简体中文", short: "简" },
+  { loc: "en", label: "English", short: "EN" },
+];
+
 export function Header(props: HeaderProps) {
   const { t, locale } = useI18n();
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -206,16 +216,15 @@ export function Header(props: HeaderProps) {
                     {t.localeGroupAria}
                   </div>
                   <div role="group" aria-label={t.localeGroupAria} className="grid grid-cols-3 gap-1.5">
-                    {([
-                      { loc: "zh-Hant" as Locale, label: "繁體中文" },
-                      { loc: "zh-Hans" as Locale, label: "简体中文" },
-                      { loc: "en" as Locale, label: "English" },
-                    ]).map(({ loc, label }) => {
+                    {LOCALE_CHOICES.map(({ loc, label }) => {
                       const active = props.locale === loc;
                       return (
                         <button
                           key={loc}
                           type="button"
+                          lang={loc}
+                          title={label}
+                          aria-label={label}
                           aria-pressed={active}
                           onClick={() => props.setLocale(loc)}
                           className={`inline-flex h-8 items-center justify-center rounded-md border px-2.5 text-xs leading-none transition-colors ${
@@ -438,10 +447,13 @@ export function Header(props: HeaderProps) {
             aria-label={t.localeGroupAria}
             className="hidden h-8 items-center gap-0.5 text-xs sm:inline-flex"
           >
-            {(["zh-Hant", "zh-Hans", "en"] as Locale[]).map((loc) => (
+            {LOCALE_CHOICES.map(({ loc, label, short }) => (
               <button
                 key={loc}
                 type="button"
+                lang={loc}
+                title={label}
+                aria-label={label}
                 aria-pressed={props.locale === loc}
                 onClick={() => props.setLocale(loc)}
                 className={`inline-flex h-7 min-w-[26px] items-center justify-center rounded-md px-1.5 leading-none transition-colors ${
@@ -450,7 +462,7 @@ export function Header(props: HeaderProps) {
                     : "text-ink-muted hover:text-ink"
                 }`}
               >
-                {loc === "zh-Hant" ? "繁" : loc === "zh-Hans" ? "简" : "EN"}
+                {short}
               </button>
             ))}
           </div>
