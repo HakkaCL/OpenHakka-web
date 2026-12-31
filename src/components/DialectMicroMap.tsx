@@ -904,10 +904,10 @@ export function DialectMicroMap({
         {!pinned && (
           <div className="pointer-events-none absolute left-3 top-3 max-w-[calc(100%-24px)] truncate rounded-md border border-paper-border/80 bg-paper-elevated/90 px-2.5 py-1 text-[11px] text-ink-muted backdrop-blur-sm">
             <span className="sm:hidden">
-              {t("點擊圓點看詳情 · 雙指拖動縮放", "点击圆点看详情 · 双指拖动缩放", "Tap dot · Two fingers to pan & zoom")}
+              {t("點擊圓點看詳情", "点击圆点看详情", "Tap dot for details")}
             </span>
             <span className="hidden sm:inline">
-              {t("可拖曳縮放 · 點擊圓點查看詳情（深邊圈含多讀）", "可拖拽缩放 · 点击圆点查看详情（深边圈含多读）", "Drag & zoom · Click dot (dark ring = multi-reading)")}
+              {t("點擊圓點看詳情 · 深邊圈含多讀", "点击圆点看详情 · 深边圈含多读", "Click dot for details · Dark ring = multi-reading")}
             </span>
           </div>
         )}

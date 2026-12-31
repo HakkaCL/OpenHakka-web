@@ -682,10 +682,21 @@ export function DictionaryPage(props: Props) {
 
       {inWorkspace && !hasActiveQuery && (
         /* Calm Sticky Empty Search Workspace (when user clears the search box) */
-        <section className="mx-auto max-w-[1140px] px-4 py-10 sm:px-6 animate-workspace-in space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-border pb-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <p className="text-sm text-ink-secondary">{t.searchWorkspacePrompt}</p>
+        <section className="mx-auto max-w-[1140px] px-4 py-8 sm:px-6 animate-workspace-in space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[14px] text-ink-muted">
+              <span>{t.quickTryLabel}</span>
+              {quickItems.map((item, idx) => renderQuickItem(item, "ws", idx, true))}
+              <button
+                type="button"
+                onClick={handleShuffleRecs}
+                aria-label={t.shuffleQuickTryAria}
+                title={t.shuffleQuickTryAria}
+                className="inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[12px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>{t.shuffleLabel}</span>
+              </button>
               {hasActiveFilters && (
                 <button
                   type="button"
@@ -710,21 +721,6 @@ export function DictionaryPage(props: Props) {
               className="shrink-0 text-xs text-ink-muted underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
             >
               {t.backToHomeLabel}
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[14px] text-ink-muted">
-            <span>{t.quickTryLabel}</span>
-            {quickItems.map((item, idx) => renderQuickItem(item, "ws", idx, true))}
-            <button
-              type="button"
-              onClick={handleShuffleRecs}
-              aria-label={t.shuffleQuickTryAria}
-              title={t.shuffleQuickTryAria}
-              className="inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[12px] text-ink-muted transition-colors hover:bg-paper-warm hover:text-seal"
-            >
-              <RefreshCw className="h-3 w-3" />
-              <span>{t.shuffleLabel}</span>
             </button>
           </div>
 

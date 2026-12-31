@@ -14,9 +14,6 @@ export interface Messages {
   guideLinkLabel: string;
   fleetIme: string;
   fleetAtlas: string;
-  heroEyebrow: string;
-  heroTitle: string;
-  heroDesc: string;
   searchPlaceholder: string;
   quickTryLabel: string;
   shuffleLabel: string;
@@ -25,8 +22,6 @@ export interface Messages {
   statsChars: string;
   statsVarieties: string;
   statsSynsets: string;
-  featuredTitle: string;
-  featuredCharsTitle: string;
   resultsCount: (n: number) => string;
   resultsCountCapped: (shown: number, total: number) => string;
   searchAriaLabel: string;
@@ -83,7 +78,6 @@ export interface Messages {
   matchFuzzy: string;
   backToDict: string;
   backToHomeLabel: string;
-  searchWorkspacePrompt: string;
   glossTitle: string;
   noGlossYet: string;
   variantsTitle: string;
@@ -156,10 +150,6 @@ const ZH_HANT: Messages = {
   guideLinkLabel: "方案說明",
   fleetIme: "客語輸入法",
   fleetAtlas: "方言地圖集",
-  heroEyebrow: "開放 · 跨腔 · 可溯源",
-  heroTitle: "面向全球客家社群的\n多方言開放詞典與排版工作臺",
-  heroDesc:
-    "整合十一個核心精校方言腔、231 個 CLDF 歷史與現代比較點（215 客家話＋16 畬話）、A/B/C 透明分級釋義與兩部 1926 年公有領域歷史辭書；支援繁簡英三語反查與零後端文章／字幕注音排版。",
   searchPlaceholder: "搜尋漢字、普通話、英文或客家話拼音…",
   quickTryLabel: "試搜：",
   shuffleLabel: "換一批",
@@ -168,8 +158,6 @@ const ZH_HANT: Messages = {
   statsChars: "單字",
   statsVarieties: "方言點",
   statsSynsets: "同義組",
-  featuredTitle: "精選詞條",
-  featuredCharsTitle: "精選單字",
   resultsCount: (n) => `找到 ${n} 筆`,
   resultsCountCapped: (shown, total) => `共 ${total.toLocaleString()} 筆（顯示前 ${shown} 筆）`,
   searchAriaLabel: "搜尋詞典",
@@ -226,7 +214,6 @@ const ZH_HANT: Messages = {
   matchFuzzy: "模糊音",
   backToDict: "返回詞典",
   backToHomeLabel: "返回首頁",
-  searchWorkspacePrompt: "輸入漢字、普通話、英文或客拼繼續檢索，或從下方挑選詞條",
   glossTitle: "釋義",
   noGlossYet: "暫無釋義",
   variantsTitle: "異形寫法",
@@ -254,8 +241,8 @@ const ZH_HANT: Messages = {
   filterVarietiesPlaceholder: "篩選方言點或地區…",
   annTitle: "文章注音排版",
   annDesc: "貼上文章或字幕即刻標注讀音，點擊字可切換多音字，支援列印與匯出。",
-  annInputLabel: "原文（支援 .txt / .srt）",
-  annPreviewLabel: "預覽（點擊字可改音）",
+  annInputLabel: "原文",
+  annPreviewLabel: "預覽",
   annUpload: "載入檔案",
   annSamples: "示例：",
   annSandhi: "連讀變調",
@@ -270,7 +257,7 @@ const ZH_HANT: Messages = {
   annOpenDict: "查詞典",
   annCustomPlaceholder: "自訂讀音，如 voi5",
   reviewTitle: "待補釋義詞條",
-  reviewDesc: "尚缺釋義的高頻跨腔詞條，歡迎點擊補充。",
+  reviewDesc: "依跨腔田野共見度排序，提交後經核對收錄進開放詞典。",
   reviewSubmit: "補充釋義",
   settingsLabel: "設定",
   tocLabel: "目錄",
@@ -299,10 +286,6 @@ const ZH_HANS: Messages = {
   guideLinkLabel: "方案说明",
   fleetIme: "客语输入法",
   fleetAtlas: "方言地图集",
-  heroEyebrow: "开放 · 跨腔 · 可溯源",
-  heroTitle: "面向全球客家社群的\n多方言开放词典与排版工作台",
-  heroDesc:
-    "整合十一个核心精校方言腔、231 个 CLDF 历史与现代比较点（215 客家话＋16 畲话）、A/B/C 透明分级释义与两部 1926 年公有领域历史辞书；支持繁简英三语反查与零后端文章／字幕注音排版。",
   searchPlaceholder: "搜索汉字、普通话、英文或客家话拼音…",
   quickTryLabel: "试搜：",
   shuffleLabel: "换一批",
@@ -311,8 +294,6 @@ const ZH_HANS: Messages = {
   statsChars: "单字",
   statsVarieties: "方言点",
   statsSynsets: "同义组",
-  featuredTitle: "精选词条",
-  featuredCharsTitle: "精选单字",
   resultsCount: (n) => `找到 ${n} 笔`,
   resultsCountCapped: (shown, total) => `共 ${total.toLocaleString()} 笔（显示前 ${shown} 笔）`,
   searchAriaLabel: "搜索词典",
@@ -368,7 +349,6 @@ const ZH_HANS: Messages = {
   matchFuzzy: "模糊音",
   backToDict: "返回词典",
   backToHomeLabel: "返回首页",
-  searchWorkspacePrompt: "输入汉字、普通话、英文或客拼继续检索，或从下方挑选词条",
   glossTitle: "释义",
   noGlossYet: "暂无释义",
   variantsTitle: "异形写法",
@@ -396,8 +376,8 @@ const ZH_HANS: Messages = {
   filterVarietiesPlaceholder: "筛选方言点或地区…",
   annTitle: "文章注音排版",
   annDesc: "粘贴文章或字幕即刻标注读音，点击字可切换多音字，支持打印与导出。",
-  annInputLabel: "原文（支持 .txt / .srt）",
-  annPreviewLabel: "预览（点击字可改音）",
+  annInputLabel: "原文",
+  annPreviewLabel: "预览",
   annUpload: "加载文件",
   annSamples: "示例：",
   annSandhi: "连读变调",
@@ -412,7 +392,7 @@ const ZH_HANS: Messages = {
   annOpenDict: "查词典",
   annCustomPlaceholder: "自定义读音，如 voi5",
   reviewTitle: "待补释义词条",
-  reviewDesc: "尚缺释义的高频跨腔词条，欢迎点击补充。",
+  reviewDesc: "依跨腔田野共见度排序，提交后经核对收录进开放词典。",
   reviewSubmit: "补充释义",
   settingsLabel: "设置",
   tocLabel: "目录",
@@ -441,10 +421,6 @@ const EN: Messages = {
   guideLinkLabel: "Guide",
   fleetIme: "HakkaIME",
   fleetAtlas: "HakkaAtlas",
-  heroEyebrow: "Open · Cross-Dialect · Provenanced",
-  heroTitle: "An open multi-dialect Hakka\ndictionary & ruby typesetting desk",
-  heroDesc:
-    "Uniting 10+1 curated core dialects, 231 CLDF historical and modern varieties (215 Hakka + 16 She), transparent A/B/C graded glosses, and two 1926 public-domain historical lexica — with Mandarin, English, and fuzzy-pinyin reverse lookup plus client-side EPUB/SRT/PDF ruby export.",
   searchPlaceholder: "Search Hanzi, Mandarin, English, or Hakka pinyin…",
   quickTryLabel: "Try:",
   shuffleLabel: "Shuffle",
@@ -453,8 +429,6 @@ const EN: Messages = {
   statsChars: "Characters",
   statsVarieties: "Varieties",
   statsSynsets: "Synsets",
-  featuredTitle: "Featured Words",
-  featuredCharsTitle: "Featured Characters",
   resultsCount: (n) => `${n} results`,
   resultsCountCapped: (shown, total) => `${total.toLocaleString()} results (showing top ${shown})`,
   searchAriaLabel: "Dictionary search",
@@ -511,7 +485,6 @@ const EN: Messages = {
   matchFuzzy: "Fuzzy",
   backToDict: "Back to Dictionary",
   backToHomeLabel: "Back to home",
-  searchWorkspacePrompt: "Type Hanzi, Mandarin, English, or pinyin to search, or pick an entry below",
   glossTitle: "Definitions",
   noGlossYet: "No definition yet.",
   variantsTitle: "Variants",
@@ -539,8 +512,8 @@ const EN: Messages = {
   filterVarietiesPlaceholder: "Filter variety or region…",
   annTitle: "Ruby Typesetter",
   annDesc: "Paste text or subtitles for instant ruby readings. Click any character to switch polyphones, then print or export.",
-  annInputLabel: "Source (.txt / .srt)",
-  annPreviewLabel: "Preview (click to edit)",
+  annInputLabel: "Source",
+  annPreviewLabel: "Preview",
   annUpload: "Load file",
   annSamples: "Samples:",
   annSandhi: "Tone sandhi",
@@ -555,7 +528,7 @@ const EN: Messages = {
   annOpenDict: "Dictionary",
   annCustomPlaceholder: "Custom reading, e.g. voi5",
   reviewTitle: "Entries Needing Definitions",
-  reviewDesc: "High-frequency Hakka entries that still need definitions.",
+  reviewDesc: "Ranked by cross-dialect attestation; submissions are reviewed before merging.",
   reviewSubmit: "Add gloss",
   settingsLabel: "Settings",
   tocLabel: "Contents",
