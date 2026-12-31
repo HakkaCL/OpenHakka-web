@@ -677,9 +677,17 @@ export function CharDetailPage(props: Props) {
       )}
       <span className="font-mono text-xs text-ink-muted">U+{cpHex}</span>
       {rec?.mc && (
-        <span className="inline-flex flex-wrap items-baseline gap-x-1.5 font-serif text-sm">
+        <a
+          href="#guangyun"
+          title={l(
+            mcCount > 1 ? `查看全部 ${mcCount} 個《廣韻》音` : "查看《廣韻》音韻地位",
+            mcCount > 1 ? `查看全部 ${mcCount} 个《广韵》音` : "查看《广韵》音韵地位",
+            mcCount > 1 ? `View all ${mcCount} Guangyun readings` : "View Guangyun position",
+          )}
+          className="inline-flex flex-wrap items-baseline gap-x-1.5 rounded-md font-serif text-sm underline-offset-4 transition-colors hover:bg-paper-warm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/60"
+        >
           <span className="font-medium text-seal">
-             《{l("廣韻", "广韵", "Guangyun")}》
+            《{l("廣韻", "广韵", "Guangyun")}》
           </span>
           <span className="font-medium text-seal">
             {rec.mc}
@@ -689,7 +697,7 @@ export function CharDetailPage(props: Props) {
               {l(`共 ${mcCount} 音`, `共 ${mcCount} 音`, `${mcCount} readings`)}
             </span>
           )}
-        </span>
+        </a>
       )}
     </>
   );
