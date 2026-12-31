@@ -30,8 +30,8 @@ export const HIST_LEX_SOURCE_META: Record<HistLexSourceId, SourceMeta> = {
     licenseEn: "Public Domain",
   },
   maciver1926: {
-    titleZhHant: "紀多納《客英大詞典》（1926 · 嘉應州）",
-    titleZhHans: "纪多纳《客英大词典》（1926 · 嘉应州）",
+    titleZhHant: "紀多納《客英大辭典》（1926 · 嘉應州）",
+    titleZhHans: "纪多纳《客英大辞典》（1926 · 嘉应州）",
     titleEn: "D. MacIver, A Chinese-English Dictionary: Hakka-Dialect (1926)",
     dialectZhHant: "嘉應",
     dialectZhHans: "嘉应",
