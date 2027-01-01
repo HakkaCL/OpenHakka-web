@@ -72,7 +72,8 @@ export interface Manifest {
   toHakkaRelease?: string;
   charTablesRelease?: string;
   wordTablesRelease?: string;
-  histDictsCommit?: string;
+  histDictsRelease?: string;
+  histDictsVersions?: Record<string, string>;
   counts: {
     words: number;
     searchHot?: number;

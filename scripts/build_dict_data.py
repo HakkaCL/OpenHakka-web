@@ -63,9 +63,9 @@ CLDF_RELEASE_TAG = "v0.1.4"
 TO_HAKKA_RELEASE_TAG = "v0.2.0"
 CHAR_TABLES_RELEASE_TAG = "v1.0.0"
 WORD_TABLES_RELEASE_TAG = "v1.0.0"
-# Hakka-Historical-Dicts does not publish Git tags yet; pin the exact commit
-# that contains rey1926 v0.5.0 and maciver1926 v0.4.0.
-HIST_DICTS_PIN = "e6088fa12c3007ba24b12513dffa30ef27f33083"
+# Hakka-Historical-Dicts publishes date snapshots; this snapshot contains
+# rey1926 v0.5.0 and maciver1926 v0.4.0.
+HIST_DICTS_RELEASE_TAG = "snapshot-2027.01.01"
 
 # Pin the core HakkaCL pronunciation sources to release tags so a citation can
 # identify the exact version that produced a build.
@@ -334,8 +334,8 @@ def parse_hakka_cert_ods(ods_path: Path, level: str, dialect: str) -> list[tuple
 # Public Domain historical dictionaries (from HakkaCL/Hakka-Historical-Dicts)
 # Merged into public/data/hist_lex/x000..x255.json (one source block per dictionary).
 HIST_LEX_SOURCES: tuple[tuple[str, str, str], ...] = (
-    ("rey1926", "data/rey1926/rey1926.json.gz", "v0.5.0"),
-    ("maciver1926", "data/maciver1926/maciver1926.json.gz", "v0.4.0"),
+    ("rey1926", "data/rey1926/rey1926.json.gz", "0.5.0"),
+    ("maciver1926", "data/maciver1926/maciver1926.json.gz", "0.4.0"),
 )
 
 
@@ -350,7 +350,7 @@ def _resolve_hist_lex_bundle(src_id: str, rel_path: str, version: str) -> Path |
         return sibling
     try:
         return download_cached(
-            gh_raw_url(REPOS["hist-dicts"], rel_path, HIST_DICTS_PIN),
+            gh_raw_url(REPOS["hist-dicts"], rel_path, HIST_DICTS_RELEASE_TAG),
             f"hist_lex_{src_id}_{version}.json.gz",
             binary=True,
         )
@@ -376,10 +376,16 @@ def build_hist_lex_shards(
         if bundle_path is None:
             continue
         payload = json.loads(gzip.decompress(bundle_path.read_bytes()).decode("utf-8"))
-        entries = payload.get("entries") if isinstance(payload, dict) else None
+        if not isinstance(payload, dict):
+            raise RuntimeError(f"[hist_lex] Unexpected bundle shape for {src_id}")
+        if payload.get("source") != src_id or payload.get("version") != version:
+            raise RuntimeError(
+                f"[hist_lex] {src_id} from {HIST_DICTS_RELEASE_TAG} reports "
+                f"{payload.get('source')} v{payload.get('version')}, expected {version}"
+            )
+        entries = payload.get("entries")
         if not isinstance(entries, dict):
-            print(f"  [hist_lex] Warning: unexpected bundle shape for {src_id}", flush=True)
-            continue
+            raise RuntimeError(f"[hist_lex] Unexpected bundle shape for {src_id}")
         loaded_sources.append(src_id)
         for title, senses in entries.items():
             if not title or not isinstance(senses, list) or not senses:
@@ -2789,7 +2795,8 @@ def main(argv: list[str] | None = None) -> None:
         "toHakkaRelease": TO_HAKKA_RELEASE_TAG,
         "charTablesRelease": CHAR_TABLES_RELEASE_TAG,
         "wordTablesRelease": WORD_TABLES_RELEASE_TAG,
-        "histDictsCommit": HIST_DICTS_PIN,
+        "histDictsRelease": HIST_DICTS_RELEASE_TAG,
+        "histDictsVersions": {src_id: version for src_id, _rel, version in HIST_LEX_SOURCES},
         "counts": {
             "words": len(words_readings),
             "searchHot": len(search_hot),

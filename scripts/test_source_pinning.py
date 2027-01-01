@@ -1,7 +1,12 @@
 import re
 import unittest
 
-from build_dict_data import CORE_DIALECTS, HIST_DICTS_PIN, SOURCE_RELEASE_TAGS
+from build_dict_data import (
+    CORE_DIALECTS,
+    HIST_DICTS_RELEASE_TAG,
+    HIST_LEX_SOURCES,
+    SOURCE_RELEASE_TAGS,
+)
 
 
 class SourcePinningTest(unittest.TestCase):
@@ -20,8 +25,17 @@ class SourcePinningTest(unittest.TestCase):
         for source, ref in SOURCE_RELEASE_TAGS.items():
             self.assertRegex(ref, re.compile(r"^v\d+\.\d+\.\d+$"), f"{source} is not pinned to a version tag")
 
-    def test_historical_dicts_are_pinned_to_a_full_commit(self):
-        self.assertRegex(HIST_DICTS_PIN, re.compile(r"^[0-9a-f]{40}$"))
+    def test_historical_dicts_are_pinned_to_a_release_snapshot(self):
+        self.assertRegex(
+            HIST_DICTS_RELEASE_TAG,
+            re.compile(r"^snapshot-\d{4}\.\d{2}\.\d{2}$"),
+        )
+
+    def test_historical_dict_sources_keep_independent_content_versions(self):
+        self.assertEqual(
+            {src_id: version for src_id, _rel_path, version in HIST_LEX_SOURCES},
+            {"rey1926": "0.5.0", "maciver1926": "0.4.0"},
+        )
 
 
 if __name__ == "__main__":
