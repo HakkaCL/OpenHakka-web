@@ -1,8 +1,12 @@
+import { useState } from "react";
 import type { MoeEntry, NotationMode } from "../types";
 import { matchMoeHeteronym } from "../engine/entryHelpers";
 import { formatMoeReading, splitMoeReadingMarkers } from "../engine/phonology";
+import type { SourceInfoSelection } from "../engine/sourceRegistry";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "./DictSourceBlock";
+import { SourceInfoButton } from "./SourceInfoButton";
+import { SourceInfoModal } from "./SourceInfoModal";
 
 interface Props {
   entry: MoeEntry;
@@ -13,6 +17,7 @@ interface Props {
   showHeading?: boolean;
   requestedHeadword?: string;
   activeReadingFilter?: string | null;
+  onOpenCite?: () => void;
 }
 
 interface ParsedPinyinItem {
@@ -98,8 +103,10 @@ export function MoeVerbatimSection({
   separated = false,
   requestedHeadword,
   activeReadingFilter = null,
+  onOpenCite,
 }: Props) {
   const { locale } = useI18n();
+  const [sourceInfo, setSourceInfo] = useState<SourceInfoSelection | null>(null);
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
 
@@ -126,16 +133,26 @@ export function MoeVerbatimSection({
   );
 
   return (
-    <DictSourceBlock
-      id="moe"
-      title={l(
-        "臺灣教育部《臺灣客語辭典》",
-        "台湾教育部《台湾客语辞典》",
-        "Taiwan Hakka Dictionary (Taiwan Ministry of Education)",
-      )}
-      meta={meta}
-      separated={separated}
-    >
+    <>
+      <DictSourceBlock
+        id="moe"
+        title={
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            {l(
+              "臺灣教育部《臺灣客語辭典》",
+              "台湾教育部《台湾客语辞典》",
+              "Taiwan Hakka Dictionary (Taiwan Ministry of Education)",
+            )}
+            <SourceInfoButton
+              sources={["moe_taiwan_hakka"]}
+              context={l("辭典原文", "辞典原文", "Verbatim dictionary entry")}
+              onOpen={setSourceInfo}
+            />
+          </span>
+        }
+        meta={meta}
+        separated={separated}
+      >
       {/* Verbatim heteronyms — unified top reading strip + inline badge + 16px body */}
       <div className="space-y-4" lang="zh-Hant">
         {(entry.heteronyms ?? []).map((het, hIdx) => {
@@ -297,6 +314,19 @@ export function MoeVerbatimSection({
           );
         })}
       </div>
-    </DictSourceBlock>
+      </DictSourceBlock>
+      <SourceInfoModal
+        selection={sourceInfo}
+        onClose={() => setSourceInfo(null)}
+        onOpenCite={
+          onOpenCite
+            ? () => {
+                setSourceInfo(null);
+                onOpenCite();
+              }
+            : undefined
+        }
+      />
+    </>
   );
 }

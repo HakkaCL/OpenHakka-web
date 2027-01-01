@@ -135,6 +135,8 @@ export interface EntryMastheadProps {
   size: "word" | "char";
   metaInline?: ReactNode;
   activeDialectLabel: string;
+  /** Optional inline control rendered immediately after the active dialect/reading label. */
+  activeDialectLabelAccessory?: ReactNode;
   readings: MastheadReadingItem[];
   interactiveReadings?: boolean;
   selectedReading?: string | null;
@@ -192,6 +194,7 @@ export function EntryMasthead(props: EntryMastheadProps) {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-ink-muted">{props.activeDialectLabel}</span>
+          {props.activeDialectLabelAccessory}
           <span className="inline-flex flex-wrap items-baseline gap-1 text-[22px] leading-none">
             <span className="text-ink-muted">[</span>
             {props.readings.length > 0 ? (

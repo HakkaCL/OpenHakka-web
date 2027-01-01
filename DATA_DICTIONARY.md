@@ -36,6 +36,15 @@
 
 `data/sources.json` 还登记了字表、CLDF、历史辞书、受限参考数据和 OpenCC 的标识；这些数据结构尚未接入本版来源模型。
 
+### 界面归属分类
+
+界面上的感叹号来源按钮只用于第三方来源，OpenHakka / HakkaCL 自有来源不显示图标：
+
+- **自有来源**：`openhakka_core_glossary`、`openhakka_pan_glossary`、`to_hakka`、`hakkacl_char_tables`、`hakkacl_word_tables`、`hakkacl_cldf`、`hakkacl_hist_dicts`。
+- **第三方来源**：其余登记来源，例如 `syndict2026meihui`、`wiktionary_zh`、`wiktionary_en`、`cc_cedict`、`wikipedia_hak` 等。
+
+一个值同时来自自有和第三方来源时显示感叹号；点击后列出来源集合中的全部来源。仅由自有来源提供的值不显示图标。该归属规则由 `src/engine/sourceRegistry.ts` 统一维护。
+
 ## WordRecord 字段
 
 | 字段 | 类型 | 含义与来源 |

@@ -2,8 +2,11 @@ import { useState } from "react";
 import type { HakkaCertEntry, NotationMode } from "../types";
 import { matchHakkaCertGroup } from "../engine/entryHelpers";
 import { formatHakkaCertReading } from "../engine/phonology";
+import type { SourceInfoSelection } from "../engine/sourceRegistry";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "./DictSourceBlock";
+import { SourceInfoButton } from "./SourceInfoButton";
+import { SourceInfoModal } from "./SourceInfoModal";
 
 interface Props {
   entry: HakkaCertEntry;
@@ -14,6 +17,7 @@ interface Props {
   showHeading?: boolean;
   requestedHeadword?: string;
   activeReadingFilter?: string | null;
+  onOpenCite?: () => void;
 }
 
 const CERT_SHORT_TAG: Record<string, string> = {
@@ -49,11 +53,13 @@ export function HakkaCertVerbatimSection({
   separated = false,
   requestedHeadword,
   activeReadingFilter = null,
+  onOpenCite,
 }: Props) {
   const { locale } = useI18n();
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
   const [activeDialect, setActiveDialect] = useState<string | null>(null);
+  const [sourceInfo, setSourceInfo] = useState<SourceInfoSelection | null>(null);
   const showNum = entry.items.length > 1;
 
   const dedupeBracketDisplay = (formatted: string) =>
@@ -88,16 +94,26 @@ export function HakkaCertVerbatimSection({
   );
 
   return (
-    <DictSourceBlock
-      id="hakka-cert"
-      title={l(
-        "客家委員會《115 年度客語能力認證基本詞彙》",
-        "客家委员会《115 年度客语能力认证基本词汇》",
-        "Hakka Affairs Council Basic Certification Vocabulary (2026)",
-      )}
-      meta={meta}
-      separated={separated}
-    >
+    <>
+      <DictSourceBlock
+        id="hakka-cert"
+        title={
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            {l(
+              "客家委員會《115 年度客語能力認證基本詞彙》",
+              "客家委员会《115 年度客语能力认证基本词汇》",
+              "Hakka Affairs Council Basic Certification Vocabulary (2026)",
+            )}
+            <SourceInfoButton
+              sources={["hakka_cert_115"]}
+              context={l("辭典原文", "辞典原文", "Verbatim dictionary entry")}
+              onOpen={setSourceInfo}
+            />
+          </span>
+        }
+        meta={meta}
+        separated={separated}
+      >
       {/* Verbatim groups — unified top reading strip + inline badge + 16px body */}
       <div className="space-y-4" lang="zh-Hant">
         {entry.items.map((group, gIdx) => {
@@ -222,6 +238,19 @@ export function HakkaCertVerbatimSection({
           );
         })}
       </div>
-    </DictSourceBlock>
+      </DictSourceBlock>
+      <SourceInfoModal
+        selection={sourceInfo}
+        onClose={() => setSourceInfo(null)}
+        onOpenCite={
+          onOpenCite
+            ? () => {
+                setSourceInfo(null);
+                onOpenCite();
+              }
+            : undefined
+        }
+      />
+    </>
   );
 }

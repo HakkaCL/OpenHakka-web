@@ -12,6 +12,9 @@ import type {
 import type { ContributionTrigger } from "../engine/contribution";
 import { useAnnounce } from "../engine/a11y";
 import { CiteModal } from "../components/CiteModal";
+import { SourceInfoButton } from "../components/SourceInfoButton";
+import { SourceInfoModal } from "../components/SourceInfoModal";
+import { uniqueSources, type SourceInfoSelection } from "../engine/sourceRegistry";
 import { resolveSourceAttribution } from "../engine/provenance";
 import { copyToClipboard } from "../engine/clipboard";
 import {
@@ -157,6 +160,8 @@ function formatDialectNoteSources(
 
 export function WordDetailPage(props: Props) {
   const { t, locale } = useI18n();
+  const l = (zhHant: string, zhHans: string, en: string) =>
+    locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
   const announce = useAnnounce();
   const [record, setRecord] = useState<WordRecord | null>(null);
   const [moeEntry, setMoeEntry] = useState<MoeEntry | null>(null);
@@ -169,12 +174,14 @@ export function WordDetailPage(props: Props) {
   const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
   const [showSecondary, setShowSecondary] = useState(false);
   const [citeOpen, setCiteOpen] = useState(false);
+  const [sourceInfo, setSourceInfo] = useState<SourceInfoSelection | null>(null);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setShowSecondary(false);
     setCiteOpen(false);
+    setSourceInfo(null);
     setRecord(null);
     setMoeEntry(null);
     setHakkaCertEntry(null);
@@ -341,6 +348,7 @@ export function WordDetailPage(props: Props) {
                   nlFuzzy={props.nlFuzzy}
                   requestedHeadword={props.headword}
                   showHeading
+                  onOpenCite={() => setCiteOpen(true)}
                 />
               )}
               {hakkaCertEntry && (
@@ -352,6 +360,7 @@ export function WordDetailPage(props: Props) {
                     nlFuzzy={props.nlFuzzy}
                     requestedHeadword={props.headword}
                     showHeading
+                    onOpenCite={() => setCiteOpen(true)}
                   />
                 </div>
               )}
@@ -364,6 +373,7 @@ export function WordDetailPage(props: Props) {
                     nlFuzzy={props.nlFuzzy}
                     collapseExtra={Boolean(moeEntry || hakkaCertEntry)}
                     requestedHeadword={props.headword}
+                    onOpenCite={() => setCiteOpen(true)}
                   />
                 </div>
               )}
@@ -431,6 +441,13 @@ export function WordDetailPage(props: Props) {
             },
           ]
         : [];
+  const mastheadReadingSources = uniqueSources(
+    activeReadings.length > 0
+      ? activeReadings.map((reading) => reading.sourceId)
+      : record.provenance.referenceReading
+        ? [record.provenance.referenceReading]
+        : [],
+  );
   const copyPronText = mastheadReadings.map((r) => r.display).join(" / ");
 
   const openCorrection = () =>
@@ -584,6 +601,7 @@ export function WordDetailPage(props: Props) {
   const primaryGroups: Array<{
     src: string;
     license: string;
+    sourceIds: SourceId[];
     items: typeof primaryGlosses;
   }> = [];
   for (const gl of primaryGlosses) {
@@ -592,8 +610,14 @@ export function WordDetailPage(props: Props) {
     );
     if (existing) {
       existing.items.push(gl);
+      existing.sourceIds = uniqueSources([...existing.sourceIds, gl.sourceId]);
     } else {
-      primaryGroups.push({ src: gl.src, license: gl.license, items: [gl] });
+      primaryGroups.push({
+        src: gl.src,
+        license: gl.license,
+        sourceIds: [gl.sourceId],
+        items: [gl],
+      });
     }
   }
 
@@ -645,7 +669,16 @@ export function WordDetailPage(props: Props) {
             return (
               <DictSourceBlock
                 key={`${group.src}-${group.license}-${gIdx}`}
-                title={srcAttr.label}
+                title={
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {srcAttr.label}
+                    <SourceInfoButton
+                      sources={group.sourceIds}
+                      context={l("釋義", "释义", "Gloss")}
+                      onOpen={setSourceInfo}
+                    />
+                  </span>
+                }
                 meta={meta}
                 separated={gIdx > 0}
               >
@@ -766,6 +799,7 @@ export function WordDetailPage(props: Props) {
                     nlFuzzy={props.nlFuzzy}
                     separated={false}
                     requestedHeadword={record.w}
+                    onOpenCite={() => setCiteOpen(true)}
                   />
                 </div>
               </details>
@@ -777,6 +811,7 @@ export function WordDetailPage(props: Props) {
                 nlFuzzy={props.nlFuzzy}
                 separated={false}
                 requestedHeadword={record.w}
+                onOpenCite={() => setCiteOpen(true)}
               />
             )
           )}
@@ -811,6 +846,7 @@ export function WordDetailPage(props: Props) {
                     nlFuzzy={props.nlFuzzy}
                     separated={false}
                     requestedHeadword={record.w}
+                    onOpenCite={() => setCiteOpen(true)}
                   />
                 </div>
               </details>
@@ -822,6 +858,7 @@ export function WordDetailPage(props: Props) {
                 nlFuzzy={props.nlFuzzy}
                 separated={false}
                 requestedHeadword={record.w}
+                onOpenCite={() => setCiteOpen(true)}
               />
             )
           )}
@@ -835,6 +872,7 @@ export function WordDetailPage(props: Props) {
               separated={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
               collapseExtra={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
               requestedHeadword={record.w}
+              onOpenCite={() => setCiteOpen(true)}
             />
           )}
 
@@ -860,9 +898,14 @@ export function WordDetailPage(props: Props) {
                     : "普通話對應："}
               </span>
               {record.md.map((m, i) => (
-                <span key={m.value} className="text-ink-secondary">
-                  {i > 0 && " · "}
+                <span key={m.value} className="inline-flex items-center gap-0.5 text-ink-secondary">
+                  {i > 0 && <span aria-hidden="true" className="pr-1 text-ink-muted">·</span>}
                   {m.value}
+                  <SourceInfoButton
+                    sources={m.sources}
+                    context={l("普通話對應", "普通话对应", "Mandarin equivalent")}
+                    onOpen={setSourceInfo}
+                  />
                 </span>
               ))}
             </div>
@@ -892,6 +935,11 @@ export function WordDetailPage(props: Props) {
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
                         <span className="font-medium text-ink-secondary">{secAttr.label}</span>
                         <span className="font-mono text-[11px]">{gl.license}</span>
+                        <SourceInfoButton
+                          sources={[gl.sourceId]}
+                          context={l("釋義", "释义", "Gloss")}
+                          onOpen={setSourceInfo}
+                        />
                         {gl.via && (
                           <span>
                             {locale === "en"
@@ -967,6 +1015,7 @@ export function WordDetailPage(props: Props) {
               {attestedDialects.map((dm) => {
                 const list = record.d[dm.slug]!;
                 const active = dm.slug === props.activeDialect;
+                const readingSources = uniqueSources(list.map((reading) => reading.sourceId));
                 return (
                   <tr
                     key={dm.slug}
@@ -999,7 +1048,14 @@ export function WordDetailPage(props: Props) {
                         .join(" / ")}
                     </td>
                     <td className="py-3 text-xs text-ink-secondary">
-                      {formatDialectNoteSources(list, locale)}
+                      <span className="inline-flex flex-wrap items-center gap-1">
+                        {formatDialectNoteSources(list, locale)}
+                        <SourceInfoButton
+                          sources={readingSources}
+                          context={l("方言讀音", "方言读音", "Dialect reading")}
+                          onOpen={setSourceInfo}
+                        />
+                      </span>
                     </td>
                   </tr>
                 );
@@ -1034,13 +1090,20 @@ export function WordDetailPage(props: Props) {
         headword={record.w}
         size="word"
         metaInline={
-          record.s && record.s !== record.w ? (
-            <span className="text-sm text-ink-muted">
-              {locale === "en" ? "(Simp.: " : `（${locale === "zh-Hans" ? "简" : "簡"}：`}
-              <span lang="zh-Hans">{record.s}</span>
-              {locale === "en" ? ")" : "）"}
-            </span>
-          ) : undefined
+          <>
+            {record.s && record.s !== record.w && (
+              <span className="text-sm text-ink-muted">
+                {locale === "en" ? "(Simp.: " : `（${locale === "zh-Hans" ? "简" : "簡"}：`}
+                <span lang="zh-Hans">{record.s}</span>
+                {locale === "en" ? ")" : "）"}
+              </span>
+            )}
+            <SourceInfoButton
+              sources={record.provenance.headword}
+              context={l("詞頭", "词头", "Headword")}
+              onOpen={setSourceInfo}
+            />
+          </>
         }
         activeDialectLabel={
           activeReadings.length > 0
@@ -1049,6 +1112,13 @@ export function WordDetailPage(props: Props) {
               : props.activeDialect
             : record.ps ||
               (locale === "en" ? "Reference" : locale === "zh-Hans" ? "参考音" : "參考音")
+        }
+        activeDialectLabelAccessory={
+          <SourceInfoButton
+            sources={mastheadReadingSources}
+            context={l("參考音", "参考音", "Reference reading")}
+            onOpen={setSourceInfo}
+          />
         }
         readings={mastheadReadings}
         primaryHppSubtitle={primaryHpp}
@@ -1119,6 +1189,11 @@ export function WordDetailPage(props: Props) {
                         <span className="font-mono">{exAttr.license}</span>
                       </>
                     )}
+                    <SourceInfoButton
+                      sources={[ex.sourceId]}
+                      context={l("例句", "例句", "Example")}
+                      onOpen={setSourceInfo}
+                    />
                   </footer>
                 </blockquote>
               );
@@ -1159,14 +1234,20 @@ export function WordDetailPage(props: Props) {
               </h2>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {record.syn.map((sib) => (
-                  <AppLink
-                    key={sib.value}
-                    to={`/word/${encodeURIComponent(sib.value)}`}
-                    onNavigate={props.navigate}
-                    className="font-serif text-xl text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                  >
-                    {sib.value}
-                  </AppLink>
+                  <span key={sib.value} className="inline-flex items-center gap-0.5">
+                    <AppLink
+                      to={`/word/${encodeURIComponent(sib.value)}`}
+                      onNavigate={props.navigate}
+                      className="font-serif text-xl text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                    >
+                      {sib.value}
+                    </AppLink>
+                    <SourceInfoButton
+                      sources={sib.sources}
+                      context={l("同義詞", "同义词", "Synonym")}
+                      onOpen={setSourceInfo}
+                    />
+                  </span>
                 ))}
               </div>
             </div>
@@ -1214,6 +1295,14 @@ export function WordDetailPage(props: Props) {
       open={citeOpen}
       onClose={() => setCiteOpen(false)}
       citationOpts={citationOpts}
+    />
+    <SourceInfoModal
+      selection={sourceInfo}
+      onClose={() => setSourceInfo(null)}
+      onOpenCite={() => {
+        setSourceInfo(null);
+        setCiteOpen(true);
+      }}
     />
     </>
   );

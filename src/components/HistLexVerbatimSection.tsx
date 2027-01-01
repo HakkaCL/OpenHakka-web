@@ -9,8 +9,11 @@ import type {
   NotationMode,
 } from "../types";
 import { formatHistLexReading } from "../engine/phonology";
+import type { SourceInfoSelection } from "../engine/sourceRegistry";
 import { useI18n } from "../i18n/messages";
 import { DictSourceBlock } from "./DictSourceBlock";
+import { SourceInfoButton } from "./SourceInfoButton";
+import { SourceInfoModal } from "./SourceInfoModal";
 
 interface SourceMeta {
   titleZhHant: string;
@@ -141,6 +144,7 @@ interface Props {
   separated?: boolean;
   collapseExtra?: boolean;
   requestedHeadword?: string;
+  onOpenCite?: () => void;
 }
 
 export function HistLexVerbatimSection({
@@ -151,9 +155,11 @@ export function HistLexVerbatimSection({
   separated = false,
   collapseExtra = false,
   requestedHeadword,
+  onOpenCite,
 }: Props) {
   const { locale } = useI18n();
   const [expandedLit, setExpandedLit] = useState<Record<string, boolean>>({});
+  const [sourceInfo, setSourceInfo] = useState<SourceInfoSelection | null>(null);
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -310,7 +316,16 @@ export function HistLexVerbatimSection({
           <DictSourceBlock
             key={`${block.src}-${bIdx}`}
             id={assignAnchorId ? "hist-lex" : undefined}
-            title={title}
+            title={
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                {title}
+                <SourceInfoButton
+                  sources={[block.src]}
+                  context={l("辭典原文", "辞典原文", "Verbatim dictionary entry")}
+                  onOpen={setSourceInfo}
+                />
+              </span>
+            }
             meta={metaNode}
             separated={isSeparated}
           >
@@ -614,6 +629,18 @@ export function HistLexVerbatimSection({
         ) : (
           extraBlocks.map((block, i) => renderSourceBlock(block, i + 1, true, false))
         ))}
+      <SourceInfoModal
+        selection={sourceInfo}
+        onClose={() => setSourceInfo(null)}
+        onOpenCite={
+          onOpenCite
+            ? () => {
+                setSourceInfo(null);
+                onOpenCite();
+              }
+            : undefined
+        }
+      />
     </>
   );
 }

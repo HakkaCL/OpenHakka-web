@@ -1041,6 +1041,7 @@ export function CharDetailPage(props: Props) {
                     separated={false}
                     requestedHeadword={props.char}
                     activeReadingFilter={activeReadingFilter}
+                    onOpenCite={() => setCiteOpen(true)}
                   />
                 </div>
               </details>
@@ -1053,6 +1054,7 @@ export function CharDetailPage(props: Props) {
                 separated={false}
                 requestedHeadword={props.char}
                 activeReadingFilter={activeReadingFilter}
+                onOpenCite={() => setCiteOpen(true)}
               />
             )
           )}
@@ -1083,6 +1085,7 @@ export function CharDetailPage(props: Props) {
                     separated={false}
                     requestedHeadword={props.char}
                     activeReadingFilter={activeReadingFilter}
+                    onOpenCite={() => setCiteOpen(true)}
                   />
                 </div>
               </details>
@@ -1095,6 +1098,7 @@ export function CharDetailPage(props: Props) {
                 separated={false}
                 requestedHeadword={props.char}
                 activeReadingFilter={activeReadingFilter}
+                onOpenCite={() => setCiteOpen(true)}
               />
             )
           )}
@@ -1108,6 +1112,7 @@ export function CharDetailPage(props: Props) {
               separated={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
               collapseExtra={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
               requestedHeadword={props.char}
+              onOpenCite={() => setCiteOpen(true)}
             />
           )}
 

@@ -1,9 +1,9 @@
 import type { CldfVarietyMeta, GlossSource, HakkaCertEntry, Locale, MoeEntry } from "../types";
 import { formatHakkaCertReading, formatMoeReading, stripTone } from "./phonology";
 
-export interface ResolvedGlossLayers {
-  primaryGlosses: GlossSource[];
-  secondaryGlosses: GlossSource[];
+export interface ResolvedGlossLayers<T extends GlossSource = GlossSource> {
+  primaryGlosses: T[];
+  secondaryGlosses: T[];
   isEnOnlyView: boolean;
   hasSubstantiveGloss: boolean;
 }
@@ -14,13 +14,13 @@ export interface ResolvedGlossLayers {
  * over uncurated char-level snippets when `preferVerbatimOverUnverified` is true,
  * and signals whether the page has a substantive gloss in the active locale.
  */
-export function resolveGlossLayers(opts: {
-  glosses: GlossSource[];
+export function resolveGlossLayers<T extends GlossSource>(opts: {
+  glosses: T[];
   moeEntry: MoeEntry | null;
   hakkaCertEntry: HakkaCertEntry | null;
   locale: Locale;
   preferVerbatimOverUnverified?: boolean;
-}): ResolvedGlossLayers {
+}): ResolvedGlossLayers<T> {
   const { glosses, moeEntry, hakkaCertEntry, locale, preferVerbatimOverUnverified = false } = opts;
   const hasGradeA = glosses.some((g) => g.grade === "A");
   const hasCoreZh = glosses.some((g) => Boolean(g.zh));
@@ -28,8 +28,8 @@ export function resolveGlossLayers(opts: {
   const useVerbatimAsPrimary =
     locale !== "en" && hasVerbatim && (preferVerbatimOverUnverified || !hasCoreZh);
 
-  let primaryGlosses: GlossSource[];
-  let secondaryGlosses: GlossSource[];
+  let primaryGlosses: T[];
+  let secondaryGlosses: T[];
   if (hasGradeA) {
     primaryGlosses = glosses.filter((g) => g.grade === "A");
     secondaryGlosses = glosses.filter((g) => g.grade !== "A");
