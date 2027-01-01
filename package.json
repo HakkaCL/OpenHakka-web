@@ -15,6 +15,12 @@
     "test:data": "python3 -m unittest discover -s scripts -p 'test_*.py'"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.3",
+    "@fontsource-variable/jetbrains-mono": "^6.0.3",
+    "@fontsource-variable/noto-sans-sc": "^6.0.2",
+    "@fontsource-variable/noto-sans-tc": "^6.0.2",
+    "@fontsource-variable/noto-serif-sc": "^6.0.2",
+    "@fontsource-variable/noto-serif-tc": "^6.0.2",
     "@hakkacl/hakka": "^0.3.3",
     "fflate": "^0.8.2",
     "lucide-react": "^0.469.0",

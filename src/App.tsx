@@ -47,11 +47,6 @@ const AboutPage = lazy(() =>
   import("./pages/AboutPage").then((m) => ({ default: m.AboutPage })),
 );
 
-const CJK_FONTS_TC =
-  "https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap";
-const CJK_FONTS_SC =
-  "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap";
-
 function safeDecodeURIComponent(raw: string): string | null {
   try {
     return decodeURIComponent(raw);
@@ -212,12 +207,15 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    const link = document.getElementById("openhakka-cjk-fonts") as HTMLLinkElement | null;
-    if (link) {
-      const targetHref = locale === "zh-Hans" ? CJK_FONTS_SC : CJK_FONTS_TC;
-      if (link.getAttribute("href") !== targetHref) {
-        link.setAttribute("href", targetHref);
-      }
+  }, [locale]);
+
+  useEffect(() => {
+    // Noto CJK is only the fallback behind system fonts. Its large unicode-range
+    // rules are loaded for the active locale after paint so they never delay boot.
+    if (locale === "zh-Hans") {
+      void import("./fonts/cjk-zh-hans");
+    } else {
+      void import("./fonts/cjk-zh-hant");
     }
   }, [locale]);
 

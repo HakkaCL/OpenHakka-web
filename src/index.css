@@ -29,8 +29,8 @@
 
 :root {
   color-scheme: light;
-  --font-serif-cjk: "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", "OpenHakka Serif Rare", "OpenHakka Rare P1", "OpenHakka Rare P2", "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "MingLiU-ExtB", "SimSun-ExtB", Georgia, serif;
-  --font-sans-cjk: "Inter", "Noto Sans TC", "Noto Sans SC", "Source Han Sans TC", "Source Han Sans SC", "OpenHakka Sans Rare", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Microsoft YaHei", "Hiragino Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif-cjk: Georgia, "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "MingLiU-ExtB", "SimSun-ExtB", "OpenHakka Serif Rare", "OpenHakka Rare P1", "OpenHakka Rare P2", "Noto Serif TC Variable", "Noto Serif SC Variable", "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", serif;
+  --font-sans-cjk: "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "PingFang SC", "Hiragino Sans TC", "Microsoft JhengHei", "Microsoft YaHei", "OpenHakka Sans Rare", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "Noto Sans TC Variable", "Noto Sans SC Variable", "Noto Sans TC", "Noto Sans SC", "Source Han Sans TC", "Source Han Sans SC", sans-serif;
   --bg-paper: #faf7f2;
   --bg-paper-rgb: 250 247 242;
   --bg-elevated: #ffffff;
@@ -147,13 +147,13 @@ html.dark {
 
 html[lang="zh-Hans"],
 [lang="zh-Hans"] {
-  --font-serif-cjk: "Noto Serif SC", "Noto Serif TC", "Source Han Serif SC", "Source Han Serif TC", "Songti SC", "Songti TC", "SimSun", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "SimSun-ExtB", Georgia, serif;
-  --font-sans-cjk: "Inter", "Noto Sans SC", "Noto Sans TC", "PingFang SC", "PingFang TC", "Source Han Sans SC", "Source Han Sans TC", "Microsoft YaHei", "Microsoft JhengHei", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif-cjk: Georgia, "Songti SC", "Songti TC", "SimSun", "SimSun-ExtB", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "Noto Serif SC Variable", "Noto Serif TC Variable", "Noto Serif SC", "Noto Serif TC", "Source Han Serif SC", "Source Han Serif TC", serif;
+  --font-sans-cjk: "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "PingFang TC", "Microsoft YaHei", "Microsoft JhengHei", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "Noto Sans SC Variable", "Noto Sans TC Variable", "Noto Sans SC", "Noto Sans TC", "Source Han Sans SC", "Source Han Sans TC", sans-serif;
 }
 
 [lang="zh-Hant"] {
-  --font-serif-cjk: "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", "OpenHakka Serif Rare", "OpenHakka Rare P1", "OpenHakka Rare P2", "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "MingLiU-ExtB", "SimSun-ExtB", Georgia, serif;
-  --font-sans-cjk: "Inter", "Noto Sans TC", "Noto Sans SC", "Source Han Sans TC", "Source Han Sans SC", "OpenHakka Sans Rare", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Microsoft YaHei", "Hiragino Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif-cjk: Georgia, "Songti TC", "Songti SC", "PMingLiU", "MingLiU", "MingLiU-ExtB", "SimSun-ExtB", "OpenHakka Serif Rare", "OpenHakka Rare P1", "OpenHakka Rare P2", "Noto Serif TC Variable", "Noto Serif SC Variable", "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "Source Han Serif SC", serif;
+  --font-sans-cjk: "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "PingFang SC", "Hiragino Sans TC", "Microsoft JhengHei", "Microsoft YaHei", "OpenHakka Sans Rare", "OpenHakka Rare ExtA", "OpenHakka Rare P1", "OpenHakka Rare P2", "Noto Sans TC Variable", "Noto Sans SC Variable", "Noto Sans TC", "Noto Sans SC", "Source Han Sans TC", "Source Han Sans SC", sans-serif;
 }
 
 html {
@@ -196,7 +196,7 @@ ruby {
 }
 
 rt {
-  font-family: "HakkaAtlas IPA", "JetBrains Mono", monospace;
+  font-family: "HakkaAtlas IPA", "JetBrains Mono Variable", "JetBrains Mono", monospace;
   font-weight: 500;
   line-height: 1.2;
   letter-spacing: 0.01em;
