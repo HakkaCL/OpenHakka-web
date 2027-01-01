@@ -54,7 +54,6 @@ export function HakkaCertVerbatimSection({
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
   const [activeDialect, setActiveDialect] = useState<string | null>(null);
-  const elearningUrl = `https://elearning.hakka.gov.tw/hakka/dictionary?keyword=${encodeURIComponent(entry.title)}&mode=all`;
   const showNum = entry.items.length > 1;
 
   const dedupeBracketDisplay = (formatted: string) =>
@@ -78,27 +77,13 @@ export function HakkaCertVerbatimSection({
           <span aria-hidden="true">·</span>
         </>
       )}
-      <a
-        href="https://creativecommons.org/licenses/by-nc-nd/3.0/tw/"
-        target="_blank"
-        rel="noreferrer"
-        className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-      >
+      <span>
         {l(
           "CC BY-NC-ND 3.0 臺灣（僅供非商業用途）",
           "CC BY-NC-ND 3.0 台湾（仅供非商业用途）",
           "CC BY-NC-ND 3.0 TW (Non-commercial only)",
         )}
-      </a>
-      <span aria-hidden="true">·</span>
-      <a
-        href={elearningUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-      >
-        {l("原條目 ↗", "原条目 ↗", "Source ↗")}
-      </a>
+      </span>
     </>
   );
 

@@ -15,7 +15,7 @@ import type {
 import type { ContributionTrigger } from "../engine/contribution";
 import { useAnnounce } from "../engine/a11y";
 import { buildEntryBibtex } from "../engine/citation";
-import { getLicenseHref, resolveSourceAttribution } from "../engine/provenance";
+import { resolveSourceAttribution } from "../engine/provenance";
 import { copyToClipboard } from "../engine/clipboard";
 import { AppLink } from "../components/AppLink";
 import { btnClass, inputClass, underlineTabClass } from "../components/ui/controls";
@@ -890,36 +890,12 @@ export function CharDetailPage(props: Props) {
           {primaryGroups.map((group, gIdx) => {
             const showNum = group.items.length > 1;
             const srcAttr = resolveSourceAttribution(group.src, locale, props.char);
-            const licHref = getLicenseHref(group.license) ?? srcAttr.licenseHref;
-            const titleNode = srcAttr.href ? (
-              <a
-                href={srcAttr.href}
-                target="_blank"
-                rel="noreferrer"
-                className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-              >
-                {srcAttr.label}
-              </a>
-            ) : (
-              srcAttr.label
-            );
-            const meta = licHref ? (
-              <a
-                href={licHref}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-              >
-                {group.license}
-              </a>
-            ) : (
-              <span className="font-mono">{group.license}</span>
-            );
+            const meta = <span className="font-mono">{group.license}</span>;
 
             return (
               <DictSourceBlock
                 key={`${group.src}-${group.license}-${gIdx}`}
-                title={titleNode}
+                title={srcAttr.label}
                 meta={meta}
                 separated={gIdx > 0}
               >
@@ -1138,34 +1114,11 @@ export function CharDetailPage(props: Props) {
                 <div className="mt-3 space-y-3 pl-5 text-sm">
                   {secondaryGlosses.map((gl, idx) => {
                     const secAttr = resolveSourceAttribution(gl.src, locale, props.char);
-                    const secLicHref = getLicenseHref(gl.license) ?? secAttr.licenseHref;
                     return (
                     <div key={`sec-${gl.src}-${idx}`} className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
-                        {secAttr.href ? (
-                          <a
-                            href={secAttr.href}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-medium text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-                          >
-                            {secAttr.label}
-                          </a>
-                        ) : (
-                          <span className="font-medium text-ink-secondary">{secAttr.label}</span>
-                        )}
-                        {secLicHref ? (
-                          <a
-                            href={secLicHref}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-mono text-[11px] underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
-                          >
-                            {gl.license}
-                          </a>
-                        ) : (
-                          <span className="font-mono text-[11px]">{gl.license}</span>
-                        )}
+                        <span className="font-medium text-ink-secondary">{secAttr.label}</span>
+                        <span className="font-mono text-[11px]">{gl.license}</span>
                       </div>
                       {gl.zh && <p className="leading-relaxed text-ink-secondary">{gl.zh}</p>}
                       {gl.en && <p className="leading-relaxed text-ink-secondary/90">{gl.en}</p>}
