@@ -49,9 +49,9 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       expect(items[0].text).toContain("https://openhakka.com/word/%E7%99%BC%E5%A4%A2");
       expect(items[0].text).toContain("OpenHakka Dictionary");
       expect(items[0].text).not.toMatch(/Open Dictionary|Open Multi-Dialect/);
-      expect(items[0].labelEn).toContain("website, editorial compilation & glossary library");
+      expect(items[0].labelEn).toContain("website, editorial compilation & glossary");
       expect(items[0].license).toContain("CC BY-SA 4.0 (compilation)");
-      expect(items[0].license).toContain("CC BY 4.0 (glossary library)");
+      expect(items[0].license).toContain("CC BY 4.0 (glossary)");
     }
     const bib = buildEntryBibtex({
       key: "openhakka_dict_test",
@@ -60,7 +60,7 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       builtAt: "2027-03-14T10:00:00Z",
     });
     expect(bib.split("\n\n")).toHaveLength(1);
-    expect(bib).toContain("note = {Website and editorial compilation: CC BY-SA 4.0; glossary library: CC BY 4.0; see https://openhakka.com/about#sources}");
+    expect(bib).toContain("note = {Website and editorial compilation: CC BY-SA 4.0; glossary: CC BY 4.0; see https://openhakka.com/about#sources}");
   });
 
   it("dynamically filters sources across all 5 formats (APA, MLA, LSA, GB/T 7714, BibTeX)", () => {

@@ -4,7 +4,7 @@
 
 ## License & ShareAlike Summary
 - **Application source code, search engine, Viterbi annotator, exporters, and build scripts**: **MIT License** ([`LICENSE`](LICENSE)).
-- **Glossary library (`data/glossary/*.tsv`)**: **CC BY 4.0** ([license](https://creativecommons.org/licenses/by/4.0/)).
+- **OpenHakka Glossary (`data/glossary/*.tsv`)**: **CC BY 4.0** ([license](https://creativecommons.org/licenses/by/4.0/)).
 - **Compiled combined dictionary datasets (`public/data/word_buckets/`, `core_chars.json`, `search_*.bin`, `search_*.json`)**: incorporate `CC BY-SA 4.0` sources (SynDict's *Meizhou–Huizhou Hakka Wordlist*, Chinese/English Wiktionary, CC-CEDICT, Hakka Wikipedia) alongside one-way compatible `CC BY 4.0` and `MIT` data; therefore, the **compiled combined dataset as a whole is distributed under CC BY-SA 4.0** ([ShareAlike](https://creativecommons.org/licenses/by-sa/4.0/)).
 - **Isolated reference shards (`public/data/hist_lex/`, `public/data/moe_nd/`, `public/data/hakka_cert_ncnd/`)**: retain their respective upstream licenses and are kept strictly separate from the core compiled dataset.
 
@@ -15,7 +15,7 @@
    - [`HakkaCL/Hakka-Word-Tables`](https://github.com/HakkaCL/Hakka-Word-Tables) `v1.0.1` — 9 core fieldwork word tables
    - [`HakkaCL/Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) `v0.1.5` — CLDF 1.2 comparative dataset across 231 Hakka & She varieties (1860–2024) and Middle Chinese positions
    - Character-page readings retain the per-form CLDF form ID as their stable identity. The old core `r`/`rmc` arrays remain for search compatibility only and are no longer the source of character-page reading tables or mastheads.
-   - `data/glossary/core_hakka_glossary.tsv` & `data/glossary/panhakka_original_glossary.tsv` — OpenHakka glossary library entries and synsets (unified as `OpenHakka 詞義庫`)
+   - `data/glossary/core_hakka_glossary.tsv` & `data/glossary/panhakka_original_glossary.tsv` — OpenHakka Glossary entries and synsets (unified as `OpenHakka 詞義庫`)
 2. **Third-Party Open Pronunciation Databases ([MIT License](https://opensource.org/license/mit))**
    - **MCPDict（漢字音典）** — [`osfans/MCPDict`](https://github.com/osfans/MCPDict) (fork of [`MaigoAkisame/MCPDict`](https://github.com/MaigoAkisame/MCPDict)), contributing **578,381** comparative character readings across 212 varieties via `Hakka-CLDF` (**MIT License**; copyright and license notices retained in the upstream repository).
    - **Hong Kong New Territories Hakka (`hkilang/TTS`)** — [`hkilang/TTS`](https://github.com/hkilang/TTS), Association for Conservation of Hong Kong Indigenous Languages (香港本土語言保育協會), via `Hakka-Char-Tables` / `Hakka-Word-Tables` (**MIT License**).

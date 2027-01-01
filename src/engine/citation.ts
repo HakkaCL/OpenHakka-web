@@ -715,7 +715,7 @@ function formatOpenHakkaEntryItem(
 ): CitationItem {
   let text: string;
   const note =
-    "Website and editorial compilation: CC BY-SA 4.0; glossary library: CC BY 4.0" +
+    "Website and editorial compilation: CC BY-SA 4.0; glossary: CC BY 4.0" +
     (hasUpstream ? "; data sources used on this page are cited separately" : "") +
     "; see https://openhakka.com/about#sources";
   if (format === "bibtex") {
@@ -742,10 +742,10 @@ function formatOpenHakkaEntryItem(
   }
   return {
     id: key,
-    labelZhHant: "OpenHakka Dictionary — 網站、編纂與詞表庫",
-    labelZhHans: "OpenHakka Dictionary — 网站、编纂与词表库",
-    labelEn: "OpenHakka Dictionary — website, editorial compilation & glossary library",
-    license: "CC BY-SA 4.0 (compilation) · CC BY 4.0 (glossary library)",
+    labelZhHant: "OpenHakka Dictionary — 網站、編纂與詞義庫",
+    labelZhHans: "OpenHakka Dictionary — 网站、编纂与词义库",
+    labelEn: "OpenHakka Dictionary — website, editorial compilation & glossary",
+    license: "CC BY-SA 4.0 (compilation) · CC BY 4.0 (glossary)",
     text,
   };
 }
@@ -803,7 +803,7 @@ export function buildSiteCitation(
         ["url", "https://openhakka.com"],
         ["urldate", accessed.iso],
       ],
-      "Code: MIT; glossary library: CC BY 4.0; compiled dataset: CC BY-SA 4.0; isolated reference editions retain upstream licenses",
+      "Code: MIT; glossary: CC BY 4.0; compiled dataset: CC BY-SA 4.0; isolated reference editions retain upstream licenses",
     );
   }
   if (format === "apa") {
