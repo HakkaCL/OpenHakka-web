@@ -59,7 +59,13 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
   if (!open) return null;
 
   const items = buildEntryCitations(citationOpts, format);
-  const allText = items.map((it) => it.text).join("\n\n");
+  const primaryItem = items.find((it) => it.id === citationOpts.key);
+  const sourceItems = items.filter((it) => it.id !== citationOpts.key);
+  const showCompleteBundle = Boolean(primaryItem) && sourceItems.length > 0;
+  const completeBundleItems = primaryItem ? [...sourceItems, primaryItem] : items;
+  const copyAllText = (showCompleteBundle ? completeBundleItems : items)
+    .map((it) => it.text)
+    .join("\n\n");
 
   const formatHint: Record<CitationFormat, string> = {
     apa: l("APA 第 7 版（心理學與社會科學常用）", "APA 第 7 版（心理学与社会科学常用）", "APA 7th edition"),
@@ -97,6 +103,60 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
         setFailedId((cur) => (cur === id ? null : cur));
       }, 3200);
     }
+  };
+
+  const renderCitationCard = (card: {
+    id: string;
+    label: string;
+    license: string;
+    text: string;
+    copyLabel?: string;
+  }) => {
+    const isCopied = copiedId === card.id;
+    const isFailed = failedId === card.id;
+    return (
+      <div
+        key={`${format}-${card.id}`}
+        className="min-w-0 space-y-2 rounded-lg border border-paper-border bg-paper p-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+            <span className="font-medium text-ink">{card.label}</span>
+            <span className="font-mono text-[11px] text-ink-muted">{card.license}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {isFailed && (
+              <span role="alert" className="text-[11px] text-seal">
+                {t.copyFailed}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleCopy(card.id, card.text)}
+              className={btnClass("subtle", "sm")}
+            >
+              {isCopied ? (
+                <Check className="h-3.5 w-3.5 text-malachite" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              {isCopied
+                ? t.copied
+                : (card.copyLabel ?? l("複製", "复制", "Copy"))}
+            </button>
+          </div>
+        </div>
+        {format === "bibtex" ? (
+          <pre className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper-warm/80 p-2.5 font-mono text-[11.5px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
+            <code>{card.text}</code>
+          </pre>
+        ) : (
+          <p className="min-w-0 break-words rounded bg-paper-warm/80 p-2.5 text-[13px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
+            {card.text}
+          </p>
+        )}
+      </div>
+    );
   };
 
   const handleDownloadBib = () => {
@@ -184,56 +244,41 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
           <p className="text-xs text-ink-muted">{formatHint[format]}</p>
 
           <div className="space-y-3">
-            {items.map((item) => {
+            {showCompleteBundle &&
+              primaryItem &&
+              renderCitationCard({
+                id: "__bundle__",
+                label: l(
+                  "完整引用包（先列來源，再列 OpenHakka 網站）",
+                  "完整引用包（先列来源，再列 OpenHakka 网站）",
+                  "Complete citation bundle (sources first, OpenHakka website last)",
+                ),
+                license: l("各來源分別適用其許可", "各来源分别适用其许可", "Each source retains its own license"),
+                text: copyAllText,
+                copyLabel: l("複製完整引用", "复制完整引用", "Copy complete citation"),
+              })}
+            {showCompleteBundle && (
+              <p className="text-xs text-ink-muted">
+                {l(
+                  "下方仍可按來源單獨複製；要完整標明內容來源，請使用上方完整引用包或頁尾的「複製全部」。",
+                  "下方仍可按来源单独复制；要完整标明内容来源，请使用上方完整引用包或页尾的「复制全部」。",
+                  "Individual sources remain available below. To preserve complete attribution, use the bundle above or “Copy all” at the bottom.",
+                )}
+              </p>
+            )}
+            {(showCompleteBundle ? sourceItems : items).map((item) => {
               const label =
                 locale === "en"
                   ? item.labelEn
                   : locale === "zh-Hans"
                     ? item.labelZhHans
                     : item.labelZhHant;
-              const isCopied = copiedId === item.id;
-              const isFailed = failedId === item.id;
-              return (
-                <div
-                  key={`${format}-${item.id}`}
-                  className="min-w-0 space-y-2 rounded-lg border border-paper-border bg-paper p-3.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                      <span className="font-medium text-ink">{label}</span>
-                      <span className="font-mono text-[11px] text-ink-muted">{item.license}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {isFailed && (
-                        <span role="alert" className="text-[11px] text-seal">
-                          {t.copyFailed}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(item.id, item.text)}
-                        className={btnClass("subtle", "sm")}
-                      >
-                        {isCopied ? (
-                          <Check className="h-3.5 w-3.5 text-malachite" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        {isCopied ? t.copied : l("複製", "复制", "Copy")}
-                      </button>
-                    </div>
-                  </div>
-                  {format === "bibtex" ? (
-                    <pre className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper-warm/80 p-2.5 font-mono text-[11.5px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
-                      <code>{item.text}</code>
-                    </pre>
-                  ) : (
-                    <p className="min-w-0 break-words rounded bg-paper-warm/80 p-2.5 text-[13px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
-                      {item.text}
-                    </p>
-                  )}
-                </div>
-              );
+              return renderCitationCard({
+                id: item.id,
+                label,
+                license: item.license,
+                text: item.text,
+              });
             })}
           </div>
         </div>
@@ -267,7 +312,7 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => void handleCopy("__all__", allText)}
+              onClick={() => void handleCopy("__all__", copyAllText)}
               className={btnClass("primary", "md")}
             >
               {copiedId === "__all__" ? (

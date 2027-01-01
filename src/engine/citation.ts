@@ -391,11 +391,13 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
       ["author", "{SynDict and contributors}"],
       ["title", "Meizhou--Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset"],
       ["year", "2026"],
+      ["version", "v2"],
       ["howpublished", "Zenodo"],
       ["doi", "10.5281/zenodo.24754884"],
       ["url", "https://zenodo.org/records/24754884"],
     ],
-    bibNote: "CC BY-SA 4.0",
+    bibNote:
+      "Copyright 2026 SynDict and contributors. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
     apa: "SynDict and contributors. (2026). Meizhou–Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset [Data set]. Zenodo. https://doi.org/10.5281/zenodo.24754884",
     mla: 'SynDict and contributors. "Meizhou–Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset." Zenodo, 2026, https://doi.org/10.5281/zenodo.24754884.',
     lsa: "SynDict and contributors. 2026. Meizhou–Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset. Zenodo. https://doi.org/10.5281/zenodo.24754884.",
@@ -710,14 +712,29 @@ function formatOpenHakkaEntryItem(
   year: string,
   url: string,
   format: CitationFormat,
-  hasUpstream: boolean,
+  upstreamDefs: UpstreamSourceDef[],
+  hasOwnGlossary: boolean,
   accessed: AccessDateParts,
 ): CitationItem {
   let text: string;
-  const note =
-    "Website and editorial compilation: CC BY-SA 4.0; glossary: CC BY 4.0" +
-    (hasUpstream ? "; data sources used on this page are cited separately" : "") +
-    "; see https://openhakka.com/about#sources";
+  const sourceSummary = upstreamDefs
+    .map((def) => `${def.labelEn.replace(/&/g, "and")} — ${def.license}`)
+    .join("; ");
+  const attributionParts = [
+    "OpenHakka website and original editorial compilation (excluding third-party content): CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+  ];
+  if (hasOwnGlossary) {
+    attributionParts.push(
+      "OpenHakka original glossary contributions: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+    );
+  }
+  if (upstreamDefs.length > 0) {
+    attributionParts.push(
+      `OpenHakka does not claim authorship of third-party definitions or other third-party material. This page contains material from: ${sourceSummary}. Third-party material and separately licensed verbatim sections retain their own licenses and are not covered by the OpenHakka license notices above`,
+    );
+  }
+  const note = `${attributionParts.join("; ")}. Full attribution: https://openhakka.com/about#sources.`;
+  const bibtexNote = note.replace(/([&%$#_{}~^\\])/g, "\\$1");
   if (format === "bibtex") {
     text = formatBibEntry(
       "misc",
@@ -729,7 +746,7 @@ function formatOpenHakkaEntryItem(
         ["url", url],
         ["urldate", accessed.iso],
       ],
-      note,
+      bibtexNote,
     );
   } else if (format === "apa") {
     text = `OpenHakka / HakkaCL contributors. (${year}). ${title}. OpenHakka Dictionary. Retrieved ${accessed.apa}, from ${url}`;
@@ -740,14 +757,32 @@ function formatOpenHakkaEntryItem(
   } else {
     text = `OpenHakka / HakkaCL Contributors. ${title} — OpenHakka Dictionary[DB/OL]. ${year}[${accessed.iso}]. ${url}.`;
   }
+  if (format !== "bibtex") {
+    text = `${text} ${note}`;
+  }
   return {
     id: key,
-    labelZhHant: "OpenHakka Dictionary — 網站、編纂與詞義庫",
-    labelZhHans: "OpenHakka Dictionary — 网站、编纂与词义库",
-    labelEn: "OpenHakka Dictionary — website, editorial compilation & glossary",
-    license: "CC BY-SA 4.0 (compilation) · CC BY 4.0 (glossary)",
+    labelZhHant: hasOwnGlossary
+      ? "OpenHakka Dictionary — 網站、編纂與原創詞義庫"
+      : "OpenHakka Dictionary — 網站與編纂",
+    labelZhHans: hasOwnGlossary
+      ? "OpenHakka Dictionary — 网站、编纂与原创词义库"
+      : "OpenHakka Dictionary — 网站与编纂",
+    labelEn: hasOwnGlossary
+      ? "OpenHakka Dictionary — website, editorial compilation & original glossary"
+      : "OpenHakka Dictionary — website & editorial compilation",
+    license: hasOwnGlossary
+      ? "CC BY-SA 4.0 (compilation) · CC BY 4.0 (OpenHakka original glossary)"
+      : "CC BY-SA 4.0 (compilation)",
     text,
   };
+}
+
+function hasOpenHakkaOriginalGlossary(sources?: EntryCitationSources): boolean {
+  return (sources?.glossSources ?? []).some((source) => {
+    const trimmed = source.trim();
+    return trimmed === "OpenHakka 詞義庫" || trimmed === "OpenHakka";
+  });
 }
 
 export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFormat): CitationItem[] {
@@ -756,6 +791,7 @@ export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFor
   const releases = resolveCitationReleases(opts.releases);
   const url = `https://openhakka.com${opts.path.startsWith("/") ? opts.path : `/${opts.path}`}`;
   const upstreamDefs = opts.sources ? collectUpstreamDefs(opts.sources, releases) : [];
+  const hasOwnGlossary = hasOpenHakkaOriginalGlossary(opts.sources);
 
   if (opts.sources?.hasCoreRecord === false && upstreamDefs.length > 0) {
     return upstreamDefs.map((def) => formatUpstreamItem(def, format, accessed, url));
@@ -767,7 +803,8 @@ export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFor
     year,
     url,
     format,
-    upstreamDefs.length > 0,
+    upstreamDefs,
+    hasOwnGlossary,
     accessed,
   );
   return [primary, ...upstreamDefs.map((def) => formatUpstreamItem(def, format, accessed))];
@@ -803,7 +840,7 @@ export function buildSiteCitation(
         ["url", "https://openhakka.com"],
         ["urldate", accessed.iso],
       ],
-      "Code: MIT; glossary: CC BY 4.0; compiled dataset: CC BY-SA 4.0; isolated reference editions retain upstream licenses",
+      "Code: MIT; OpenHakka original glossary: CC BY 4.0; compiled dataset: CC BY-SA 4.0; third-party definitions and isolated reference editions retain their own licenses",
     );
   }
   if (format === "apa") {

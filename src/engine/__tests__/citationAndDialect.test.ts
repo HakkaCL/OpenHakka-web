@@ -49,18 +49,64 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       expect(items[0].text).toContain("https://openhakka.com/word/%E7%99%BC%E5%A4%A2");
       expect(items[0].text).toContain("OpenHakka Dictionary");
       expect(items[0].text).not.toMatch(/Open Dictionary|Open Multi-Dialect/);
-      expect(items[0].labelEn).toContain("website, editorial compilation & glossary");
+      expect(items[0].labelEn).toContain("website, editorial compilation & original glossary");
       expect(items[0].license).toContain("CC BY-SA 4.0 (compilation)");
-      expect(items[0].license).toContain("CC BY 4.0 (glossary)");
+      expect(items[0].license).toContain("CC BY 4.0 (OpenHakka original glossary)");
     }
     const bib = buildEntryBibtex({
       key: "openhakka_dict_test",
       title: "發夢",
       path: "/word/%E7%99%BC%E5%A4%A2",
       builtAt: "2027-03-14T10:00:00Z",
+      sources: { hasCoreRecord: true, glossSources: ["OpenHakka 詞義庫"] },
     });
     expect(bib.split("\n\n")).toHaveLength(1);
-    expect(bib).toContain("note = {Website and editorial compilation: CC BY-SA 4.0; glossary: CC BY 4.0; see https://openhakka.com/about#sources}");
+    expect(bib).toContain(
+      "note = {OpenHakka website and original editorial compilation (excluding third-party content): CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); OpenHakka original glossary contributions: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Full attribution: https://openhakka.com/about\\#sources.}",
+    );
+  });
+
+  it("does not claim an OpenHakka glossary when glosses are all from upstream sources", () => {
+    const opts = {
+      key: "openhakka_dict_syndict_only",
+      title: "天光日",
+      path: "/word/%E5%A4%A9%E5%85%89%E6%97%A5",
+      builtAt: "2027-01-01T00:00:00Z",
+      accessedAt: "2027-01-01",
+      sources: {
+        hasCoreRecord: true,
+        glossSources: ["梅惠客家話詞表（薪典及貢獻者）"],
+      },
+    };
+    for (const fmt of CITATION_FORMATS) {
+      const [primary, syndict] = buildEntryCitations(opts, fmt);
+      expect(primary.labelEn).toBe("OpenHakka Dictionary — website & editorial compilation");
+      expect(primary.license).toBe("CC BY-SA 4.0 (compilation)");
+      expect(primary.text).toContain(
+        "OpenHakka does not claim authorship of third-party definitions or other third-party material.",
+      );
+      expect(primary.text).toContain(
+        "Meizhou–Huizhou Hakka Wordlist (SynDict and contributors) — CC BY-SA 4.0",
+      );
+      expect(primary.text).not.toContain("OpenHakka original glossary");
+      expect(primary.text).not.toContain("glossary: CC BY 4.0");
+      expect(syndict.license).toBe("CC BY-SA 4.0");
+    }
+
+    const bib = buildEntryBibtex(opts);
+    const blocks = bib.split("\n\n");
+    expect(blocks[0]).toContain("@misc{openhakka_dict_syndict_only,");
+    expect(blocks[0]).toContain("This page contains material from:");
+    expect(blocks[0]).toContain("Meizhou–Huizhou Hakka Wordlist (SynDict and contributors) — CC BY-SA 4.0");
+    expect(blocks[0]).not.toContain("OpenHakka original glossary");
+    expect(blocks[0]).not.toContain("glossary: CC BY 4.0");
+
+    const syndictBib = blocks.find((block) => block.startsWith("@misc{syndict2026meihui,"));
+    expect(syndictBib).toContain("version = {v2}");
+    expect(syndictBib).toContain(
+      "Copyright 2026 SynDict and contributors. CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+    );
+    expect(syndictBib).not.toContain("urldate");
   });
 
   it("dynamically filters sources across all 5 formats (APA, MLA, LSA, GB/T 7714, BibTeX)", () => {
