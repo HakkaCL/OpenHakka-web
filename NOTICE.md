@@ -7,7 +7,7 @@
 - **OpenHakka Glossary (`data/glossary/*.tsv`)**: **CC BY 4.0** ([license](https://creativecommons.org/licenses/by/4.0/)).
 - **Compiled combined dictionary datasets (`public/data/word_buckets/`, `core_chars.json`, `search_*.bin`, `search_*.json`)**: incorporate `CC BY-SA 4.0` sources (SynDict's *Meizhou–Huizhou Hakka Wordlist*, Chinese/English Wiktionary, CC-CEDICT, Hakka Wikipedia) alongside one-way compatible `CC BY 4.0` and `MIT` data; therefore, the **compiled combined dataset as a whole is distributed under CC BY-SA 4.0** ([ShareAlike](https://creativecommons.org/licenses/by-sa/4.0/)).
 - **Isolated reference shards (`public/data/hist_lex/`, `public/data/moe_nd/`, `public/data/hakka_cert_ncnd/`)**: retain their respective upstream licenses and are kept strictly separate from the core compiled dataset.
-- **Word-record provenance**: canonical source identifiers are defined in [`data/sources.json`](data/sources.json), the field model is documented in [`DATA_DICTIONARY.md`](DATA_DICTIONARY.md), and the data build validates attribution for every generated word record.
+- **Word- and character-record provenance**: canonical source identifiers are defined in [`data/sources.json`](data/sources.json), the field model is documented in [`DATA_DICTIONARY.md`](DATA_DICTIONARY.md), and the data build validates attribution for every generated word and character record.
 
 ## Linguistic Data Sources
 1. **HakkaCL Curated Tables & Core Glossary ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))**

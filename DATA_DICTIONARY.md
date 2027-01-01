@@ -1,9 +1,11 @@
-# OpenHakka 词条数据字典与来源模型（v1）
+# OpenHakka 词条与字记录数据字典与来源模型（v2）
 
-本文件定义 `public/data/word_buckets/wNNN.json` 中 `WordRecord` 的来源字段。机器可读来源表见
+本文件定义 `public/data/word_buckets/wNNN.json` 中 `WordRecord` 和
+`public/data/core_chars.json` 中 `CharRecord` 的来源字段。机器可读来源表见
 [`data/sources.json`](data/sources.json)，TypeScript 类型见
 [`src/types.ts`](src/types.ts)。构建产出的 `manifest.json` 记录
-`provenanceSchemaVersion = 1`。
+`provenanceSchemaVersion = 2`；`WordRecord` 的来源字段沿用 v1，
+`CharRecord` 自 v2 起纳入来源模型。
 
 ## 来源标识
 
@@ -20,9 +22,9 @@
 | `version` | 固定版本、快照或 `live` |
 | `note` | 可选的许可或使用说明 |
 
-与词条记录相关的来源标识：
+与词条和字记录相关的来源标识：
 
-| SourceId | 在词条中的作用 |
+| SourceId | 在词条或字记录中的作用 |
 | --- | --- |
 | `openhakka_core_glossary` | OpenHakka A 级核心词义库：释义、例句、普通话值、概念 ID、同义词组 |
 | `openhakka_pan_glossary` | OpenHakka B 级泛客原创词义库：释义、例句、普通话值 |
@@ -31,10 +33,12 @@
 | `wiktionary_en` | 英文维基词典释义、例句 |
 | `cc_cedict` | CC-CEDICT 释义 |
 | `wikipedia_hak` | 客家语维基百科例句 |
-| `to_hakka` | 惠阳标准词表：词头、读音及由其选出的参考音 |
+| `to_hakka` | 惠阳标准词表：词头、读音及由其选出的参考音；字记录的惠阳读音 |
+| `hakkacl_char_tables` | 方言字表：字记录各腔的读音 |
 | `hakkacl_word_tables` | 方言词表：词头、读音及由其选出的参考音 |
+| `hakkacl_cldf` | Hakka-CLDF：字记录的广韵音韵地位（`mc`/`mp`/`mcf`/`mce`） |
 
-`data/sources.json` 还登记了字表、CLDF、历史辞书、受限参考数据和 OpenCC 的标识；这些数据结构尚未接入本版来源模型。
+`data/sources.json` 还登记了历史辞书、受限参考数据和 OpenCC 的标识；这些数据结构尚未全部接入本版来源模型。
 
 ### 界面归属分类
 
@@ -166,18 +170,53 @@ CC-CEDICT 和维基词典不会贡献 `md`。若两个来源给出同一普通�
 - `g`：OpenHakka 编辑质量等级；
 - `var`：OpenHakka 异形变体规则。
 
+## CharRecord 字段与来源
+
+`public/data/core_chars.json` 中的每个 `CharRecord` 都包含 `provenance`，用于记录该字记录逐字段的规范来源。`zs`/`es` 等旧显示标签仍保留作界面兼容快照，不能替代规范来源。
+
+| 字段 | 类型 | 含义与来源 |
+| --- | --- | --- |
+| `mc` / `mp` / `mcf` / `mce` | `string` / `string[]` / `string` / `Array<[string, string]>` | 广韵音韵地位、反切；来源见 `provenance.guangyun`（`hakkacl_cldf`） |
+| `r` | `Record<string, string[]>` | 按方言腔分组的读音；每个方言的来源见 `provenance.readings[slug]`（`huiyang` 为 `to_hakka`，其余核心腔为 `hakkacl_char_tables`） |
+| `zh` / `en` | `string?` | 字义；规范来源分别为 `provenance.zh` / `provenance.en` |
+| `ex` | `object?` | OpenHakka 例句；来源见 `provenance.ex` |
+| `zs` / `es` | `string?` | 旧式显示标签，是显示快照，不是规范来源字段 |
+| `rmc` | `Record<string, string[]>` | 与读音对齐的广韵位置；是 `r` 与 `hakkacl_cldf` 的派生对齐结果 |
+| `s` / `t` / `ts` / `v` | `string` / `string` / `string[]` / `string[]` | OpenCC 简繁显示形、异体候选等派生字段 |
+| `g` | `QualityGrade?` | OpenHakka 编辑质量等级，是派生字段 |
+| `cw` / `cws` | `string[]` / `Record<string, string>` | 组词交叉引用及其读音位置，由词条数据派生 |
+| `cwsrc` | `string[]` | 组词仓库来源标签；旧式粗粒度字段，不是规范来源字段 |
+| `pos` / `reg` | `string?` | 词性与区域标签；与对应字义同源 |
+| `provenance` | `CharProvenance` | 该字记录的规范来源对象 |
+
+```ts
+interface CharProvenance {
+  readings?: Record<string, SourceId>;
+  guangyun?: SourceId;
+  zh?: SourceId;
+  en?: SourceId;
+  ex?: SourceId;
+}
+```
+
+字记录来源约定：
+
+- `zh`/`en`/`ex`：A 级字义和 OpenHakka 例句来自 `openhakka_core_glossary`；B/C 级字义按构建结果使用 `wiktionary_zh`、`wiktionary_en` 或 `cc_cedict`。
+- `readings`：每个有读音的方言都必须有一个规范来源；键集合必须与 `r` 一致。
+- `guangyun`：存在 `mc`/`mp`/`mcf`/`mce` 时指向 `hakkacl_cldf`。
+- `rmc`、`s`、`t`、`ts`、`v`、`g`、`cw`、`cws` 属于派生字段；`zs`/`es`/`cwsrc` 是显示或旧式标签，不进入规范来源判定。
+
 ## 合并与校验规则
 
 1. 一个 `SourcedValue` 保留提供该值的全部来源；合并相同值时应向 `sources` 追加新来源。
 2. 所有来源标识在构建时对照 `data/sources.json` 校验。
 3. 构建逐一校验生成的 `WordRecord`：词头来源、每一条读音、释义和例句的来源，以及每一个 `md`/`syn` 条目都必须有有效来源；缺失即构建失败。
-4. `src`、`license`、`s`、`ps` 因现有界面兼容而保留，是显示快照，不是规范标识。
-5. `search_*`、`md_pipe` 和 SEO 预览是词条分片的派生索引，不作为来源记录。
+4. 构建也逐一校验 `CharRecord`：有 `zh`/`en`/`ex` 时必须提供对应来源；`r` 的方言键必须与 `provenance.readings` 的键一致；有广韵字段时必须关联 `provenance.guangyun`；所有来源 ID 必须已在 `data/sources.json` 登记。
+5. `src`、`license`、`zs`、`es`、`s`、`ps` 因现有界面兼容而保留，是显示快照，不是规范标识。
+6. `search_*`、`md_pipe` 和 SEO 预览是词条分片的派生索引，不作为来源记录。
 
-## v1 覆盖范围
+## v2 覆盖范围
 
-本版覆盖 `WordRecord` 及其来源。字记录、CLDF 读音、教育部/客委会隔离原文、历史辞书分片
-和其他数据文件仍使用原有结构及许可隔离，不在 `provenanceSchemaVersion = 1` 的范围内，
-后续应分别迁移。字记录没有逐字段的规范来源字段，字页仍从 `zs`/`es` 等显示标签推断来源；
-界面使用 `sourceIdFromLegacyLabel` 将已知标签映射到规范 `SourceId` 后再显示来源按钮，
-这并不代表字记录已纳入 v1 provenance。
+本版覆盖 `WordRecord` 与 `CharRecord` 及其来源。CLDF 方言读音分片、教育部/客委会隔离原文、
+历史辞书分片和其他数据文件仍使用原有结构及许可隔离，不在 `provenanceSchemaVersion = 2`
+的范围内，后续应分别迁移。

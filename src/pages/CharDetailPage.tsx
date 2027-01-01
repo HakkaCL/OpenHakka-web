@@ -31,7 +31,6 @@ import {
 import type { MapColorMode } from "../engine/mapGrouping";
 import { searchClient } from "../engine/searchClient";
 import {
-  sourceIdFromLegacyLabel,
   uniqueSources,
   type SourceInfoSelection,
 } from "../engine/sourceRegistry";
@@ -82,7 +81,7 @@ interface Props {
 
 type SubgroupFilter = "all" | "core" | "yuetai" | "tingzhou" | "taiwan" | "island" | "hist" | "she";
 
-/** Char records still expose display source labels; the UI resolves them before showing controls. */
+/** UI gloss assembled from CharRecord fields, carrying the canonical source from provenance. */
 type CharGlossSource = GlossSource & { sourceId?: SourceId };
 
 interface GroupedVariety {
@@ -454,13 +453,15 @@ export function CharDetailPage(props: Props) {
 
   const charGlosses: CharGlossSource[] = useMemo(() => {
     if (!rec || (!rec.zh && !rec.en)) return [];
+    const zhSource = rec.provenance.zh;
+    const enSource = rec.provenance.en;
     if (rec.g === "A") {
       return [
         {
           grade: "A",
           src: "OpenHakka 詞義庫",
           license: "CC BY 4.0",
-          sourceId: sourceIdFromLegacyLabel("OpenHakka 詞義庫") ?? undefined,
+          sourceId: zhSource ?? enSource,
           zh: rec.zh,
           en: rec.en,
           pos: rec.pos,
@@ -471,12 +472,12 @@ export function CharDetailPage(props: Props) {
     const items: CharGlossSource[] = [];
     const zhSrc = rec.zh ? (rec.zs || "維基詞典（中文）") : "";
     const enSrc = rec.en ? (rec.es || "CC-CEDICT") : "";
-    if (zhSrc && enSrc && zhSrc === enSrc) {
+    if (zhSrc && enSrc && zhSrc === enSrc && zhSource === enSource) {
       items.push({
         grade: rec.g === "B" ? "B" : "C",
         src: zhSrc,
         license: "CC BY-SA 4.0",
-        sourceId: sourceIdFromLegacyLabel(zhSrc) ?? undefined,
+        sourceId: zhSource,
         zh: rec.zh,
         en: rec.en,
         pos: rec.pos,
@@ -488,7 +489,7 @@ export function CharDetailPage(props: Props) {
           grade: zhSrc === "維基詞典（客語）" ? "B" : "C",
           src: zhSrc,
           license: "CC BY-SA 4.0",
-          sourceId: sourceIdFromLegacyLabel(zhSrc) ?? undefined,
+          sourceId: zhSource,
           zh: rec.zh,
           pos: rec.pos,
           reg: rec.reg,
@@ -499,7 +500,7 @@ export function CharDetailPage(props: Props) {
           grade: enSrc === "Wiktionary (Hakka)" ? "B" : "C",
           src: enSrc,
           license: "CC BY-SA 4.0",
-          sourceId: sourceIdFromLegacyLabel(enSrc) ?? undefined,
+          sourceId: enSource,
           en: rec.en,
           pos: rec.pos,
           reg: rec.reg,
@@ -507,7 +508,7 @@ export function CharDetailPage(props: Props) {
       }
     }
     return items;
-  }, [rec?.g, rec?.zh, rec?.zs, rec?.en, rec?.es, rec?.pos, rec?.reg]);
+  }, [rec?.g, rec?.zh, rec?.zs, rec?.en, rec?.es, rec?.pos, rec?.reg, rec?.provenance]);
 
   const { primaryGlosses, secondaryGlosses, isEnOnlyView } =
     resolveGlossLayers({

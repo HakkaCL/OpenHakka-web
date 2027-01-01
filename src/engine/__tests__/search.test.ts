@@ -13,9 +13,25 @@ const SAMPLE_WORDS: SearchRow[] = [
 ];
 
 const SAMPLE_CHARS: Record<string, CharRecord> = {
-  𠊎: { r: { huiyang: ["ngai2"] }, g: "A", zh: "我", en: "I; me" },
-  發: { r: { huiyang: ["fad7", "bod7"] }, s: "发", g: "C", en: "to issue; send" },
-  发: { t: "發" },
+  𠊎: {
+    r: { huiyang: ["ngai2"] },
+    g: "A",
+    zh: "我",
+    en: "I; me",
+    provenance: {
+      readings: { huiyang: "to_hakka" },
+      zh: "openhakka_core_glossary",
+      en: "openhakka_core_glossary",
+    },
+  },
+  發: {
+    r: { huiyang: ["fad7", "bod7"] },
+    s: "发",
+    g: "C",
+    en: "to issue; send",
+    provenance: { readings: { huiyang: "to_hakka" }, en: "wiktionary_en" },
+  },
+  发: { t: "發", provenance: {} },
 };
 
 const ST: Record<string, string> = { 发: "發", 转: "轉", 饭: "飯" };
@@ -227,6 +243,15 @@ describe("SearchIndex incremental indexing and helpers", () => {
         g: "B",
         zh: "腦袋",
         en: "head",
+        provenance: {
+          readings: {
+            huiyang: "to_hakka",
+            "shenzhen-baoan": "hakkacl_char_tables",
+            xingning: "hakkacl_char_tables",
+          },
+          zh: "wiktionary_zh",
+          en: "wiktionary_en",
+        },
       },
     };
 
@@ -325,13 +350,20 @@ describe("SearchIndex incremental indexing and helpers", () => {
 
   it("computes batch char readings and exact dialect homophones in memory", () => {
     const homChars: Record<string, CharRecord> = {
-      發: { r: { huiyang: ["fad7", "bod7"], meixian: ["bod7"] }, g: "C", cw: ["發夢", "發燒"] },
-      髮: { r: { huiyang: ["fad7"] }, g: "B", cw: ["頭那毛"] },
-      闊: { r: { huiyang: ["fad7"] }, g: "C" },
-      沷: { r: { huiyang: ["fad7"] }, g: "C" },
-      𠊎: { r: { huiyang: ["ngai2"] }, g: "A", cw: ["𠊎兜"] },
-      崖: { r: { huiyang: ["ngai2"] }, g: "B" },
-      厓: { r: { huiyang: ["ngai2"] }, g: "C" },
+      發: {
+        r: { huiyang: ["fad7", "bod7"], meixian: ["bod7"] },
+        g: "C",
+        cw: ["發夢", "發燒"],
+        provenance: {
+          readings: { huiyang: "to_hakka", meixian: "hakkacl_char_tables" },
+        },
+      },
+      髮: { r: { huiyang: ["fad7"] }, g: "B", cw: ["頭那毛"], provenance: { readings: { huiyang: "to_hakka" } } },
+      闊: { r: { huiyang: ["fad7"] }, g: "C", provenance: { readings: { huiyang: "to_hakka" } } },
+      沷: { r: { huiyang: ["fad7"] }, g: "C", provenance: { readings: { huiyang: "to_hakka" } } },
+      𠊎: { r: { huiyang: ["ngai2"] }, g: "A", cw: ["𠊎兜"], provenance: { readings: { huiyang: "to_hakka" } } },
+      崖: { r: { huiyang: ["ngai2"] }, g: "B", provenance: { readings: { huiyang: "to_hakka" } } },
+      厓: { r: { huiyang: ["ngai2"] }, g: "C", provenance: { readings: { huiyang: "to_hakka" } } },
     };
 
     const idx = new SearchIndex();

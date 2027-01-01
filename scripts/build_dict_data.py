@@ -74,7 +74,7 @@ if SOURCE_REGISTRY.get("schemaVersion") != 1:
         f"Unsupported source registry schemaVersion: {SOURCE_REGISTRY.get('schemaVersion')!r}"
     )
 SOURCE_IDS = frozenset(SOURCE_REGISTRY["sources"])
-PROVENANCE_SCHEMA_VERSION = 1
+PROVENANCE_SCHEMA_VERSION = 2
 
 SID_CORE_GLOSSARY = "openhakka_core_glossary"
 SID_PAN_GLOSSARY = "openhakka_pan_glossary"
@@ -84,11 +84,17 @@ SID_WIKT_EN = "wiktionary_en"
 SID_CC_CEDICT = "cc_cedict"
 SID_WIKIPEDIA_HAK = "wikipedia_hak"
 SID_TO_HAKKA = "to_hakka"
+SID_CHAR_TABLES = "hakkacl_char_tables"
 SID_WORD_TABLES = "hakkacl_word_tables"
+SID_CLDF = "hakkacl_cldf"
 WORD_TABLE_SOURCE_IDS = {
     "to-hakka": SID_TO_HAKKA,
-    "char": "hakkacl_char_tables",
+    "char": SID_CHAR_TABLES,
     "word": SID_WORD_TABLES,
+}
+CHAR_SOURCE_IDS = {
+    "to-hakka": SID_TO_HAKKA,
+    "char": SID_CHAR_TABLES,
 }
 
 # Pin the core HakkaCL pronunciation sources to release tags so a citation can
@@ -189,6 +195,41 @@ def _validate_word_provenance(record: dict[str, object]) -> None:
                 raise ValueError(f"{record.get('w')!r}: {field} item lacks sources")
             for source_id in sources:
                 _require_source_id(str(source_id))
+
+
+def _validate_char_provenance(char: str, record: dict[str, object]) -> None:
+    """Validate that every sourced character field points at a registered source."""
+    provenance = record.get("provenance")
+    if not isinstance(provenance, dict):
+        raise ValueError(f"{char!r}: missing provenance object")
+
+    for field in ("zh", "en", "ex", "guangyun"):
+        if field in provenance:
+            _require_source_id(str(provenance[field]))
+
+    for field in ("zh", "en", "ex"):
+        if bool(record.get(field)) != (field in provenance):
+            raise ValueError(f"{char!r}: {field} provenance does not match content")
+
+    has_guangyun = any(field in record for field in ("mc", "mp", "mcf", "mce"))
+    if has_guangyun != ("guangyun" in provenance):
+        raise ValueError(f"{char!r}: guangyun provenance does not match content")
+
+    readings = record.get("r")
+    if readings is None:
+        if "readings" in provenance:
+            raise ValueError(f"{char!r}: readings provenance without readings")
+        return
+    if not isinstance(readings, dict):
+        raise ValueError(f"{char!r}: readings must be an object")
+
+    reading_sources = provenance.get("readings")
+    if not isinstance(reading_sources, dict):
+        raise ValueError(f"{char!r}: missing readings provenance")
+    if set(reading_sources) != set(readings):
+        raise ValueError(f"{char!r}: readings provenance does not match r")
+    for source_id in reading_sources.values():
+        _require_source_id(str(source_id))
 
 
 def _load_opencc_table(name: str) -> dict[str, str]:
@@ -1739,6 +1780,7 @@ def main(argv: list[str] | None = None) -> None:
     # 3. Load all 10+1 core char & word tables
     dialect_slug_to_idx = {str(d["slug"]): i for i, d in enumerate(CORE_DIALECTS)}
     chars_data: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    chars_reading_sources: dict[str, dict[str, str]] = defaultdict(dict)
     chars_meta: dict[str, dict[str, object]] = {}
     words_readings: dict[str, dict[str, list[dict[str, str]]]] = defaultdict(lambda: defaultdict(list))
     word_repo_sources: dict[str, set[str]] = defaultdict(set)
@@ -1760,6 +1802,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         c_rows = read_tsv_rows(c_path)
         ck = next(iter(c_rows[0].keys()))
+        c_source_id = _require_source_id(CHAR_SOURCE_IDS[c_repo_key])
         ann_c: dict[str, list[str]] = defaultdict(list)
         ann_t: dict[str, str] = {}
         seen_c: set[str] = set()
@@ -1774,6 +1817,7 @@ def main(argv: list[str] | None = None) -> None:
             if len(ch) != 1:
                 continue
             seen_c.add(ch)
+            chars_reading_sources[ch][slug] = c_source_id
             if kp not in chars_data[ch][slug]:
                 chars_data[ch][slug].append(kp)
             if kp not in ann_c[ch]:
@@ -2464,11 +2508,15 @@ def main(argv: list[str] | None = None) -> None:
         w_entry = wikt.get(ch)
         c_entry = cedict.get(ch)
         rec: dict[str, object] = {}
+        char_provenance: dict[str, object] = {}
         if meta.get("mc"):
             rec["mc"] = meta["mc"]
             rec["mp"] = meta["mcParts"]
         if readings:
             rec["r"] = readings
+            char_provenance["readings"] = {
+                slug: chars_reading_sources[ch][slug] for slug in readings
+            }
             reading_mc: dict[str, list[str]] = {}
             for slug, hpps in readings.items():
                 forms_for_char = cldf_form_mc.get(slug, {}).get(ch)
@@ -2499,6 +2547,8 @@ def main(argv: list[str] | None = None) -> None:
             ]
             if extras:
                 rec["mce"] = extras
+        if any(field in rec for field in ("mc", "mp", "mcf", "mce")):
+            char_provenance["guangyun"] = SID_CLDF
         # A pure variant (眞/峯/麪) is neither a Simplified nor a Traditional
         # standard form; keep it out of 簡/繁 and expose it through 異體 instead.
         if not is_orthographic_variant(ch, cedict_pure_variants):
@@ -2539,6 +2589,12 @@ def main(argv: list[str] | None = None) -> None:
                     if v
                 }
                 rec["ex"] = ex_obj
+            if rec.get("zh"):
+                char_provenance["zh"] = SID_CORE_GLOSSARY
+            if rec.get("en"):
+                char_provenance["en"] = SID_CORE_GLOSSARY
+            if rec.get("ex"):
+                char_provenance["ex"] = SID_CORE_GLOSSARY
         else:
             if zh_entry and zh_entry["hak"]:
                 rec["g"] = "B"
@@ -2547,18 +2603,26 @@ def main(argv: list[str] | None = None) -> None:
             elif zh_entry and zh_entry["gen"]:
                 rec["zh"] = "；".join(zh_entry["gen"][:2])[:70]  # type: ignore[index]
                 rec["zs"] = "維基詞典（中文）"
+            if rec.get("zh"):
+                char_provenance["zh"] = SID_WIKT_ZH
+            en_source = ""
             if w_entry and w_entry["hak"]:
                 rec.setdefault("g", "B")
                 rec["en"] = "; ".join(w_entry["hak"][:3])  # type: ignore[index]
                 rec["es"] = "Wiktionary (Hakka)"
+                en_source = SID_WIKT_EN
             elif c_entry:
                 rec.setdefault("g", "C")
                 rec["en"] = "; ".join(c_entry["en"][:3])  # type: ignore[index]
                 rec["es"] = "CC-CEDICT"
+                en_source = SID_CC_CEDICT
             elif w_entry and w_entry["gen"]:
                 rec.setdefault("g", "C")
                 rec["en"] = "; ".join(w_entry["gen"][:3])  # type: ignore[index]
                 rec["es"] = "Wiktionary (Chinese)"
+                en_source = SID_WIKT_EN
+            if rec.get("en") and en_source:
+                char_provenance["en"] = en_source
             if rec.get("zh") and "g" not in rec:
                 rec["g"] = "C"
         comps = char_compounds.get(ch)
@@ -2592,6 +2656,8 @@ def main(argv: list[str] | None = None) -> None:
                         cws_map[slug] = "|".join(syls_for_slug)
                 if cws_map:
                     rec["cws"] = cws_map
+        rec["provenance"] = char_provenance
+        _validate_char_provenance(ch, rec)
         core_chars_out[ch] = rec
 
     # 9. Write all static JSON outputs

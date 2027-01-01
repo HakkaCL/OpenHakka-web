@@ -5,6 +5,7 @@ from build_dict_data import (
     SOURCE_IDS,
     _add_sourced_value,
     _require_source_id,
+    _validate_char_provenance,
     _validate_word_provenance,
 )
 
@@ -86,6 +87,53 @@ class WordProvenanceValidationTest(unittest.TestCase):
         }
         with self.assertRaises(ValueError):
             _validate_word_provenance(record)
+
+
+class CharProvenanceValidationTest(unittest.TestCase):
+    def test_char_record_without_provenance_fails(self):
+        with self.assertRaises(ValueError):
+            _validate_char_provenance("例", {"r": {"huiyang": ["li5"]}})
+
+    def test_minimal_char_record_with_reading_and_gloss_sources_passes(self):
+        record: dict[str, object] = {
+            "r": {"huiyang": ["ngai2"]},
+            "zh": "我",
+            "en": "I; me",
+            "provenance": {
+                "readings": {"huiyang": "to_hakka"},
+                "zh": "openhakka_core_glossary",
+                "en": "openhakka_core_glossary",
+            },
+        }
+        _validate_char_provenance("𠊎", record)
+
+    def test_guangyun_source_is_required_when_meta_is_present(self):
+        record: dict[str, object] = {
+            "mc": "云合三B支平",
+            "provenance": {"guangyun": "hakkacl_cldf"},
+        }
+        _validate_char_provenance("云", record)
+        with self.assertRaises(ValueError):
+            _validate_char_provenance("云", {"mc": "云合三B支平", "provenance": {}})
+
+    def test_char_gloss_source_is_required(self):
+        record: dict[str, object] = {
+            "zh": "例子",
+            "provenance": {"readings": {"huiyang": "to_hakka"}},
+        }
+        with self.assertRaises(ValueError):
+            _validate_char_provenance("例", record)
+
+    def test_char_reading_sources_must_match_readings(self):
+        record: dict[str, object] = {
+            "r": {"huiyang": ["li5"]},
+            "provenance": {"readings": {"meixian": "hakkacl_char_tables"}},
+        }
+        with self.assertRaises(ValueError):
+            _validate_char_provenance("例", record)
+        record["provenance"] = {"readings": {"huiyang": "not-a-source"}}
+        with self.assertRaises(ValueError):
+            _validate_char_provenance("例", record)
 
 
 if __name__ == "__main__":

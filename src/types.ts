@@ -152,6 +152,20 @@ export interface CharRecord {
   cwsrc?: string[];
   /** Per-dialect pipe-separated syllable of this char inside each `cw` compound (polyphonic chars only) */
   cws?: Record<string, string>;
+  /** Canonical data-source attribution for the generated character record. */
+  provenance: CharProvenance;
+}
+
+export interface CharProvenance {
+  /** Source for each dialect's readings in `r`, keyed by dialect slug. */
+  readings?: Record<string, SourceId>;
+  /** Source for the Guangyun fields `mc`/`mp`/`mcf`/`mce`. */
+  guangyun?: SourceId;
+  /** Canonical sources for the displayed gloss text. */
+  zh?: SourceId;
+  en?: SourceId;
+  /** Canonical source for the `ex` example, when present. */
+  ex?: SourceId;
 }
 
 export interface WordDialectReading {

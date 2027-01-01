@@ -4,7 +4,6 @@ import {
   hasThirdPartySources,
   isOwnSource,
   isThirdPartySource,
-  sourceIdFromLegacyLabel,
   uniqueSources,
 } from "../sourceRegistry";
 
@@ -52,16 +51,4 @@ describe("source registry ownership and details", () => {
     expect(syndict.url).toBe("https://doi.org/10.5281/zenodo.24754884");
   });
 
-  it("maps legacy character-record labels to canonical source IDs", () => {
-    expect(sourceIdFromLegacyLabel("OpenHakka 詞義庫")).toBe("openhakka_core_glossary");
-    expect(sourceIdFromLegacyLabel("維基詞典（中文）")).toBe("wiktionary_zh");
-    expect(sourceIdFromLegacyLabel("維基詞典（客語）")).toBe("wiktionary_zh");
-    expect(sourceIdFromLegacyLabel("Wiktionary (Chinese)")).toBe("wiktionary_en");
-    expect(sourceIdFromLegacyLabel("Wiktionary (Hakka)")).toBe("wiktionary_en");
-    expect(sourceIdFromLegacyLabel("CC-CEDICT")).toBe("cc_cedict");
-    expect(sourceIdFromLegacyLabel("梅惠客家話詞表")).toBe("syndict2026meihui");
-    expect(sourceIdFromLegacyLabel("客家語維基百科")).toBe("wikipedia_hak");
-    expect(sourceIdFromLegacyLabel("")).toBeNull();
-    expect(sourceIdFromLegacyLabel("unknown source")).toBeNull();
-  });
 });
