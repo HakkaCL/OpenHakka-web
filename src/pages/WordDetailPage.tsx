@@ -304,7 +304,6 @@ export function WordDetailPage(props: Props) {
         isBookmarked={props.isBookmarked}
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(fallbackTitle)}
-        imeHref="https://ime.hakkacl.org"
         onOpenCite={() => setCiteOpen(true)}
         reportLabel={hasVerbatim ? t.reportEntry : locale === "en" ? "Contribute word" : locale === "zh-Hans" ? "贡献新词" : "貢獻新詞"}
         onReport={() =>
@@ -1004,7 +1003,6 @@ export function WordDetailPage(props: Props) {
       isBookmarked={props.isBookmarked}
       onToggleBookmark={props.onToggleBookmark}
       onSendToAnnotator={() => props.sendToAnnotator(record.ex?.[0]?.hak || record.w)}
-      imeHref="https://ime.hakkacl.org"
       onOpenCite={() => setCiteOpen(true)}
       reportLabel={t.reportEntry}
       onReport={openCorrection}
@@ -1057,7 +1055,6 @@ export function WordDetailPage(props: Props) {
         isBookmarked={props.isBookmarked}
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(record.ex?.[0]?.hak || record.w)}
-        imeHref="https://ime.hakkacl.org"
         onOpenCite={() => setCiteOpen(true)}
         reportLabel={t.reportEntry}
         onReport={openCorrection}

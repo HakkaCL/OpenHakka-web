@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Bookmark, BookMarked, Check, Copy, ExternalLink, Flag, Type } from "lucide-react";
+import { Bookmark, BookMarked, Check, Copy, Flag, Type } from "lucide-react";
 import type { DialectMeta, Locale, NotationMode } from "../types";
 import { formatDialectName, formatShortDialectTag } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
@@ -17,7 +17,6 @@ export interface EntryLayoutProps {
   isBookmarked: boolean;
   onToggleBookmark: () => void;
   onSendToAnnotator?: () => void;
-  imeHref?: string;
   onOpenCite: () => void;
   reportLabel: string;
   onReport: () => void;
@@ -82,18 +81,6 @@ export function EntryLayout(props: EntryLayoutProps) {
                 <Type className="h-3.5 w-3.5 text-ink-muted" />
                 {t.openInAnnotator}
               </button>
-            )}
-
-            {props.imeHref && (
-              <a
-                href={props.imeHref}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 transition-colors hover:text-ink"
-              >
-                <ExternalLink className="h-3.5 w-3.5 text-ink-muted" />
-                {t.tryInIme}
-              </a>
             )}
 
             <button
@@ -167,7 +154,6 @@ export interface EntryMastheadProps {
   isBookmarked: boolean;
   onToggleBookmark: () => void;
   onSendToAnnotator?: () => void;
-  imeHref?: string;
   onOpenCite: () => void;
   reportLabel: string;
   onReport: () => void;
@@ -365,17 +351,6 @@ export function EntryMasthead(props: EntryMastheadProps) {
             <Type className="h-3.5 w-3.5" />
             {t.openInAnnotator}
           </button>
-        )}
-        {props.imeHref && (
-          <a
-            href={props.imeHref}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-1 hover:text-ink"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            {t.tryInIme}
-          </a>
         )}
         <button
           type="button"

@@ -90,7 +90,6 @@ export interface Messages {
   charsBreakdown: string;
   dialectMatrixTitle: string;
   examplesTitle: string;
-  tryInIme: string;
   openInAnnotator: string;
   citeEntry: string;
   copied: string;
@@ -226,7 +225,6 @@ const ZH_HANT: Messages = {
   charsBreakdown: "單字",
   dialectMatrixTitle: "各腔讀音",
   examplesTitle: "例句",
-  tryInIme: "輸入法",
   openInAnnotator: "注音排版",
   citeEntry: "引用",
   copied: "已複製",
@@ -361,7 +359,6 @@ const ZH_HANS: Messages = {
   charsBreakdown: "单字",
   dialectMatrixTitle: "各腔读音",
   examplesTitle: "例句",
-  tryInIme: "输入法",
   openInAnnotator: "注音排版",
   citeEntry: "引用",
   copied: "已复制",
@@ -497,7 +494,6 @@ const EN: Messages = {
   charsBreakdown: "Characters",
   dialectMatrixTitle: "Pronunciation",
   examplesTitle: "Examples",
-  tryInIme: "Web IME",
   openInAnnotator: "Typesetter",
   citeEntry: "Cite",
   copied: "Copied",

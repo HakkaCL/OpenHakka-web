@@ -1386,7 +1386,6 @@ export function CharDetailPage(props: Props) {
         isBookmarked={props.isBookmarked}
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(props.char)}
-        imeHref="https://ime.hakkacl.org"
         onOpenCite={() => setCiteOpen(true)}
         reportLabel={l("貢獻讀音", "贡献读音", "Contribute reading")}
         onReport={openContributeReading}
@@ -1430,7 +1429,6 @@ export function CharDetailPage(props: Props) {
       isBookmarked={props.isBookmarked}
       onToggleBookmark={props.onToggleBookmark}
       onSendToAnnotator={() => props.sendToAnnotator(rec?.ex?.hak || props.char)}
-      imeHref="https://ime.hakkacl.org"
       onOpenCite={() => setCiteOpen(true)}
       reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
       onReport={openContributeReading}
@@ -1462,7 +1460,6 @@ export function CharDetailPage(props: Props) {
         isBookmarked={props.isBookmarked}
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(rec?.ex?.hak || props.char)}
-        imeHref="https://ime.hakkacl.org"
         onOpenCite={() => setCiteOpen(true)}
         reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
         onReport={openContributeReading}
