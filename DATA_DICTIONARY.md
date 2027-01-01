@@ -43,7 +43,7 @@
 - **自有来源**：`openhakka_core_glossary`、`openhakka_pan_glossary`、`to_hakka`、`hakkacl_char_tables`、`hakkacl_word_tables`、`hakkacl_cldf`、`hakkacl_hist_dicts`。
 - **第三方来源**：其余登记来源，例如 `syndict2026meihui`、`wiktionary_zh`、`wiktionary_en`、`cc_cedict`、`wikipedia_hak` 等。
 
-为避免图标过密，界面按内容区显示来源按钮，不逐值重复：词头、参考音、方言读音表、例句区、普通话对应区、同义词区各最多一个；释义按可见的来源组显示；教育部、客委会原文和每部历史辞书各一个。只要该区含有第三方来源，就显示一个感叹号，点击后列出该区全部相关来源；仅含自有来源的内容区不显示图标。该归属规则由 `src/engine/sourceRegistry.ts` 统一维护。
+为避免图标过密，界面按内容区显示来源按钮，不逐值重复：词头、参考音、方言读音表、例句区、普通话对应区、同义词区各最多一个；主要释义按可见的来源组显示；“更多辞书参考”的折叠入口有一个汇总按钮，展开后每个来源条目各有一个按钮；教育部、客委会原文和每部历史辞书各一个。点击感叹号会列出对应的全部相关来源；仅含自有来源的内容区不显示图标。词条页和字页遵循同一规则，归属判断由 `src/engine/sourceRegistry.ts` 统一维护。
 
 ## WordRecord 字段
 
@@ -178,4 +178,6 @@ CC-CEDICT 和维基词典不会贡献 `md`。若两个来源给出同一普通�
 
 本版覆盖 `WordRecord` 及其来源。字记录、CLDF 读音、教育部/客委会隔离原文、历史辞书分片
 和其他数据文件仍使用原有结构及许可隔离，不在 `provenanceSchemaVersion = 1` 的范围内，
-后续应分别迁移。
+后续应分别迁移。字记录没有逐字段的规范来源字段，字页仍从 `zs`/`es` 等显示标签推断来源；
+界面使用 `sourceIdFromLegacyLabel` 将已知标签映射到规范 `SourceId` 后再显示来源按钮，
+这并不代表字记录已纳入 v1 provenance。

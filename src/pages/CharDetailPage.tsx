@@ -10,11 +10,14 @@ import type {
   Manifest,
   MoeEntry,
   NotationMode,
+  SourceId,
   Locale,
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
 import { useAnnounce } from "../engine/a11y";
 import { CiteModal } from "../components/CiteModal";
+import { SourceInfoButton } from "../components/SourceInfoButton";
+import { SourceInfoModal } from "../components/SourceInfoModal";
 import { resolveSourceAttribution } from "../engine/provenance";
 import { copyToClipboard } from "../engine/clipboard";
 import { AppLink } from "../components/AppLink";
@@ -27,6 +30,11 @@ import {
 } from "../engine/entryHelpers";
 import type { MapColorMode } from "../engine/mapGrouping";
 import { searchClient } from "../engine/searchClient";
+import {
+  sourceIdFromLegacyLabel,
+  uniqueSources,
+  type SourceInfoSelection,
+} from "../engine/sourceRegistry";
 import {
   formatFormTone,
   formatCldfReading,
@@ -73,6 +81,9 @@ interface Props {
 }
 
 type SubgroupFilter = "all" | "core" | "yuetai" | "tingzhou" | "taiwan" | "island" | "hist" | "she";
+
+/** Char records still expose display source labels; the UI resolves them before showing controls. */
+type CharGlossSource = GlossSource & { sourceId?: SourceId };
 
 interface GroupedVariety {
   lidx: number;
@@ -224,6 +235,7 @@ export function CharDetailPage(props: Props) {
   const [focusRequest, setFocusRequest] = useState<{ lidx: number; seq: number } | null>(null);
   const [highlightMc, setHighlightMc] = useState<string | null>(null);
   const [citeOpen, setCiteOpen] = useState(false);
+  const [sourceInfo, setSourceInfo] = useState<SourceInfoSelection | null>(null);
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -235,6 +247,7 @@ export function CharDetailPage(props: Props) {
   useEffect(() => {
     setHighlightMc(null);
     setCiteOpen(false);
+    setSourceInfo(null);
   }, [props.char]);
 
   const copyText = async (key: string, text: string) => {
@@ -439,7 +452,7 @@ export function CharDetailPage(props: Props) {
     props.manifest.dialects,
   ]);
 
-  const charGlosses: GlossSource[] = useMemo(() => {
+  const charGlosses: CharGlossSource[] = useMemo(() => {
     if (!rec || (!rec.zh && !rec.en)) return [];
     if (rec.g === "A") {
       return [
@@ -447,6 +460,7 @@ export function CharDetailPage(props: Props) {
           grade: "A",
           src: "OpenHakka 詞義庫",
           license: "CC BY 4.0",
+          sourceId: sourceIdFromLegacyLabel("OpenHakka 詞義庫") ?? undefined,
           zh: rec.zh,
           en: rec.en,
           pos: rec.pos,
@@ -454,7 +468,7 @@ export function CharDetailPage(props: Props) {
         },
       ];
     }
-    const items: GlossSource[] = [];
+    const items: CharGlossSource[] = [];
     const zhSrc = rec.zh ? (rec.zs || "維基詞典（中文）") : "";
     const enSrc = rec.en ? (rec.es || "CC-CEDICT") : "";
     if (zhSrc && enSrc && zhSrc === enSrc) {
@@ -462,6 +476,7 @@ export function CharDetailPage(props: Props) {
         grade: rec.g === "B" ? "B" : "C",
         src: zhSrc,
         license: "CC BY-SA 4.0",
+        sourceId: sourceIdFromLegacyLabel(zhSrc) ?? undefined,
         zh: rec.zh,
         en: rec.en,
         pos: rec.pos,
@@ -473,6 +488,7 @@ export function CharDetailPage(props: Props) {
           grade: zhSrc === "維基詞典（客語）" ? "B" : "C",
           src: zhSrc,
           license: "CC BY-SA 4.0",
+          sourceId: sourceIdFromLegacyLabel(zhSrc) ?? undefined,
           zh: rec.zh,
           pos: rec.pos,
           reg: rec.reg,
@@ -483,6 +499,7 @@ export function CharDetailPage(props: Props) {
           grade: enSrc === "Wiktionary (Hakka)" ? "B" : "C",
           src: enSrc,
           license: "CC BY-SA 4.0",
+          sourceId: sourceIdFromLegacyLabel(enSrc) ?? undefined,
           en: rec.en,
           pos: rec.pos,
           reg: rec.reg,
@@ -500,6 +517,10 @@ export function CharDetailPage(props: Props) {
       locale,
       preferVerbatimOverUnverified: true,
     });
+
+  const secondaryGlossSources = uniqueSources(
+    secondaryGlosses.flatMap((gloss) => (gloss.sourceId ? [gloss.sourceId] : [])),
+  );
 
   const compoundGroups = useMemo(() => {
     const cws = rec?.cw ?? [];
@@ -894,6 +915,7 @@ export function CharDetailPage(props: Props) {
   const primaryGroups: Array<{
     src: string;
     license: string;
+    sourceIds: SourceId[];
     items: typeof primaryGlosses;
   }> = [];
   for (const gl of primaryGlosses) {
@@ -902,8 +924,16 @@ export function CharDetailPage(props: Props) {
     );
     if (existing) {
       existing.items.push(gl);
+      if (gl.sourceId) {
+        existing.sourceIds = uniqueSources([...existing.sourceIds, gl.sourceId]);
+      }
     } else {
-      primaryGroups.push({ src: gl.src, license: gl.license, items: [gl] });
+      primaryGroups.push({
+        src: gl.src,
+        license: gl.license,
+        sourceIds: gl.sourceId ? [gl.sourceId] : [],
+        items: [gl],
+      });
     }
   }
 
@@ -923,7 +953,16 @@ export function CharDetailPage(props: Props) {
             return (
               <DictSourceBlock
                 key={`${group.src}-${group.license}-${gIdx}`}
-                title={srcAttr.label}
+                title={
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {srcAttr.label}
+                    <SourceInfoButton
+                      sources={group.sourceIds}
+                      context={l("釋義", "释义", "Gloss")}
+                      onOpen={setSourceInfo}
+                    />
+                  </span>
+                }
                 meta={meta}
                 separated={gIdx > 0}
               >
@@ -1130,18 +1169,25 @@ export function CharDetailPage(props: Props) {
 
           {secondaryGlosses.length > 0 && (
             <div className="border-t border-paper-border/60 pt-3">
-              <button
-                type="button"
-                onClick={() => setShowSecondary((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs text-ink-muted transition-colors hover:text-seal"
-              >
-                {showSecondary ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
-                <span>{t.otherRefsLabel(secondaryGlosses.length)}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSecondary((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs text-ink-muted transition-colors hover:text-seal"
+                >
+                  {showSecondary ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                  <span>{t.otherRefsLabel(secondaryGlosses.length)}</span>
+                </button>
+                <SourceInfoButton
+                  sources={secondaryGlossSources}
+                  context={l("釋義", "释义", "Gloss")}
+                  onOpen={setSourceInfo}
+                />
+              </div>
 
               {showSecondary && (
                 <div className="mt-3 space-y-3 pl-5 text-sm">
@@ -1152,6 +1198,11 @@ export function CharDetailPage(props: Props) {
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
                         <span className="font-medium text-ink-secondary">{secAttr.label}</span>
                         <span className="font-mono text-[11px]">{gl.license}</span>
+                        <SourceInfoButton
+                          sources={gl.sourceId ? [gl.sourceId] : []}
+                          context={l("釋義", "释义", "Gloss")}
+                          onOpen={setSourceInfo}
+                        />
                       </div>
                       {gl.zh && <p className="leading-relaxed text-ink-secondary">{gl.zh}</p>}
                       {gl.en && <p className="leading-relaxed text-ink-secondary/90">{gl.en}</p>}
@@ -1843,6 +1894,14 @@ export function CharDetailPage(props: Props) {
       open={citeOpen}
       onClose={() => setCiteOpen(false)}
       citationOpts={citationOpts}
+    />
+    <SourceInfoModal
+      selection={sourceInfo}
+      onClose={() => setSourceInfo(null)}
+      onOpenCite={() => {
+        setSourceInfo(null);
+        setCiteOpen(true);
+      }}
     />
     </>
   );

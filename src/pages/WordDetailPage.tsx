@@ -957,6 +957,11 @@ export function WordDetailPage(props: Props) {
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
                         <span className="font-medium text-ink-secondary">{secAttr.label}</span>
                         <span className="font-mono text-[11px]">{gl.license}</span>
+                        <SourceInfoButton
+                          sources={[gl.sourceId]}
+                          context={l("釋義", "释义", "Gloss")}
+                          onOpen={setSourceInfo}
+                        />
                         {gl.via && (
                           <span>
                             {locale === "en"
