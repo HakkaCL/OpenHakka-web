@@ -10,10 +10,10 @@
 
 ## Linguistic Data Sources
 1. **HakkaCL Curated Tables & Core Glossary ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))**
-   - [`HakkaCL/to-hakka`](https://github.com/HakkaCL/to-hakka) `v0.2.0` — Standard Huiyang lexicon (`惠陽標準_{chars,words}.tsv`); code MIT, bundled lexicon data CC BY 4.0
-   - [`HakkaCL/Hakka-Char-Tables`](https://github.com/HakkaCL/Hakka-Char-Tables) `v1.0.0` — 10 core Hakka character tables (incl. `惠陽1987` & `惠陽淡水` archived separately)
-   - [`HakkaCL/Hakka-Word-Tables`](https://github.com/HakkaCL/Hakka-Word-Tables) `v1.0.0` — 9 core fieldwork word tables
-   - [`HakkaCL/Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) `v0.1.4` — CLDF 1.2 comparative dataset across 231 Hakka & She varieties (1860–2024) and Middle Chinese positions
+   - [`HakkaCL/to-hakka`](https://github.com/HakkaCL/to-hakka) `v0.2.1` — Standard Huiyang lexicon (`惠陽標準_{chars,words}.tsv`); code MIT, bundled lexicon data CC BY 4.0
+   - [`HakkaCL/Hakka-Char-Tables`](https://github.com/HakkaCL/Hakka-Char-Tables) `v1.0.1` — 10 core Hakka character tables (incl. `惠陽1987` & `惠陽淡水` archived separately)
+   - [`HakkaCL/Hakka-Word-Tables`](https://github.com/HakkaCL/Hakka-Word-Tables) `v1.0.1` — 9 core fieldwork word tables
+   - [`HakkaCL/Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) `v0.1.5` — CLDF 1.2 comparative dataset across 231 Hakka & She varieties (1860–2024) and Middle Chinese positions
    - Character-page readings retain the per-form CLDF form ID as their stable identity. The old core `r`/`rmc` arrays remain for search compatibility only and are no longer the source of character-page reading tables or mastheads.
    - `data/glossary/core_hakka_glossary.tsv` & `data/glossary/panhakka_original_glossary.tsv` — OpenHakka glossary library entries and synsets (unified as `OpenHakka 詞義庫`)
 2. **Third-Party Open Pronunciation Databases ([MIT License](https://opensource.org/license/mit))**

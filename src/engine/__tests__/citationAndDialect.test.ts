@@ -131,9 +131,9 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       accessedAt: "2027-01-01",
       releases: {
         cldf: "v0.1.5",
-        toHakka: "v0.2.0",
-        charTables: "v1.0.0",
-        wordTables: "v1.0.0",
+        toHakka: "v0.2.1",
+        charTables: "v1.0.1",
+        wordTables: "v1.0.1",
       },
       sources: {
         hasCoreRecord: true,
@@ -157,12 +157,12 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       const charTables = items.find((item) => item.id === "hakkacl_char_tables");
       const wordTables = items.find((item) => item.id === "hakkacl_word_tables");
       const cldf = items.find((item) => item.id === "hakkacl_cldf");
-      expect(toHakka?.text).toMatch(fmt === "bibtex" ? /version = \{0\.2\.0\}/ : /Version 0\.2\.0/);
+      expect(toHakka?.text).toMatch(fmt === "bibtex" ? /version = \{0\.2\.1\}/ : /Version 0\.2\.1/);
       expect(charTables?.text).toMatch(
-        fmt === "bibtex" ? /version = \{1\.0\.0\}/ : /Version 1\.0\.0/,
+        fmt === "bibtex" ? /version = \{1\.0\.1\}/ : /Version 1\.0\.1/,
       );
       expect(wordTables?.text).toMatch(
-        fmt === "bibtex" ? /version = \{1\.0\.0\}/ : /Version 1\.0\.0/,
+        fmt === "bibtex" ? /version = \{1\.0\.1\}/ : /Version 1\.0\.1/,
       );
       expect(cldf?.text).toMatch(fmt === "bibtex" ? /version = \{0\.1\.5\}/ : /Version 0\.1\.5/);
     }

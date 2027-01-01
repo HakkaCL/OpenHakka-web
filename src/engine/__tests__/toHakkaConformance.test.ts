@@ -26,8 +26,8 @@ const vectors = JSON.parse(
   readFileSync(new URL("./fixtures/to_hakka_g2p_vectors.json", import.meta.url), "utf8"),
 ) as { cases: G2PVectorCase[] };
 
-describe("to-hakka v0.2.0 runtime integration & conformance", () => {
-  it("bundles the complete to-hakka v0.2.0 Huiyang runtime lexicon and clean simpTrad bridge", () => {
+describe("to-hakka v0.2.1 runtime integration & conformance", () => {
+  it("bundles the complete to-hakka v0.2.1 Huiyang runtime lexicon and clean simpTrad bridge", () => {
     expect(Object.keys(lex.chars).length).toBe(9608);
     expect(Object.keys(lex.words).length).toBe(28184);
     expect(Object.keys(lex.charTags).length).toBe(23);

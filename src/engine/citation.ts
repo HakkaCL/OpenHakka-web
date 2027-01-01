@@ -70,10 +70,10 @@ interface UpstreamSourceDef {
 }
 
 const DEFAULT_CITATION_RELEASES: Required<CitationReleases> = {
-  cldf: "v0.1.4",
-  toHakka: "v0.2.0",
-  charTables: "v1.0.0",
-  wordTables: "v1.0.0",
+  cldf: "v0.1.5",
+  toHakka: "v0.2.1",
+  charTables: "v1.0.1",
+  wordTables: "v1.0.1",
   histDicts: "snapshot-2027.01.01",
   histDictsVersions: {
     rey1926: "0.5.0",
@@ -237,14 +237,14 @@ function makeToHakkaDef(release: string): UpstreamSourceDef {
       ["author", "{HakkaCL contributors}"],
       ["title", title],
       ["version", version],
-      ["year", "2026"],
+      ["year", "2027"],
       ["url", "https://github.com/HakkaCL/to-hakka"],
     ],
     bibNote: "Data CC BY 4.0; code MIT; upstream data sources are listed in NOTICE.md",
-    apa: `HakkaCL contributors. (2026). ${title} (Version ${version}) [Data set]. GitHub. https://github.com/HakkaCL/to-hakka`,
-    mla: `HakkaCL contributors. "${title}." Version ${version}, GitHub, 2026, https://github.com/HakkaCL/to-hakka.`,
-    lsa: `HakkaCL contributors. 2026. ${title} (Version ${version}). https://github.com/HakkaCL/to-hakka.`,
-    gbt7714: `HakkaCL Contributors. ${title} (Version ${version})[DS/OL]. GitHub, 2026. https://github.com/HakkaCL/to-hakka.`,
+    apa: `HakkaCL contributors. (2027). ${title} (Version ${version}) [Data set]. GitHub. https://github.com/HakkaCL/to-hakka`,
+    mla: `HakkaCL contributors. "${title}." Version ${version}, GitHub, 2027, https://github.com/HakkaCL/to-hakka.`,
+    lsa: `HakkaCL contributors. 2027. ${title} (Version ${version}). https://github.com/HakkaCL/to-hakka.`,
+    gbt7714: `HakkaCL Contributors. ${title} (Version ${version})[DS/OL]. GitHub, 2027. https://github.com/HakkaCL/to-hakka.`,
   };
 }
 

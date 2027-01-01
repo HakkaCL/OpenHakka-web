@@ -40,7 +40,7 @@ describe("shipped CLDF character forms", () => {
       cldfRelease?: string;
       cldfVarieties: Array<{ id: string; toneValues?: Record<string, string> }>;
     };
-    expect(manifest.cldfRelease).toBe("v0.1.4");
+    expect(manifest.cldfRelease).toBe("v0.1.5");
     const huiyang = manifest.cldfVarieties.find((variety) => variety.id === "huiyang");
     expect(huiyang?.toneValues?.["1"]).toBe("44");
     expect(huiyang?.toneValues?.["5"]).toBe("53");

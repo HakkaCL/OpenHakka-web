@@ -59,10 +59,10 @@ WIKI_LOCAL_FALLBACK = (
 UA = "OpenHakka-DictBuilder/0.1 (https://github.com/HakkaCL/OpenHakka-web)"
 NUM_BUCKETS = 256
 OPENCC_DIR = ROOT / "scripts" / "vendor" / "opencc"
-CLDF_RELEASE_TAG = "v0.1.4"
-TO_HAKKA_RELEASE_TAG = "v0.2.0"
-CHAR_TABLES_RELEASE_TAG = "v1.0.0"
-WORD_TABLES_RELEASE_TAG = "v1.0.0"
+CLDF_RELEASE_TAG = "v0.1.5"
+TO_HAKKA_RELEASE_TAG = "v0.2.1"
+CHAR_TABLES_RELEASE_TAG = "v1.0.1"
+WORD_TABLES_RELEASE_TAG = "v1.0.1"
 # Hakka-Historical-Dicts publishes date snapshots; this snapshot contains
 # rey1926 v0.5.0 and maciver1926 v0.4.0.
 HIST_DICTS_RELEASE_TAG = "snapshot-2027.01.01"
@@ -1534,10 +1534,10 @@ def main(argv: list[str] | None = None) -> None:
             old.unlink()
     REVIEW_OUT_TSV.parent.mkdir(parents=True, exist_ok=True)
 
-    # 1. Fetch to-hakka simp/trad + full runtime chars/words (v0.2.0)
+    # 1. Fetch to-hakka simp/trad + full runtime chars/words (v0.2.1)
     st_path = download_cached(
         gh_raw_url(REPOS["to-hakka"], "data/simp_trad.tsv", TO_HAKKA_RELEASE_TAG),
-        "to_hakka_simp_trad.tsv",
+        f"to_hakka_simp_trad_{TO_HAKKA_RELEASE_TAG}.tsv",
     )
     simp_trad: dict[str, str] = {}
     for line in st_path.read_text(encoding="utf-8").splitlines():
@@ -1552,7 +1552,7 @@ def main(argv: list[str] | None = None) -> None:
     hy_rt_tags: dict[str, str] = {}
     hy_rt_chars_path = download_cached(
         gh_raw_url(REPOS["to-hakka"], "data/huiyang_chars.tsv", TO_HAKKA_RELEASE_TAG),
-        "to_hakka_huiyang_chars_rt.tsv",
+        f"to_hakka_huiyang_chars_rt_{TO_HAKKA_RELEASE_TAG}.tsv",
     )
     for line in hy_rt_chars_path.read_text(encoding="utf-8").splitlines():
         if not line or "\t" not in line:
@@ -1584,7 +1584,7 @@ def main(argv: list[str] | None = None) -> None:
     hy_rt_words: dict[str, tuple[list[str], int]] = {}
     hy_rt_words_path = download_cached(
         gh_raw_url(REPOS["to-hakka"], "data/huiyang_words.tsv", TO_HAKKA_RELEASE_TAG),
-        "to_hakka_huiyang_words_rt.tsv",
+        f"to_hakka_huiyang_words_rt_{TO_HAKKA_RELEASE_TAG}.tsv",
     )
     for line in hy_rt_words_path.read_text(encoding="utf-8").splitlines():
         if not line or "\t" not in line:
@@ -1639,7 +1639,7 @@ def main(argv: list[str] | None = None) -> None:
         c_repo_key, c_rel = d["charSrc"]  # type: ignore[misc]
         c_path = download_cached(
             gh_raw_url(REPOS[c_repo_key], c_rel, SOURCE_RELEASE_TAGS[c_repo_key]),
-            f"chars_{slug}.tsv",
+            f"chars_{slug}_{SOURCE_RELEASE_TAGS[c_repo_key]}.tsv",
         )
         c_rows = read_tsv_rows(c_path)
         ck = next(iter(c_rows[0].keys()))
@@ -1674,7 +1674,7 @@ def main(argv: list[str] | None = None) -> None:
             w_repo_key, w_rel = w_src  # type: ignore[misc]
             w_path = download_cached(
                 gh_raw_url(REPOS[w_repo_key], w_rel, SOURCE_RELEASE_TAGS[w_repo_key]),
-                f"words_{slug}.tsv",
+                f"words_{slug}_{SOURCE_RELEASE_TAGS[w_repo_key]}.tsv",
             )
             w_rows = read_tsv_rows(w_path)
             wk = next(iter(w_rows[0].keys()))
@@ -1715,12 +1715,14 @@ def main(argv: list[str] | None = None) -> None:
 
     # 4. Load Hakka-CLDF (231 varieties, parameters w/ Middle Chinese, 714k forms)
     cldf_langs_p = download_cached(
-        gh_raw_url(REPOS["cldf"], "cldf/wordlist/languages.csv", CLDF_RELEASE_TAG), "cldf_languages.csv"
+        gh_raw_url(REPOS["cldf"], "cldf/wordlist/languages.csv", CLDF_RELEASE_TAG),
+        f"cldf_languages_{CLDF_RELEASE_TAG}.csv",
     )
     cldf_params_p = download_cached(
-        gh_raw_url(REPOS["cldf"], "cldf/wordlist/parameters.csv", CLDF_RELEASE_TAG), "cldf_parameters.csv"
+        gh_raw_url(REPOS["cldf"], "cldf/wordlist/parameters.csv", CLDF_RELEASE_TAG),
+        f"cldf_parameters_{CLDF_RELEASE_TAG}.csv",
     )
-    cldf_forms_p = CACHE_DIR / "cldf_forms.csv"
+    cldf_forms_p = CACHE_DIR / f"cldf_forms_{CLDF_RELEASE_TAG}.csv"
     if not cldf_forms_p.exists():
         tar_p = download_cached(
             f"https://github.com/HakkaCL/Hakka-CLDF/releases/download/{CLDF_RELEASE_TAG}/hakka-cldf-{CLDF_RELEASE_TAG}-cldf.tar.gz",

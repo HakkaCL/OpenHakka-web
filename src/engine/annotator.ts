@@ -126,7 +126,7 @@ export interface AnnotateOptions {
 }
 
 /**
- * Multi-dialect Viterbi DP segmenter & annotator (mirrors `to-hakka v0.2.0`).
+ * Multi-dialect Viterbi DP segmenter & annotator (mirrors `to-hakka v0.2.1`).
  * Operates strictly on Unicode code points so Ext-B glyphs like `𠊎` align 1:1.
  */
 export function annotateText(
@@ -167,7 +167,7 @@ export function annotateText(
     let bestScore = -1;
     let bestSpan: Span | null = null;
 
-    // Multi-char word candidates (longest-first tie-breaking to match to-hakka v0.2.0)
+    // Multi-char word candidates (longest-first tie-breaking to match to-hakka v0.2.1)
     const upper = Math.min(maxWordLen, n - i);
     for (let L = upper; L >= 2; L -= 1) {
       const slice = cps.slice(i, i + L);
