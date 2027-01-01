@@ -541,7 +541,7 @@ const EN: Messages = {
   enOnlyNote: "",
   externalRefsTitle: "External",
   moeRefTitle: "Taiwan Hakka Dict",
-  footerNote: "OpenHakka Open Dictionary · HakkaCL · Open Data & Provenanced Licensing",
+  footerNote: "OpenHakka Dictionary · HakkaCL · Open Data & Provenanced Licensing",
 };
 
 export const MESSAGES: Record<Locale, Messages> = {

@@ -398,7 +398,7 @@ function formatOpenHakkaEntryItem(
       key,
       [
         ["author", "{OpenHakka / HakkaCL Contributors}"],
-        ["title", `${title} — OpenHakka Open Dictionary`],
+        ["title", `${title} — OpenHakka Dictionary`],
         ["year", year],
         ["url", url],
       ],
@@ -407,13 +407,13 @@ function formatOpenHakkaEntryItem(
         : undefined,
     );
   } else if (format === "apa") {
-    text = `OpenHakka / HakkaCL contributors. (${year}). ${title}. OpenHakka Open Dictionary. ${url}`;
+    text = `OpenHakka / HakkaCL contributors. (${year}). ${title}. OpenHakka Dictionary. ${url}`;
   } else if (format === "mla") {
-    text = `OpenHakka / HakkaCL contributors. "${title}." OpenHakka Open Dictionary, ${year}, ${url}.`;
+    text = `OpenHakka / HakkaCL contributors. "${title}." OpenHakka Dictionary, ${year}, ${url}.`;
   } else if (format === "lsa") {
-    text = `OpenHakka / HakkaCL contributors. ${year}. ${title}. OpenHakka Open Dictionary. ${url}.`;
+    text = `OpenHakka / HakkaCL contributors. ${year}. ${title}. OpenHakka Dictionary. ${url}.`;
   } else {
-    text = `OpenHakka / HakkaCL Contributors. ${title} — OpenHakka Open Dictionary[DB/OL]. ${year}. ${url}.`;
+    text = `OpenHakka / HakkaCL Contributors. ${title} — OpenHakka Dictionary[DB/OL]. ${year}. ${url}.`;
   }
   return {
     id: key,
@@ -467,7 +467,7 @@ export function buildSiteCitation(
       `openhakka${year}`,
       [
         ["author", "{HakkaCL}"],
-        ["title", "OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter"],
+        ["title", "OpenHakka Dictionary"],
         ["version", version],
         ["year", year],
         ["url", "https://openhakka.com"],
@@ -476,13 +476,13 @@ export function buildSiteCitation(
     );
   }
   if (format === "apa") {
-    return `HakkaCL. (${year}). OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter (Version ${version}) [Digital dictionary]. https://openhakka.com`;
+    return `HakkaCL. (${year}). OpenHakka Dictionary (Version ${version}) [Digital dictionary]. https://openhakka.com`;
   }
   if (format === "mla") {
-    return `HakkaCL. OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter. Version ${version}, ${year}, https://openhakka.com.`;
+    return `HakkaCL. OpenHakka Dictionary. Version ${version}, ${year}, https://openhakka.com.`;
   }
   if (format === "lsa") {
-    return `HakkaCL. ${year}. OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter (version ${version}). https://openhakka.com.`;
+    return `HakkaCL. ${year}. OpenHakka Dictionary (version ${version}). https://openhakka.com.`;
   }
-  return `HakkaCL. OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter (Version ${version})[DB/OL]. ${year}. https://openhakka.com.`;
+  return `HakkaCL. OpenHakka Dictionary (Version ${version})[DB/OL]. ${year}. https://openhakka.com.`;
 }

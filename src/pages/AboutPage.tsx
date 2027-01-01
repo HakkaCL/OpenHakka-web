@@ -624,11 +624,11 @@ export function AboutPage({ manifest, navigate }: Props) {
                 </div>
               </div>
               {citeFormat === "bibtex" ? (
-                <pre className="overflow-x-auto rounded-lg bg-paper-warm p-3.5 font-mono text-xs leading-relaxed text-ink select-all">
+                <pre className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-paper-warm p-3.5 font-mono text-xs leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
                   <code>{activeCitation}</code>
                 </pre>
               ) : (
-                <p className="rounded-lg bg-paper-warm p-3.5 text-[13px] leading-relaxed text-ink select-all">
+                <p className="min-w-0 break-words rounded-lg bg-paper-warm p-3.5 text-[13px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
                   {activeCitation}
                 </p>
               )}

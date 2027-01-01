@@ -47,6 +47,8 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       expect(items[0].id).toBe("openhakka_dict_test");
       expect(items[0].text).toContain("2027");
       expect(items[0].text).toContain("https://openhakka.com/word/%E7%99%BC%E5%A4%A2");
+      expect(items[0].text).toContain("OpenHakka Dictionary");
+      expect(items[0].text).not.toMatch(/Open Dictionary|Open Multi-Dialect/);
     }
     const bib = buildEntryBibtex({
       key: "openhakka_dict_test",
@@ -147,6 +149,8 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       expect(text).toContain("2027");
       expect(text).toContain("1.0.0");
       expect(text).toContain("https://openhakka.com");
+      expect(text).toContain("OpenHakka Dictionary");
+      expect(text).not.toMatch(/Open Dictionary|Open Multi-Dialect/);
       expect(text).not.toMatch(/中華民國|中华民国|R\.O\.C\./i);
     }
     expect(buildSiteCitation("lsa", "1.0.0", "2027-01-01T00:00:00Z")).toContain("HakkaCL. 2027.");

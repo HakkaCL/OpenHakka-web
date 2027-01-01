@@ -130,7 +130,10 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-paper-border px-5 py-4">
           <div className="min-w-0">
-            <h2 id="cite-modal-title" className="font-serif text-lg font-semibold text-ink">
+            <h2
+              id="cite-modal-title"
+              className="break-words font-serif text-lg font-semibold text-ink [overflow-wrap:anywhere]"
+            >
               {l(`引用「${citationOpts.title}」`, `引用「${citationOpts.title}」`, `Cite “${citationOpts.title}”`)}
             </h2>
             <p className="mt-0.5 text-xs text-ink-muted">
@@ -177,7 +180,7 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-5 py-4">
           <p className="text-xs text-ink-muted">{formatHint[format]}</p>
 
           <div className="space-y-3">
@@ -193,7 +196,7 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
               return (
                 <div
                   key={`${format}-${item.id}`}
-                  className="space-y-2 rounded-lg border border-paper-border bg-paper p-3.5"
+                  className="min-w-0 space-y-2 rounded-lg border border-paper-border bg-paper p-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
@@ -221,11 +224,11 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
                     </div>
                   </div>
                   {format === "bibtex" ? (
-                    <pre className="overflow-x-auto whitespace-pre-wrap rounded bg-paper-warm/80 p-2.5 font-mono text-[11.5px] leading-relaxed text-ink select-all">
+                    <pre className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper-warm/80 p-2.5 font-mono text-[11.5px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
                       <code>{item.text}</code>
                     </pre>
                   ) : (
-                    <p className="rounded bg-paper-warm/80 p-2.5 text-[13px] leading-relaxed text-ink select-all">
+                    <p className="min-w-0 break-words rounded bg-paper-warm/80 p-2.5 text-[13px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
                       {item.text}
                     </p>
                   )}

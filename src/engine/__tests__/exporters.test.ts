@@ -63,6 +63,8 @@ describe("exporters", () => {
     expect(htmlHans).toContain('<html lang="zh-Hans">');
     const htmlEn = exportStandaloneHtml("Test", "Huiyang", SAMPLE_TOKENS, "hpp", "huiyang", false, undefined, "en");
     expect(htmlEn).toContain('<html lang="en">');
+    expect(htmlEn).toContain("OpenHakka Dictionary");
+    expect(htmlEn).not.toContain("OpenHakka Open Dictionary");
 
     const epubHans = unzipSync(
       buildEpub3Bytes("测试", "标准惠阳", SAMPLE_TOKENS, "hpp", "huiyang", false, undefined, "zh-Hans"),
@@ -76,5 +78,7 @@ describe("exporters", () => {
     );
     expect(strFromU8(epubEn["OEBPS/nav.xhtml"])).toContain('lang="en"');
     expect(strFromU8(epubEn["OEBPS/nav.xhtml"])).toContain("<h1>Contents</h1>");
+    expect(strFromU8(epubEn["OEBPS/content.opf"])).toContain("OpenHakka Dictionary");
+    expect(strFromU8(epubEn["OEBPS/content.opf"])).not.toContain("OpenHakka Open Dictionary");
   });
 });

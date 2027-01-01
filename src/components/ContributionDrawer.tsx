@@ -177,7 +177,7 @@ export function ContributionDrawer(props: Props) {
         submit: "Submit contribution",
         submitting: "Submitting…",
         successTitle: (n: number) => `Thank you! Recorded as #${n}.`,
-        successSub: "It will be reviewed and merged into the open dictionary.",
+        successSub: "It will be reviewed and merged into OpenHakka Dictionary.",
         viewRecord: "View public record",
         nextEntry: "Next blank entry",
         done: "Done",

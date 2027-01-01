@@ -93,7 +93,7 @@ export function exportStandaloneHtml(
 </head>
 <body>
 <h1>${safeTitle}</h1>
-<div class="meta">OpenHakka Open Dictionary · ${escapeHtml(dialectName)} · ${escapeHtml(mode)}</div>
+<div class="meta">OpenHakka Dictionary · ${escapeHtml(dialectName)} · ${escapeHtml(mode)}</div>
 <article>${ruby}</article>
 </body>
 </html>`;
@@ -228,7 +228,7 @@ export function buildEpub3Bytes(
     <dc:identifier id="uid">${bookId}</dc:identifier>
     <dc:title>${safeTitle}</dc:title>
     <dc:language>hak</dc:language>
-    <dc:creator>OpenHakka Open Dictionary</dc:creator>
+    <dc:creator>OpenHakka Dictionary</dc:creator>
     <meta property="dcterms:modified">${modified}</meta>
   </metadata>
   <manifest>

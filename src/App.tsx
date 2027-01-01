@@ -292,7 +292,7 @@ export function App() {
   const t = MESSAGES[locale];
 
   const pageTitle = useMemo(() => {
-    const base = `${t.siteTitle}｜OpenHakka`;
+    const base = locale === "en" ? t.siteTitle : `${t.siteTitle}｜OpenHakka`;
     if (route === "word" && param) return `${param} — ${base}`;
     if (route === "char" && param) return `${param} — ${base}`;
     if (route === "guide") return `${t.navGuide} — ${base}`;
@@ -301,7 +301,7 @@ export function App() {
     if (route === "about") return `${t.aboutTitle} — ${base}`;
     if (route === "notfound") return `${t.notFoundTitle} — ${base}`;
     return base;
-  }, [route, param, t]);
+  }, [route, param, t, locale]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
