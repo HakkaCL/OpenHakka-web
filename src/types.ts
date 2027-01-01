@@ -1,4 +1,15 @@
+import sourceRegistry from "../data/sources.json";
+
 export type QualityGrade = "A" | "B" | "C" | "U";
+
+/** Stable source identifier; every value resolves to an entry in data/sources.json. */
+export type SourceId = keyof typeof sourceRegistry.sources;
+
+/** A content value whose sources are preserved when values from multiple sources are merged. */
+export interface SourcedValue<T> {
+  value: T;
+  sources: SourceId[];
+}
 
 export type NotationMode =
   | "hpp"
@@ -68,6 +79,8 @@ export interface RecommendPool {
 export interface Manifest {
   version: string;
   builtAt: string;
+  /** Version of the WordRecord provenance schema emitted by the build. */
+  provenanceSchemaVersion?: number;
   cldfRelease?: string;
   toHakkaRelease?: string;
   charTablesRelease?: string;
@@ -145,6 +158,8 @@ export interface WordDialectReading {
   p: string;
   t: string;
   s: string;
+  /** Dataset that supplied this reading and its source label `s`. */
+  sourceId: SourceId;
   n?: string;
 }
 
@@ -161,12 +176,28 @@ export interface GlossSource {
   via?: string;
 }
 
+/** A WordRecord gloss with canonical dataset provenance; `src` and `license` are display snapshots. */
+export interface WordGlossSource extends GlossSource {
+  sourceId: SourceId;
+}
+
 export interface WordExample {
   hak: string;
   hakS?: string;
   zh?: string;
   en?: string;
   src: string;
+  /** Canonical dataset source; `src` is the display snapshot. */
+  sourceId: SourceId;
+}
+
+export interface WordProvenance {
+  /** Datasets that supplied the headword to the word index. */
+  headword: SourceId[];
+  /** Dataset that supplied the selected reference reading `p`. */
+  referenceReading?: SourceId;
+  /** Dataset that supplied `cid`. */
+  conceptId?: SourceId;
 }
 
 export interface WordRecord {
@@ -176,12 +207,15 @@ export interface WordRecord {
   p: string;
   ps?: string;
   d: Record<string, WordDialectReading[]>;
-  gl?: GlossSource[];
-  md?: string[];
+  gl?: WordGlossSource[];
+  /** Mandarin equivalents; equal values from multiple sources are merged with their source list. */
+  md?: Array<SourcedValue<string>>;
   cid?: string;
   var?: string[];
-  syn?: string[];
+  /** Synonym-group members; equal values from multiple sources are merged with their source list. */
+  syn?: Array<SourcedValue<string>>;
   ex?: WordExample[];
+  provenance: WordProvenance;
 }
 
 /**

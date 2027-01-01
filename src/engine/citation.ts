@@ -1,4 +1,4 @@
-import type { HistLexSourceId } from "../types";
+import type { HistLexSourceId, SourceId } from "../types";
 
 export type CitationFormat = "apa" | "mla" | "lsa" | "gbt7714" | "bibtex";
 
@@ -8,6 +8,8 @@ export interface EntryCitationSources {
   hasCoreRecord?: boolean;
   glossSources?: string[];
   exampleSources?: string[];
+  /** Canonical source IDs used by any displayed field on the entry. */
+  provenanceSources?: SourceId[];
   hasMoe?: boolean;
   hasHakkaCert?: boolean;
   histLexSources?: HistLexSourceId[];
@@ -642,6 +644,7 @@ function collectUpstreamDefs(
   if (sources.usesToHakka) push("to_hakka");
   if (sources.usesCharTables) push("hakkacl_char_tables");
   if (sources.usesWordTables) push("hakkacl_word_tables");
+  for (const sourceId of sources.provenanceSources ?? []) push(sourceId);
   for (const raw of sources.glossSources ?? []) {
     push(mapRawSourceToKey(raw));
   }

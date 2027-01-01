@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "sources": {
+    "openhakka_core_glossary": {
+      "title": "OpenHakka Core Glossary (A-grade)",
+      "author": "OpenHakka / HakkaCL contributors",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://github.com/HakkaCL/OpenHakka-web",
+      "version": "workspace data/glossary/core_hakka_glossary.tsv"
+    },
+    "openhakka_pan_glossary": {
+      "title": "OpenHakka Pan-Hakka Original Glossary (B-grade)",
+      "author": "OpenHakka / HakkaCL contributors",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://github.com/HakkaCL/OpenHakka-web",
+      "version": "workspace data/glossary/panhakka_original_glossary.tsv"
+    },
+    "syndict2026meihui": {
+      "title": "Meizhou–Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset",
+      "author": "SynDict and contributors",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "url": "https://doi.org/10.5281/zenodo.24754884",
+      "version": "v2"
+    },
+    "wiktionary_zh": {
+      "title": "Chinese Wiktionary",
+      "author": "Wiktionary contributors",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "url": "https://zh.wiktionary.org/",
+      "version": "live"
+    },
+    "wiktionary_en": {
+      "title": "English Wiktionary",
+      "author": "Wiktionary contributors",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "url": "https://en.wiktionary.org/",
+      "version": "live"
+    },
+    "cc_cedict": {
+      "title": "CC-CEDICT: Chinese–English Dictionary",
+      "author": "MDBG and CC-CEDICT contributors",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "url": "https://www.mdbg.net/chinese/dictionary?page=cc-cedict",
+      "version": "live"
+    },
+    "wikipedia_hak": {
+      "title": "Hakka Wikipedia (客家語維基百科)",
+      "author": "Wikipedia contributors",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "url": "https://hak.wikipedia.org/",
+      "version": "live"
+    },
+    "hkilang_tts": {
+      "title": "Hong Kong Hakka Pronunciation Lexicon (hkilang/TTS)",
+      "author": "Association for Conservation of Hong Kong Indigenous Languages",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "url": "https://github.com/hkilang/TTS",
+      "version": "live"
+    },
+    "mcpdict": {
+      "title": "MCPDict (漢字音典)",
+      "author": "MCPDict contributors",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "url": "https://github.com/osfans/MCPDict",
+      "version": "live"
+    },
+    "to_hakka": {
+      "title": "to-hakka Standard Huiyang Character and Word Tables",
+      "author": "HakkaCL contributors",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://github.com/HakkaCL/to-hakka",
+      "version": "v0.2.1",
+      "note": "Content data is CC BY 4.0; code is MIT."
+    },
+    "hakkacl_char_tables": {
+      "title": "Hakka Char Tables: Hakka Character-Pronunciation Tables",
+      "author": "HakkaCL contributors",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://github.com/HakkaCL/Hakka-Char-Tables",
+      "version": "v1.0.1"
+    },
+    "hakkacl_word_tables": {
+      "title": "Hakka Word Tables: Hakka Word-Pronunciation Tables",
+      "author": "HakkaCL contributors",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://github.com/HakkaCL/Hakka-Word-Tables",
+      "version": "v1.0.1"
+    },
+    "hakkacl_cldf": {
+      "title": "Hakka-CLDF: Cross-Linguistic Data Formats Dataset and Quantitative Dialectology Pipeline Across 229 Hakka and She Varieties (1860–2024)",
+      "author": "HakkaCL contributors",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://github.com/HakkaCL/Hakka-CLDF",
+      "version": "v0.1.5",
+      "note": "Content data is CC BY 4.0; code is MIT."
+    },
+    "hakkacl_hist_dicts": {
+      "title": "Hakka Historical Dicts",
+      "author": "HakkaCL contributors",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://github.com/HakkaCL/Hakka-Historical-Dicts",
+      "version": "snapshot-2027.01.01"
+    },
+    "rey1926": {
+      "title": "Dictionnaire Chinois–Français, dialecte Hac-ka",
+      "author": "Rey, Charles",
+      "license": "Public Domain / CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://github.com/HakkaCL/Hakka-Historical-Dicts",
+      "version": "0.5.0",
+      "note": "The 1926 original is public domain; the structured edition and Traditional Chinese reference gloss are CC BY 4.0."
+    },
+    "maciver1926": {
+      "title": "A Chinese–English Dictionary: Hakka-Dialect as Spoken in Kwang-Tung Province",
+      "author": "MacIver, Donald; MacKenzie, M. C. (rev.)",
+      "license": "Public Domain / CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "url": "https://github.com/HakkaCL/Hakka-Historical-Dicts",
+      "version": "0.4.0",
+      "note": "The 1926 original is public domain; the structured edition and Traditional Chinese reference gloss are CC BY 4.0."
+    },
+    "schaank1897": {
+      "title": "Het Loeh-Foeng-Dialect",
+      "author": "Schaank, Simon Hartwich",
+      "license": "Public Domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "url": "https://github.com/HakkaCL/Hakka-Historical-Dicts",
+      "version": "unversioned"
+    },
+    "moe_taiwan_hakka": {
+      "title": "Dictionary of Frequently-Used Taiwan Hakka (臺灣客語辭典)",
+      "author": "Taiwan Ministry of Education",
+      "license": "CC BY-ND 3.0 TW",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nd/3.0/tw/",
+      "url": "https://hakkadict.moe.edu.tw/",
+      "version": "live"
+    },
+    "hakka_cert_115": {
+      "title": "Hakka Proficiency Certification Basic Vocabulary (115年度客語能力認證基本詞彙)",
+      "author": "Hakka Affairs Council (Taiwan)",
+      "license": "CC BY-NC-ND 3.0 TW",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nc-nd/3.0/tw/",
+      "url": "https://elearning.hakka.gov.tw/hakka/download-files",
+      "version": "115年度"
+    },
+    "opencc": {
+      "title": "OpenCC",
+      "author": "BYVoid and OpenCC contributors",
+      "license": "Apache License 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "url": "https://github.com/BYVoid/OpenCC",
+      "version": "vendored tables",
+      "note": "Used only for display-form derivation, not as a lexical source."
+    }
+  }
+}

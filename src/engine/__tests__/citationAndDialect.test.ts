@@ -4,6 +4,7 @@ import {
   buildEntryCitations,
   buildSiteCitation,
   CITATION_FORMATS,
+  type EntryCitationOpts,
 } from "../citation";
 import { getLicenseHref, resolveSourceAttribution } from "../provenance";
 import { formatShortDialectTag } from "../../i18n/dialectName";
@@ -137,6 +138,27 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
     expect(byId("lsa", "rey1926")?.text).toContain("Rey, Charles. 1926.");
     expect(byId("gbt7714", "rey1926")?.text).toContain("REY C.");
     expect(byId("bibtex", "rey1926")?.text).toContain("@book{rey1926,");
+  });
+
+  it("cites upstream sources recorded only in field provenance", () => {
+    const opts: EntryCitationOpts = {
+      key: "openhakka_dict_provenance_only",
+      title: "啜逞",
+      path: "/word/%E5%95%9C%E9%80%9E",
+      builtAt: "2027-01-01T00:00:00Z",
+      accessedAt: "2027-01-01",
+      sources: {
+        hasCoreRecord: true,
+        provenanceSources: ["openhakka_core_glossary", "syndict2026meihui"],
+      },
+    };
+    for (const fmt of CITATION_FORMATS) {
+      const items = buildEntryCitations(opts, fmt);
+      expect(items.map((item) => item.id)).toEqual([
+        "openhakka_dict_provenance_only",
+        "syndict2026meihui",
+      ]);
+    }
   });
 
   it("adds the access date to OpenHakka entry citations using each format's conventions", () => {

@@ -98,6 +98,7 @@ npm run build             # 產出 dist/ 並預渲染靜態 SEO 頁
 ## 授權與資料來源
 
 - **程式碼**：[MIT License](LICENSE)。
+- **詞條資料字典與來源模型**：[DATA_DICTIONARY.md](DATA_DICTIONARY.md)；可機讀來源表見 `data/sources.json`。
 - **語言數據、底圖與字型授權**：詳見 [NOTICE.md](NOTICE.md)（涵蓋 `MIT`、`CC BY 4.0`、`CC BY-SA 4.0`、`CC BY-ND 3.0 TW`、`CC BY-NC-ND 3.0 TW`、Public Domain 與 SIL OFL 1.1）。
 - **HakkaCL 姊妹專案**：[`HakkaAtlas`](https://github.com/HakkaCL/HakkaAtlas)（客家方言數字地圖集）、[`rime-hakka-web`](https://github.com/HakkaCL/rime-hakka-web)（客家話網頁輸入法）、[`hakka`](https://github.com/HakkaCL/hakka)（多語言計算語言學庫）、[`to-hakka`](https://github.com/HakkaCL/to-hakka)（標準惠陽腔轉拼音庫）、[`Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF)（231 點方言比較數據集）、[`Hakka-Historical-Dicts`](https://github.com/HakkaCL/Hakka-Historical-Dicts)（公有領域客家歷史辭書資料集）。
 

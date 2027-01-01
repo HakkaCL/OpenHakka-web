@@ -6,6 +6,7 @@ import type {
   Manifest,
   MoeEntry,
   NotationMode,
+  SourceId,
   WordRecord,
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
@@ -462,6 +463,18 @@ export function WordDetailPage(props: Props) {
     }
     return out;
   })();
+  const recordProvenanceSources = Array.from(
+    new Set<SourceId>([
+      ...record.provenance.headword,
+      ...(record.provenance.referenceReading ? [record.provenance.referenceReading] : []),
+      ...(record.provenance.conceptId ? [record.provenance.conceptId] : []),
+      ...Object.values(record.d).flatMap((rows) => rows.map((row) => row.sourceId)),
+      ...(record.gl ?? []).map((gloss) => gloss.sourceId),
+      ...displayExamples.map((example) => example.sourceId),
+      ...(record.md ?? []).flatMap((value) => value.sources),
+      ...(record.syn ?? []).flatMap((value) => value.sources),
+    ]),
+  );
 
   const citationOpts = {
     key: `openhakka_dict_${encodeURIComponent(record.w).replace(/%/g, "")}`,
@@ -472,6 +485,7 @@ export function WordDetailPage(props: Props) {
       hasCoreRecord: true,
       glossSources: (record.gl ?? []).map((g) => g.src),
       exampleSources: displayExamples.map((e) => e.src),
+      provenanceSources: recordProvenanceSources,
       hasMoe: Boolean(moeEntry),
       hasHakkaCert: Boolean(hakkaCertEntry),
       histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
@@ -846,9 +860,9 @@ export function WordDetailPage(props: Props) {
                     : "普通話對應："}
               </span>
               {record.md.map((m, i) => (
-                <span key={m} className="text-ink-secondary">
+                <span key={m.value} className="text-ink-secondary">
                   {i > 0 && " · "}
-                  {m}
+                  {m.value}
                 </span>
               ))}
             </div>
@@ -1146,12 +1160,12 @@ export function WordDetailPage(props: Props) {
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {record.syn.map((sib) => (
                   <AppLink
-                    key={sib}
-                    to={`/word/${encodeURIComponent(sib)}`}
+                    key={sib.value}
+                    to={`/word/${encodeURIComponent(sib.value)}`}
                     onNavigate={props.navigate}
                     className="font-serif text-xl text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
                   >
-                    {sib}
+                    {sib.value}
                   </AppLink>
                 ))}
               </div>

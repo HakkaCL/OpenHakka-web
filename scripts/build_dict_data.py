@@ -67,6 +67,30 @@ WORD_TABLES_RELEASE_TAG = "v1.0.1"
 # rey1926 v0.5.0 and maciver1926 v0.4.0.
 HIST_DICTS_RELEASE_TAG = "snapshot-2027.01.01"
 
+SOURCE_REGISTRY_PATH = ROOT / "data" / "sources.json"
+SOURCE_REGISTRY = json.loads(SOURCE_REGISTRY_PATH.read_text(encoding="utf-8"))
+if SOURCE_REGISTRY.get("schemaVersion") != 1:
+    raise RuntimeError(
+        f"Unsupported source registry schemaVersion: {SOURCE_REGISTRY.get('schemaVersion')!r}"
+    )
+SOURCE_IDS = frozenset(SOURCE_REGISTRY["sources"])
+PROVENANCE_SCHEMA_VERSION = 1
+
+SID_CORE_GLOSSARY = "openhakka_core_glossary"
+SID_PAN_GLOSSARY = "openhakka_pan_glossary"
+SID_SYNDICT = "syndict2026meihui"
+SID_WIKT_ZH = "wiktionary_zh"
+SID_WIKT_EN = "wiktionary_en"
+SID_CC_CEDICT = "cc_cedict"
+SID_WIKIPEDIA_HAK = "wikipedia_hak"
+SID_TO_HAKKA = "to_hakka"
+SID_WORD_TABLES = "hakkacl_word_tables"
+WORD_TABLE_SOURCE_IDS = {
+    "to-hakka": SID_TO_HAKKA,
+    "char": "hakkacl_char_tables",
+    "word": SID_WORD_TABLES,
+}
+
 # Pin the core HakkaCL pronunciation sources to release tags so a citation can
 # identify the exact version that produced a build.
 SOURCE_RELEASE_TAGS = {
@@ -74,6 +98,97 @@ SOURCE_RELEASE_TAGS = {
     "char": CHAR_TABLES_RELEASE_TAG,
     "word": WORD_TABLES_RELEASE_TAG,
 }
+
+
+def _require_source_id(source_id: str) -> str:
+    if source_id not in SOURCE_IDS:
+        raise ValueError(f"Unknown sourceId: {source_id!r}")
+    return source_id
+
+
+def _add_unique(values: list[str], value: str) -> None:
+    if value not in values:
+        values.append(value)
+
+
+def _add_sourced_value(
+    values: list[dict[str, object]],
+    value: str,
+    source_id: str,
+    *,
+    max_values: int | None = None,
+) -> bool:
+    """Add a value with provenance, merging sources for duplicate values.
+
+    Existing values always receive the new source even when the list is at its
+    maximum size. `max_values` only limits newly appended values.
+    """
+    _require_source_id(source_id)
+    for item in values:
+        if item["value"] == value:
+            sources = item["sources"]
+            if not isinstance(sources, list):
+                raise TypeError("Sourced value has a non-list sources field")
+            _add_unique(sources, source_id)
+            return True
+    if max_values is not None and len(values) >= max_values:
+        return False
+    values.append({"value": value, "sources": [source_id]})
+    return True
+
+
+def _validate_word_provenance(record: dict[str, object]) -> None:
+    """Fail the build when any content field lacks a valid source attribution."""
+    provenance = record.get("provenance")
+    if not isinstance(provenance, dict):
+        raise ValueError(f"{record.get('w')!r}: missing provenance object")
+    headword_sources = provenance.get("headword")
+    if not isinstance(headword_sources, list) or not headword_sources:
+        raise ValueError(f"{record.get('w')!r}: missing headword provenance")
+    for source_id in headword_sources:
+        _require_source_id(str(source_id))
+    for key in ("referenceReading", "conceptId"):
+        if key in provenance:
+            _require_source_id(str(provenance[key]))
+
+    readings = record.get("d")
+    if not isinstance(readings, dict):
+        raise ValueError(f"{record.get('w')!r}: readings must be an object")
+    for rows in readings.values():
+        if not isinstance(rows, list):
+            raise ValueError(f"{record.get('w')!r}: reading rows must be a list")
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError(f"{record.get('w')!r}: reading row must be an object")
+            _require_source_id(str(row.get("sourceId")))
+
+    for field in ("gl", "ex"):
+        rows = record.get(field)
+        if rows is None:
+            continue
+        if not isinstance(rows, list):
+            raise ValueError(f"{record.get('w')!r}: {field} must be a list")
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError(f"{record.get('w')!r}: {field} row must be an object")
+            _require_source_id(str(row.get("sourceId")))
+
+    for field in ("md", "syn"):
+        values = record.get(field)
+        if values is None:
+            continue
+        if not isinstance(values, list):
+            raise ValueError(f"{record.get('w')!r}: {field} must be a list")
+        for item in values:
+            if not isinstance(item, dict):
+                raise ValueError(f"{record.get('w')!r}: {field} entries must be sourced objects")
+            if not isinstance(item.get("value"), str):
+                raise ValueError(f"{record.get('w')!r}: {field} value must be a string")
+            sources = item.get("sources")
+            if not isinstance(sources, list) or not sources:
+                raise ValueError(f"{record.get('w')!r}: {field} item lacks sources")
+            for source_id in sources:
+                _require_source_id(str(source_id))
 
 
 def _load_opencc_table(name: str) -> dict[str, str]:
@@ -1628,6 +1743,8 @@ def main(argv: list[str] | None = None) -> None:
     words_readings: dict[str, dict[str, list[dict[str, str]]]] = defaultdict(lambda: defaultdict(list))
     word_repo_sources: dict[str, set[str]] = defaultdict(set)
     word_primary_hy: dict[str, str] = {}
+    word_primary_hy_source: dict[str, str] = {}
+    word_headword_sources: dict[str, list[str]] = defaultdict(list)
     dialect_char_counts: dict[str, int] = {}
     dialect_word_counts: dict[str, int] = {}
     annotator_chars: dict[str, dict[str, list[str]]] = {}
@@ -1678,6 +1795,7 @@ def main(argv: list[str] | None = None) -> None:
             )
             w_rows = read_tsv_rows(w_path)
             wk = next(iter(w_rows[0].keys()))
+            word_table_source_id = _require_source_id(WORD_TABLE_SOURCE_IDS[w_repo_key])
             for r in w_rows:
                 w = re.sub(r"[①②③④⑤⑥⑦⑧⑨⑩]+$", "", r[wk].strip())
                 kp = re.sub(r"\s+", " ", r.get("客拼", "").strip())
@@ -1687,7 +1805,8 @@ def main(argv: list[str] | None = None) -> None:
                 if not w or not kp:
                     continue
                 seen_w.add(w)
-                rec = {"p": kp, "t": wtype, "s": src}
+                _add_unique(word_headword_sources[w], word_table_source_id)
+                rec = {"p": kp, "t": wtype, "s": src, "sourceId": word_table_source_id}
                 if note:
                     rec["n"] = note
                 if not any(x["p"] == kp for x in words_readings[w][slug]):
@@ -1695,6 +1814,7 @@ def main(argv: list[str] | None = None) -> None:
                     word_repo_sources[w].add(w_repo_key)
                 if slug == "huiyang" and w not in word_primary_hy:
                     word_primary_hy[w] = kp
+                    word_primary_hy_source[w] = word_table_source_id
                 if "…" not in w and "□" not in w and len(kp.split()) == len(w):
                     if w not in ann_w:
                         wt = hy_runtime_weights.get(w, 120 if wtype == "詞" else 80)
@@ -1709,9 +1829,11 @@ def main(argv: list[str] | None = None) -> None:
     for hw in glossary.keys():
         if len(hw) >= 2 and hw not in words_readings:
             words_readings[hw]  # ensure entry exists
+            _add_unique(word_headword_sources[hw], SID_CORE_GLOSSARY)
     for hw in zen_entries.keys():
         if len(hw) >= 2 and hw not in words_readings:
             words_readings[hw]  # register without fabricating single-point fieldwork readings
+            _add_unique(word_headword_sources[hw], SID_SYNDICT)
 
     # 4. Load Hakka-CLDF (231 varieties, parameters w/ Middle Chinese, 714k forms)
     cldf_langs_p = download_cached(
@@ -1933,6 +2055,7 @@ def main(argv: list[str] | None = None) -> None:
         d_mask = 0
         field_pts = 0
         first_pron = ""
+        first_pron_source = ""
         for slug, recs in dmap.items():
             idx = dialect_slug_to_idx[slug]
             d_mask |= (1 << idx)
@@ -1940,7 +2063,15 @@ def main(argv: list[str] | None = None) -> None:
                 field_pts += 1
             if not first_pron and recs:
                 first_pron = recs[0]["p"]
+                first_pron_source = str(recs[0].get("sourceId", ""))
         primary_pron = word_primary_hy.get(w, first_pron) or zen_ref_py.get(w, "")
+        primary_pron_source = ""
+        if word_primary_hy.get(w) is not None:
+            primary_pron_source = word_primary_hy_source.get(w, SID_TO_HAKKA)
+        elif first_pron:
+            primary_pron_source = first_pron_source
+        elif w in zen_ref_py:
+            primary_pron_source = SID_SYNDICT
         primary_src = ""
         if not first_pron and w in zen_ref_py:
             primary_src = "梅惠綜合"
@@ -2010,10 +2141,10 @@ def main(argv: list[str] | None = None) -> None:
         zh_gloss = ""
         en_gloss = ""
         gloss_sources: list[dict[str, object]] = []
-        mandarin_keys: list[str] = []
+        mandarin_values: list[dict[str, object]] = []
         en_keys: list[str] = []
         examples: list[dict[str, str]] = []
-        synset_siblings: list[str] = []
+        synonym_values: list[dict[str, object]] = []
         concept_id = ""
         grade = ""
 
@@ -2021,17 +2152,21 @@ def main(argv: list[str] | None = None) -> None:
             grade = "A"
             zh_gloss = str(g_entry["zh"])
             en_gloss = str(g_entry["en"])
-            mandarin_keys.extend(g_entry["md"])  # type: ignore[arg-type]
+            for md_value in g_entry["md"]:  # type: ignore[union-attr]
+                _add_sourced_value(mandarin_values, str(md_value), SID_CORE_GLOSSARY)
             en_keys.extend(g_entry["enKeys"])  # type: ignore[arg-type]
             concept_id = str(g_entry["cid"])
             if concept_id and concept_id in synsets:
-                synset_siblings = [x for x in synsets[concept_id] if x != w]
+                for sibling in synsets[concept_id]:
+                    if sibling != w:
+                        _add_sourced_value(synonym_values, sibling, SID_CORE_GLOSSARY)
             if g_via:
                 variant_gloss_gains["glossary_A"] += 1
             gloss_sources.append({
                 "grade": "A",
                 "src": "OpenHakka 詞義庫",
                 "license": "CC BY 4.0",
+                "sourceId": SID_CORE_GLOSSARY,
                 "zh": zh_gloss,
                 "en": en_gloss,
                 "pos": str(g_entry["pos"]),
@@ -2045,6 +2180,7 @@ def main(argv: list[str] | None = None) -> None:
                     "zh": str(g_entry["exZh"]),
                     "en": str(g_entry["exEn"]),
                     "src": "OpenHakka",
+                    "sourceId": SID_CORE_GLOSSARY,
                 })
 
         if p_entry:
@@ -2056,7 +2192,8 @@ def main(argv: list[str] | None = None) -> None:
                 zh_gloss = p_zh
             if p_en and not en_gloss:
                 en_gloss = p_en
-            mandarin_keys.extend(p_entry["md"])  # type: ignore[arg-type]
+            for md_value in p_entry["md"]:  # type: ignore[union-attr]
+                _add_sourced_value(mandarin_values, str(md_value), SID_PAN_GLOSSARY)
             en_keys.extend(p_entry["enKeys"])  # type: ignore[arg-type]
             if p_via:
                 variant_gloss_gains["openhakka_B"] += 1
@@ -2064,6 +2201,7 @@ def main(argv: list[str] | None = None) -> None:
                 "grade": "B",
                 "src": "OpenHakka 詞義庫",
                 "license": "CC BY 4.0",
+                "sourceId": SID_PAN_GLOSSARY,
                 "zh": p_zh,
                 "en": p_en,
                 "pos": str(p_entry["pos"]),
@@ -2077,6 +2215,7 @@ def main(argv: list[str] | None = None) -> None:
                     "zh": str(p_entry["exZh"]),
                     "en": str(p_entry["exEn"]),
                     "src": "OpenHakka",
+                    "sourceId": SID_PAN_GLOSSARY,
                 })
 
         if z_entry:
@@ -2085,12 +2224,13 @@ def main(argv: list[str] | None = None) -> None:
             z_zh = str(z_entry["zh"])
             if z_zh and not zh_gloss:
                 zh_gloss = z_zh
-            mandarin_keys.extend(z_entry["md"])  # type: ignore[arg-type]
+            for md_value in z_entry["md"]:  # type: ignore[union-attr]
+                _add_sourced_value(mandarin_values, str(md_value), SID_SYNDICT)
             zk = str(z_entry["key1"])
             if zk and zk in zen_synsets:
                 for sib in zen_synsets[zk]:
-                    if sib != w and sib not in synset_siblings and len(synset_siblings) < 8:
-                        synset_siblings.append(sib)
+                    if sib != w:
+                        _add_sourced_value(synonym_values, sib, SID_SYNDICT, max_values=8)
             if z_zh:
                 if z_via:
                     variant_gloss_gains["zenodo_B"] += 1
@@ -2098,13 +2238,14 @@ def main(argv: list[str] | None = None) -> None:
                     "grade": "B",
                     "src": "梅惠客家話詞表（薪典及貢獻者）",
                     "license": "CC BY-SA 4.0",
+                    "sourceId": SID_SYNDICT,
                     "zh": z_zh,
                     "pos": str(z_entry["pos"]),
                     **({"via": z_via} if z_via else {}),
                 })
             for ex in (z_entry["ex"] or []):  # type: ignore[union-attr]
                 if len(examples) < 4:
-                    examples.append(ex)
+                    examples.append({**ex, "sourceId": SID_SYNDICT})
 
         if zh_hak:
             if not grade:
@@ -2118,6 +2259,7 @@ def main(argv: list[str] | None = None) -> None:
                 "grade": "B",
                 "src": "維基詞典（客語）",
                 "license": "CC BY-SA 4.0",
+                "sourceId": SID_WIKT_ZH,
                 "zh": zh_joined,
                 "pos": zh_hak_pos,
                 **({"via": zh_hak_via} if zh_hak_via else {}),
@@ -2134,6 +2276,7 @@ def main(argv: list[str] | None = None) -> None:
                 "grade": "B",
                 "src": "Wiktionary (Hakka)",
                 "license": "CC BY-SA 4.0",
+                "sourceId": SID_WIKT_EN,
                 "en": "; ".join(w_hak),
                 "pos": w_hak_pos,
                 **({"via": w_hak_via} if w_hak_via else {}),
@@ -2152,6 +2295,7 @@ def main(argv: list[str] | None = None) -> None:
                 "grade": "C",
                 "src": "維基詞典（中文）",
                 "license": "CC BY-SA 4.0",
+                "sourceId": SID_WIKT_ZH,
                 "zh": zh_gen_joined,
                 "pos": zh_gen_pos,
                 **({"via": zh_gen_via} if zh_gen_via else {}),
@@ -2167,6 +2311,7 @@ def main(argv: list[str] | None = None) -> None:
                 "grade": "C",
                 "src": "Wiktionary (Chinese)",
                 "license": "CC BY-SA 4.0",
+                "sourceId": SID_WIKT_EN,
                 "en": "; ".join(w_gen[:4]),
                 "pos": w_gen_pos,
                 **({"via": w_gen_via} if w_gen_via else {}),
@@ -2175,7 +2320,7 @@ def main(argv: list[str] | None = None) -> None:
         if w_exact:
             for ex in (w_exact["ex"] or []):  # type: ignore[union-attr]
                 if len(examples) < 3:
-                    examples.append({**ex, "src": "Wiktionary"})
+                    examples.append({**ex, "src": "Wiktionary", "sourceId": SID_WIKT_EN})
 
         if c_entry:
             c_en: list[str] = c_entry["en"]  # type: ignore[assignment]
@@ -2189,6 +2334,7 @@ def main(argv: list[str] | None = None) -> None:
                 "grade": "C",
                 "src": "CC-CEDICT",
                 "license": "CC BY-SA 4.0",
+                "sourceId": SID_CC_CEDICT,
                 "en": "; ".join(c_en),
                 "py": str(c_entry["py"]),
                 **({"via": c_via} if c_via else {}),
@@ -2202,11 +2348,17 @@ def main(argv: list[str] | None = None) -> None:
                 variant_siblings.append(cand)
         if variant_siblings:
             var_set = set(variant_siblings)
-            synset_siblings = [x for x in synset_siblings if x not in var_set]
+            synonym_values = [
+                item for item in synonym_values if item["value"] not in var_set
+            ]
 
         for sent in kwic.get(w, []):
             if len(examples) < 4:
-                examples.append({"hak": sent, "src": "客家語維基百科 (CC BY-SA 4.0)"})
+                examples.append({
+                    "hak": sent,
+                    "src": "客家語維基百科 (CC BY-SA 4.0)",
+                    "sourceId": SID_WIKIPEDIA_HAK,
+                })
 
         final_grade = grade or "U"
         grade_counts[final_grade] += 1
@@ -2225,16 +2377,25 @@ def main(argv: list[str] | None = None) -> None:
             rich["ps"] = primary_src
         if gloss_sources:
             rich["gl"] = gloss_sources
-        if mandarin_keys:
-            rich["md"] = list(dict.fromkeys(mandarin_keys))
+        if mandarin_values:
+            rich["md"] = mandarin_values
         if concept_id:
             rich["cid"] = concept_id
         if variant_siblings:
             rich["var"] = variant_siblings
-        if synset_siblings:
-            rich["syn"] = synset_siblings
+        if synonym_values:
+            rich["syn"] = synonym_values
         if examples:
             rich["ex"] = examples
+        provenance: dict[str, object] = {
+            "headword": list(word_headword_sources.get(w, [])),
+        }
+        if primary_pron and primary_pron_source:
+            provenance["referenceReading"] = primary_pron_source
+        if concept_id:
+            provenance["conceptId"] = SID_CORE_GLOSSARY
+        rich["provenance"] = provenance
+        _validate_word_provenance(rich)
         word_buckets[bidx][w] = rich
 
         # Search row: [hw, simp_or_empty, primary_pron, toneless, d_mask, grade, gloss_zh, gloss_en, md_pipe, alt_hpp_pipe?]
@@ -2249,7 +2410,7 @@ def main(argv: list[str] | None = None) -> None:
         alt_pipe = "|".join(alt_prons)
 
         snippet_en = en_gloss[:90]
-        md_pipe = "|".join(dict.fromkeys(mandarin_keys))[:50]
+        md_pipe = "|".join(str(item["value"]) for item in mandarin_values)[:50]
         s_row: list[object] = [
             w,
             simp_form if simp_form != w else "",
@@ -2800,6 +2961,7 @@ def main(argv: list[str] | None = None) -> None:
     manifest = {
         "version": "1.0.0",
         "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "provenanceSchemaVersion": PROVENANCE_SCHEMA_VERSION,
         "cldfRelease": CLDF_RELEASE_TAG,
         "toHakkaRelease": TO_HAKKA_RELEASE_TAG,
         "charTablesRelease": CHAR_TABLES_RELEASE_TAG,
