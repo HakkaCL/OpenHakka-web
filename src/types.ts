@@ -135,6 +135,8 @@ export interface CharRecord {
   reg?: string;
   ex?: { hak: string; zh?: string; en?: string };
   cw?: string[];
+  /** Repositories contributing the displayed compound words: "to-hakka" / "word". */
+  cwsrc?: string[];
   /** Per-dialect pipe-separated syllable of this char inside each `cw` compound (polyphonic chars only) */
   cws?: Record<string, string>;
 }

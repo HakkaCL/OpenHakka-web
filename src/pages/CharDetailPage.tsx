@@ -710,23 +710,6 @@ export function CharDetailPage(props: Props) {
       currentReading: activeReadings[0] ?? "",
     });
 
-  const citationOpts = {
-    key: `openhakka_char_${cpHex}`,
-    title: `${props.char} (U+${cpHex})`,
-    path: `/char/${encodeURIComponent(props.char)}`,
-    builtAt: props.manifest.builtAt,
-    sources: {
-      hasCoreRecord: Boolean(rec || cldfReadings.length > 0),
-      glossSources: charGlosses.map((g) => g.src),
-      hasMoe: Boolean(moeEntry) || cldfReadings.some((r) => r.source === "moe_taiwan"),
-      hasHakkaCert: Boolean(hakkaCertEntry),
-      histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
-      hasCldf: cldfReadings.length > 0,
-      hasMcpdict: cldfReadings.some((r) => r.source.includes("mcpdict")),
-      hasHkilang: cldfReadings.some((r) => r.source.includes("hkilang")),
-    },
-  };
-
   const homophoneEntries = useMemo(
     () =>
       activeReadings
@@ -738,6 +721,47 @@ export function CharDetailPage(props: Props) {
   const hasCompounds = Boolean(rec?.cw && rec.cw.length > 0);
   const hasHomophones = homophoneEntries.length > 0;
   const hasCldf = cldfReadings.length > 0;
+  const cldfSourceTokens = new Set(
+    cldfReadings.flatMap((reading) =>
+      reading.source
+        .split(";")
+        .map((token) => token.trim())
+        .filter(Boolean),
+    ),
+  );
+
+  const citationOpts = {
+    key: `openhakka_char_${cpHex}`,
+    title: `${props.char} (U+${cpHex})`,
+    path: `/char/${encodeURIComponent(props.char)}`,
+    builtAt: props.manifest.builtAt,
+    sources: {
+      hasCoreRecord: Boolean(rec || cldfReadings.length > 0),
+      glossSources: charGlosses.map((g) => g.src),
+      hasMoe: Boolean(moeEntry) || cldfReadings.some((r) => r.source === "moe_taiwan"),
+      hasHakkaCert: Boolean(hakkaCertEntry),
+      histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
+      hasCldf,
+      hasMcpdict: cldfReadings.some((r) => r.source.includes("mcpdict")),
+      hasHkilang: cldfReadings.some((r) => r.source.includes("hkilang")),
+      usesToHakka:
+        cldfSourceTokens.has("huiyang_standard") ||
+        Boolean(rec?.cwsrc?.includes("to-hakka")) ||
+        ((hasCompounds || hasHomophones) && props.activeDialect === "huiyang"),
+      usesCharTables:
+        cldfSourceTokens.has("hakka_char_tables") ||
+        ((hasCompounds || hasHomophones) && props.activeDialect !== "huiyang"),
+      usesWordTables: Boolean(rec?.cwsrc?.includes("word")),
+    },
+    releases: {
+      cldf: props.manifest.cldfRelease,
+      toHakka: props.manifest.toHakkaRelease,
+      charTables: props.manifest.charTablesRelease,
+      wordTables: props.manifest.wordTablesRelease,
+      histDicts: props.manifest.histDictsRelease,
+      histDictsVersions: props.manifest.histDictsVersions,
+    },
+  };
 
   const tocItems: EntryTocItem[] = [];
   tocItems.push({ id: "glosses", label: t.glossTitle });

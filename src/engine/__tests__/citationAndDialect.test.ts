@@ -49,6 +49,9 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       expect(items[0].text).toContain("https://openhakka.com/word/%E7%99%BC%E5%A4%A2");
       expect(items[0].text).toContain("OpenHakka Dictionary");
       expect(items[0].text).not.toMatch(/Open Dictionary|Open Multi-Dialect/);
+      expect(items[0].labelEn).toContain("website, editorial compilation & glossary library");
+      expect(items[0].license).toContain("CC BY-SA 4.0 (compilation)");
+      expect(items[0].license).toContain("CC BY 4.0 (glossary library)");
     }
     const bib = buildEntryBibtex({
       key: "openhakka_dict_test",
@@ -57,7 +60,7 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       builtAt: "2027-03-14T10:00:00Z",
     });
     expect(bib.split("\n\n")).toHaveLength(1);
-    expect(bib).not.toContain("note =");
+    expect(bib).toContain("note = {Website and editorial compilation: CC BY-SA 4.0; glossary library: CC BY 4.0; see https://openhakka.com/about#sources}");
   });
 
   it("dynamically filters sources across all 5 formats (APA, MLA, LSA, GB/T 7714, BibTeX)", () => {
@@ -77,14 +80,17 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       expect(items.map((x) => x.id)).toEqual([
         "openhakka_dict_sub",
         "syndict2026meihui",
+        "hakkacl_hist_dicts",
         "rey1926",
       ]);
     }
-    expect(buildEntryCitations(opts, "apa")[1].text).toContain("SynDict and contributors. (2026).");
-    expect(buildEntryCitations(opts, "mla")[2].text).toContain("Rey, Charles.");
-    expect(buildEntryCitations(opts, "lsa")[2].text).toContain("Rey, Charles. 1926.");
-    expect(buildEntryCitations(opts, "gbt7714")[2].text).toContain("REY C.");
-    expect(buildEntryCitations(opts, "bibtex")[2].text).toContain("@book{rey1926,");
+    const byId = (fmt: (typeof CITATION_FORMATS)[number], id: string) =>
+      buildEntryCitations(opts, fmt).find((item) => item.id === id);
+    expect(byId("apa", "syndict2026meihui")?.text).toContain("SynDict and contributors. (2026).");
+    expect(byId("mla", "rey1926")?.text).toContain("Rey, Charles.");
+    expect(byId("lsa", "rey1926")?.text).toContain("Rey, Charles. 1926.");
+    expect(byId("gbt7714", "rey1926")?.text).toContain("REY C.");
+    expect(byId("bibtex", "rey1926")?.text).toContain("@book{rey1926,");
   });
 
   it("adds the access date to OpenHakka entry citations using each format's conventions", () => {
@@ -109,11 +115,140 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
     expect(itemsByFormat.gbt7714[0].text).toContain(`2027[2027-09-05]. ${entryUrl}.`);
     expect(itemsByFormat.bibtex[0].text).toContain("urldate = {2027-09-05}");
 
-    // Only OpenHakka's own website citation gets the access date; upstream
-    // bibliographic entries keep their own publication forms.
+    // SynDict is a fixed DOI dataset, so its bibliographic entry keeps its
+    // publication form rather than receiving a retrieval date.
     for (const fmt of CITATION_FORMATS) {
       expect(itemsByFormat[fmt][1].text).not.toContain("2027-09-05");
     }
+  });
+
+  it("adds each used HakkaCL core dataset with the manifest release version", () => {
+    const opts = {
+      key: "openhakka_core_sets",
+      title: "教",
+      path: "/char/%E6%95%99",
+      builtAt: "2027-01-01T00:00:00Z",
+      accessedAt: "2027-01-01",
+      releases: {
+        cldf: "v0.1.5",
+        toHakka: "v0.2.0",
+        charTables: "v1.0.0",
+        wordTables: "v1.0.0",
+      },
+      sources: {
+        hasCoreRecord: true,
+        glossSources: ["OpenHakka 詞義庫"],
+        hasCldf: true,
+        usesToHakka: true,
+        usesCharTables: true,
+        usesWordTables: true,
+      },
+    };
+    for (const fmt of CITATION_FORMATS) {
+      const items = buildEntryCitations(opts, fmt);
+      expect(items.map((item) => item.id)).toEqual([
+        "openhakka_core_sets",
+        "to_hakka",
+        "hakkacl_char_tables",
+        "hakkacl_word_tables",
+        "hakkacl_cldf",
+      ]);
+      const toHakka = items.find((item) => item.id === "to_hakka");
+      const charTables = items.find((item) => item.id === "hakkacl_char_tables");
+      const wordTables = items.find((item) => item.id === "hakkacl_word_tables");
+      const cldf = items.find((item) => item.id === "hakkacl_cldf");
+      expect(toHakka?.text).toMatch(fmt === "bibtex" ? /version = \{0\.2\.0\}/ : /Version 0\.2\.0/);
+      expect(charTables?.text).toMatch(
+        fmt === "bibtex" ? /version = \{1\.0\.0\}/ : /Version 1\.0\.0/,
+      );
+      expect(wordTables?.text).toMatch(
+        fmt === "bibtex" ? /version = \{1\.0\.0\}/ : /Version 1\.0\.0/,
+      );
+      expect(cldf?.text).toMatch(fmt === "bibtex" ? /version = \{0\.1\.5\}/ : /Version 0\.1\.5/);
+    }
+
+    const onlyToHakka = buildEntryCitations(
+      {
+        key: "openhakka_to_hakka_only",
+        title: "教",
+        path: "/char/%E6%95%99",
+        accessedAt: "2027-01-01",
+        sources: { hasCoreRecord: true, usesToHakka: true },
+      },
+      "apa",
+    );
+    expect(onlyToHakka.map((item) => item.id)).toEqual([
+      "openhakka_to_hakka_only",
+      "to_hakka",
+    ]);
+  });
+
+  it("cites the historical snapshot with only the used dictionary versions", () => {
+    const opts = {
+      key: "openhakka_hist_snapshot",
+      title: "例",
+      path: "/char/%E4%BE%8B",
+      builtAt: "2027-01-01T00:00:00Z",
+      accessedAt: "2027-01-01",
+      releases: {
+        histDicts: "snapshot-2027.02.01",
+        histDictsVersions: { rey1926: "0.6.0" },
+      },
+      sources: { hasCoreRecord: true, histLexSources: ["rey1926" as const] },
+    };
+    for (const fmt of CITATION_FORMATS) {
+      const items = buildEntryCitations(opts, fmt);
+      expect(items.map((item) => item.id)).toEqual([
+        "openhakka_hist_snapshot",
+        "hakkacl_hist_dicts",
+        "rey1926",
+      ]);
+      const histDataset = items.find((item) => item.id === "hakkacl_hist_dicts");
+      expect(histDataset?.license).toBe("CC BY 4.0");
+      expect(histDataset?.text).toContain(
+        fmt === "bibtex" ? "version = {snapshot-2027.02.01}" : "Snapshot 2027.02.01",
+      );
+      expect(histDataset?.text).toContain("rey1926 v0.6.0");
+      expect(histDataset?.text).not.toContain("maciver1926");
+    }
+    const bib = buildEntryBibtex(opts);
+    expect(bib).toContain("@misc{hakkacl_hist_dicts,");
+    expect(bib).toContain("version = {snapshot-2027.02.01}");
+    expect(bib).toContain("note = {rey1926 v0.6.0; CC BY 4.0}");
+  });
+
+  it("adds retrieval dates to undated dynamic online sources but not fixed DOI datasets", () => {
+    const opts = {
+      key: "openhakka_web_sources",
+      title: "發夢",
+      path: "/word/%E7%99%BC%E5%A4%A2",
+      builtAt: "2027-01-01T00:00:00Z",
+      accessedAt: "2027-09-05",
+      sources: {
+        hasCoreRecord: true,
+        glossSources: ["維基詞典（客語）", "梅惠客家話詞表（薪典及貢獻者）"],
+      },
+    };
+    const byId = (fmt: (typeof CITATION_FORMATS)[number], id: string) =>
+      buildEntryCitations(opts, fmt).find((item) => item.id === id);
+    expect(byId("apa", "wiktionary_zh")?.text).toContain(
+      "Retrieved September 5, 2027, from https://zh.wiktionary.org/",
+    );
+    expect(byId("mla", "wiktionary_zh")?.text).toContain(
+      "https://zh.wiktionary.org/. Accessed 5 Sept. 2027.",
+    );
+    expect(byId("lsa", "wiktionary_zh")?.text).toContain(
+      "https://zh.wiktionary.org/ (accessed 5 September 2027).",
+    );
+    expect(byId("gbt7714", "wiktionary_zh")?.text).toContain(
+      "[2027-09-05]. https://zh.wiktionary.org/.",
+    );
+    const bib = buildEntryBibtex(opts);
+    const blocks = bib.split("\n\n");
+    const wiktionary = blocks.find((block) => block.startsWith("@misc{wiktionary_zh,"));
+    const syndict = blocks.find((block) => block.startsWith("@misc{syndict2026meihui,"));
+    expect(wiktionary).toContain("urldate = {2027-09-05}");
+    expect(syndict).not.toContain("urldate");
   });
 
   it("emits separate deduplicated BibTeX entries for all supported upstream sources", () => {
@@ -145,6 +280,7 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       "hkilang_tts",
       "hakkacl_cldf",
       "mcpdict",
+      "hakkacl_hist_dicts",
       "rey1926",
       "maciver1926",
       "moe_taiwan_hakka",
@@ -164,11 +300,16 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
     };
     for (const fmt of CITATION_FORMATS) {
       const items = buildEntryCitations(fallbackOpts, fmt);
-      expect(items.map((x) => x.id)).toEqual(["rey1926", "moe_taiwan_hakka", "hakka_cert_115"]);
+      expect(items.map((x) => x.id)).toEqual([
+        "hakkacl_hist_dicts",
+        "rey1926",
+        "moe_taiwan_hakka",
+        "hakka_cert_115",
+      ]);
       for (const item of items) {
-        expect(item.text).toContain("OpenHakka");
         expect(item.text).not.toMatch(/OpenHakka \/ HakkaCL|中華民國|中华民国|R\.O\.C\./i);
       }
+      expect(items.find((x) => x.id === "rey1926")?.text).toContain("OpenHakka");
     }
   });
 

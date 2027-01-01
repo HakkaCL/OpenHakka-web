@@ -10,7 +10,7 @@
 
 ## Linguistic Data Sources
 1. **HakkaCL Curated Tables & Core Glossary ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))**
-   - [`HakkaCL/to-hakka`](https://github.com/HakkaCL/to-hakka) `v0.2.0` — Standard Huiyang lexicon (`惠陽標準_{chars,words}.tsv`)
+   - [`HakkaCL/to-hakka`](https://github.com/HakkaCL/to-hakka) `v0.2.0` — Standard Huiyang lexicon (`惠陽標準_{chars,words}.tsv`); code MIT, bundled lexicon data CC BY 4.0
    - [`HakkaCL/Hakka-Char-Tables`](https://github.com/HakkaCL/Hakka-Char-Tables) `v1.0.0` — 10 core Hakka character tables (incl. `惠陽1987` & `惠陽淡水` archived separately)
    - [`HakkaCL/Hakka-Word-Tables`](https://github.com/HakkaCL/Hakka-Word-Tables) `v1.0.0` — 9 core fieldwork word tables
    - [`HakkaCL/Hakka-CLDF`](https://github.com/HakkaCL/Hakka-CLDF) `v0.1.4` — CLDF 1.2 comparative dataset across 231 Hakka & She varieties (1860–2024) and Middle Chinese positions

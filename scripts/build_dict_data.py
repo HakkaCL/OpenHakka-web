@@ -1626,6 +1626,7 @@ def main(argv: list[str] | None = None) -> None:
     chars_data: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     chars_meta: dict[str, dict[str, object]] = {}
     words_readings: dict[str, dict[str, list[dict[str, str]]]] = defaultdict(lambda: defaultdict(list))
+    word_repo_sources: dict[str, set[str]] = defaultdict(set)
     word_primary_hy: dict[str, str] = {}
     dialect_char_counts: dict[str, int] = {}
     dialect_word_counts: dict[str, int] = {}
@@ -1691,6 +1692,7 @@ def main(argv: list[str] | None = None) -> None:
                     rec["n"] = note
                 if not any(x["p"] == kp for x in words_readings[w][slug]):
                     words_readings[w][slug].append(rec)
+                    word_repo_sources[w].add(w_repo_key)
                 if slug == "huiyang" and w not in word_primary_hy:
                     word_primary_hy[w] = kp
                 if "…" not in w and "□" not in w and len(kp.split()) == len(w):
@@ -2401,6 +2403,11 @@ def main(argv: list[str] | None = None) -> None:
             comps.sort(key=lambda x: (-x[0], len(x[1]), x[1]))
             top_cws = [cw for _, cw in comps[:18]]
             rec["cw"] = top_cws
+            cw_sources = sorted(
+                {repo for cw in top_cws for repo in word_repo_sources.get(cw, set())}
+            )
+            if cw_sources:
+                rec["cwsrc"] = cw_sources
             poly_dialects = [slug for slug, rlist in readings.items() if len(rlist) >= 2]
             if poly_dialects and top_cws:
                 cws_map: dict[str, str] = {}

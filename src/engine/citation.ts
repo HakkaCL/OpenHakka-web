@@ -14,6 +14,21 @@ export interface EntryCitationSources {
   hasCldf?: boolean;
   hasMcpdict?: boolean;
   hasHkilang?: boolean;
+  /** True when this page shows HakkaCL's standard Huiyang lexicon. */
+  usesToHakka?: boolean;
+  /** True when this page shows readings from Hakka-Char-Tables. */
+  usesCharTables?: boolean;
+  /** True when this page shows words from Hakka-Word-Tables. */
+  usesWordTables?: boolean;
+}
+
+export interface CitationReleases {
+  cldf?: string;
+  toHakka?: string;
+  charTables?: string;
+  wordTables?: string;
+  histDicts?: string;
+  histDictsVersions?: Record<string, string>;
 }
 
 export interface EntryCitationOpts {
@@ -24,6 +39,8 @@ export interface EntryCitationOpts {
   /** Access date; defaults to the day the citation is generated. */
   accessedAt?: string | Date;
   sources?: EntryCitationSources;
+  /** Release identifiers recorded in the site manifest. */
+  releases?: CitationReleases;
 }
 
 export interface CitationItem {
@@ -48,7 +65,21 @@ interface UpstreamSourceDef {
   mla: string;
   lsa: string;
   gbt7714: string;
+  /** Undated / continuously updated web sources need a retrieval date. */
+  retrievedOnline?: boolean;
 }
+
+const DEFAULT_CITATION_RELEASES: Required<CitationReleases> = {
+  cldf: "v0.1.4",
+  toHakka: "v0.2.0",
+  charTables: "v1.0.0",
+  wordTables: "v1.0.0",
+  histDicts: "snapshot-2027.01.01",
+  histDictsVersions: {
+    rey1926: "0.5.0",
+    maciver1926: "0.4.0",
+  },
+};
 
 function formatBibEntry(
   entryType: "misc" | "book",
@@ -142,6 +173,199 @@ function formatAccessDate(value?: string | Date): AccessDateParts {
   };
 }
 
+function resolveCitationReleases(releases?: CitationReleases): Required<CitationReleases> {
+  return {
+    cldf: releases?.cldf ?? DEFAULT_CITATION_RELEASES.cldf,
+    toHakka: releases?.toHakka ?? DEFAULT_CITATION_RELEASES.toHakka,
+    charTables: releases?.charTables ?? DEFAULT_CITATION_RELEASES.charTables,
+    wordTables: releases?.wordTables ?? DEFAULT_CITATION_RELEASES.wordTables,
+    histDicts: releases?.histDicts ?? DEFAULT_CITATION_RELEASES.histDicts,
+    histDictsVersions: {
+      ...DEFAULT_CITATION_RELEASES.histDictsVersions,
+      ...(releases?.histDictsVersions ?? {}),
+    },
+  };
+}
+
+function stripVersionPrefix(version: string): string {
+  return version.replace(/^v/i, "");
+}
+
+function versionWithPrefix(version: string): string {
+  return `v${stripVersionPrefix(version)}`;
+}
+
+function apaWithRetrieval(text: string, accessed: AccessDateParts): string {
+  const match = /(https?:\/\/\S+)\s*$/.exec(text);
+  if (!match) return text;
+  const prefix = text.slice(0, match.index).trimEnd();
+  return `${prefix} Retrieved ${accessed.apa}, from ${match[1]}`;
+}
+
+function mlaWithAccessDate(text: string, accessed: AccessDateParts): string {
+  const base = text.trim();
+  return `${base}${base.endsWith(".") ? "" : "."} Accessed ${accessed.mla}.`;
+}
+
+function lsaWithAccessDate(text: string, accessed: AccessDateParts): string {
+  const base = text.trim().replace(/\.$/, "");
+  return `${base} (accessed ${accessed.lsa}).`;
+}
+
+function gbt7714WithAccessDate(text: string, accessed: AccessDateParts): string {
+  const match = /(https?:\/\/\S+)\s*$/.exec(text);
+  if (!match) return text;
+  const prefix = text.slice(0, match.index).trimEnd();
+  const separator = prefix.endsWith(".") ? " " : ". ";
+  return `${prefix}${separator}[${accessed.iso}]. ${match[1]}`;
+}
+
+const HAKKA_DATASET_LICENSE = "CC BY 4.0";
+
+function makeToHakkaDef(release: string): UpstreamSourceDef {
+  const version = stripVersionPrefix(release);
+  const shown = versionWithPrefix(release);
+  const title = "to-hakka Standard Huiyang Character and Word Tables";
+  return {
+    id: "to_hakka",
+    labelZhHant: `to-hakka ${shown}（標準惠陽字詞表）`,
+    labelZhHans: `to-hakka ${shown}（标准惠阳字词表）`,
+    labelEn: `to-hakka ${shown} (Standard Huiyang lexicon)`,
+    license: "CC BY 4.0 (data) · MIT (code)",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{HakkaCL contributors}"],
+      ["title", title],
+      ["version", version],
+      ["year", "2026"],
+      ["url", "https://github.com/HakkaCL/to-hakka"],
+    ],
+    bibNote: "Data CC BY 4.0; code MIT; upstream data sources are listed in NOTICE.md",
+    apa: `HakkaCL contributors. (2026). ${title} (Version ${version}) [Data set]. GitHub. https://github.com/HakkaCL/to-hakka`,
+    mla: `HakkaCL contributors. "${title}." Version ${version}, GitHub, 2026, https://github.com/HakkaCL/to-hakka.`,
+    lsa: `HakkaCL contributors. 2026. ${title} (Version ${version}). https://github.com/HakkaCL/to-hakka.`,
+    gbt7714: `HakkaCL Contributors. ${title} (Version ${version})[DS/OL]. GitHub, 2026. https://github.com/HakkaCL/to-hakka.`,
+  };
+}
+
+function makeCharTablesDef(release: string): UpstreamSourceDef {
+  const version = stripVersionPrefix(release);
+  const shown = versionWithPrefix(release);
+  const title = "Hakka Char Tables: Hakka Character-Pronunciation Tables";
+  return {
+    id: "hakkacl_char_tables",
+    labelZhHant: `客家話字音表 ${shown}（Hakka Char Tables）`,
+    labelZhHans: `客家话字音表 ${shown}（Hakka Char Tables）`,
+    labelEn: `Hakka Char Tables ${shown}`,
+    license: HAKKA_DATASET_LICENSE,
+    bibType: "misc",
+    bibFields: [
+      ["author", "{HakkaCL contributors}"],
+      ["title", title],
+      ["version", version],
+      ["year", "2027"],
+      ["url", "https://github.com/HakkaCL/Hakka-Char-Tables"],
+    ],
+    bibNote: "CC BY 4.0; original source books are listed in the repository NOTICE.md",
+    apa: `HakkaCL contributors. (2027). ${title} (Version ${version}) [Data set]. GitHub. https://github.com/HakkaCL/Hakka-Char-Tables`,
+    mla: `HakkaCL contributors. "${title}." Version ${version}, GitHub, 2027, https://github.com/HakkaCL/Hakka-Char-Tables.`,
+    lsa: `HakkaCL contributors. 2027. ${title} (Version ${version}). https://github.com/HakkaCL/Hakka-Char-Tables.`,
+    gbt7714: `HakkaCL Contributors. ${title} (Version ${version})[DS/OL]. GitHub, 2027. https://github.com/HakkaCL/Hakka-Char-Tables.`,
+  };
+}
+
+function makeWordTablesDef(release: string): UpstreamSourceDef {
+  const version = stripVersionPrefix(release);
+  const shown = versionWithPrefix(release);
+  const title = "Hakka Word Tables: Hakka Word-Pronunciation Tables";
+  return {
+    id: "hakkacl_word_tables",
+    labelZhHant: `客家話詞音表 ${shown}（Hakka Word Tables）`,
+    labelZhHans: `客家话词音表 ${shown}（Hakka Word Tables）`,
+    labelEn: `Hakka Word Tables ${shown}`,
+    license: HAKKA_DATASET_LICENSE,
+    bibType: "misc",
+    bibFields: [
+      ["author", "{HakkaCL contributors}"],
+      ["title", title],
+      ["version", version],
+      ["year", "2027"],
+      ["url", "https://github.com/HakkaCL/Hakka-Word-Tables"],
+    ],
+    bibNote: "CC BY 4.0; original source books are listed in the repository NOTICE.md",
+    apa: `HakkaCL contributors. (2027). ${title} (Version ${version}) [Data set]. GitHub. https://github.com/HakkaCL/Hakka-Word-Tables`,
+    mla: `HakkaCL contributors. "${title}." Version ${version}, GitHub, 2027, https://github.com/HakkaCL/Hakka-Word-Tables.`,
+    lsa: `HakkaCL contributors. 2027. ${title} (Version ${version}). https://github.com/HakkaCL/Hakka-Word-Tables.`,
+    gbt7714: `HakkaCL Contributors. ${title} (Version ${version})[DS/OL]. GitHub, 2027. https://github.com/HakkaCL/Hakka-Word-Tables.`,
+  };
+}
+
+function makeCldfDef(release: string): UpstreamSourceDef {
+  const version = stripVersionPrefix(release);
+  const shown = versionWithPrefix(release);
+  const title =
+    "Hakka-CLDF: Cross-Linguistic Data Formats Dataset and Quantitative Dialectology Pipeline Across 229 Hakka and She Varieties (1860–2024)";
+  return {
+    id: "hakkacl_cldf",
+    labelZhHant: `Hakka-CLDF ${shown}（231 點方言比較數據集）`,
+    labelZhHans: `Hakka-CLDF ${shown}（231 点方言比较数据集）`,
+    labelEn: `Hakka-CLDF ${shown} (231 comparative varieties)`,
+    license: "CC BY 4.0 (data) · MIT (code)",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{HakkaCL contributors}"],
+      ["title", title],
+      ["version", version],
+      ["year", "2027"],
+      ["url", "https://github.com/HakkaCL/Hakka-CLDF"],
+    ],
+    bibNote: "Data CC BY 4.0; code MIT; see CITATION.cff for the accompanying paper",
+    apa: `HakkaCL contributors. (2027). ${title} (Version ${version}) [Data set]. GitHub. https://github.com/HakkaCL/Hakka-CLDF`,
+    mla: `HakkaCL contributors. "${title}." Version ${version}, GitHub, 2027, https://github.com/HakkaCL/Hakka-CLDF.`,
+    lsa: `HakkaCL contributors. 2027. ${title} (Version ${version}). https://github.com/HakkaCL/Hakka-CLDF.`,
+    gbt7714: `HakkaCL Contributors. ${title} (Version ${version})[DS/OL]. GitHub, 2027. https://github.com/HakkaCL/Hakka-CLDF.`,
+  };
+}
+
+function makeHistDictsDef(
+  releases: Required<CitationReleases>,
+  used: HistLexSourceId[],
+): UpstreamSourceDef {
+  const snapshot = releases.histDicts;
+  const snapshotShown = /^snapshot-/.test(snapshot) ? snapshot.replace(/^snapshot-/, "") : snapshot;
+  const year = /^snapshot-(\d{4})/.exec(snapshot)?.[1] ?? "2027";
+  const components = used
+    .map((id) => {
+      const version = releases.histDictsVersions[id];
+      return version ? `${id} ${versionWithPrefix(version)}` : null;
+    })
+    .filter((value): value is string => Boolean(value));
+  const descriptor = components.length
+    ? `Snapshot ${snapshotShown}; ${components.join(", ")}`
+    : `Snapshot ${snapshotShown}`;
+  const title = "Hakka Historical Dicts";
+  return {
+    id: "hakkacl_hist_dicts",
+    labelZhHant: `客家話歷史辭書數據集（Hakka Historical Dicts，快照 ${snapshotShown}）`,
+    labelZhHans: `客家话历史辞书数据集（Hakka Historical Dicts，快照 ${snapshotShown}）`,
+    labelEn: `Hakka Historical Dicts (snapshot ${snapshotShown})`,
+    license: HAKKA_DATASET_LICENSE,
+    bibType: "misc",
+    bibFields: [
+      ["author", "{HakkaCL contributors}"],
+      ["title", title],
+      ["version", snapshot],
+      ["year", year],
+      ["url", "https://github.com/HakkaCL/Hakka-Historical-Dicts"],
+    ],
+    bibNote: `${components.length ? `${components.join("; ")}; ` : ""}CC BY 4.0`,
+    apa: `HakkaCL contributors. (${year}). ${title} (${descriptor}) [Data set]. GitHub. https://github.com/HakkaCL/Hakka-Historical-Dicts`,
+    mla: `HakkaCL contributors. "${title}." ${descriptor}, GitHub, ${year}, https://github.com/HakkaCL/Hakka-Historical-Dicts.`,
+    lsa: `HakkaCL contributors. ${year}. ${title} (${descriptor}). https://github.com/HakkaCL/Hakka-Historical-Dicts.`,
+    gbt7714: `HakkaCL Contributors. ${title} (${descriptor})[DS/OL]. GitHub, ${year}. https://github.com/HakkaCL/Hakka-Historical-Dicts.`,
+  };
+}
+
 function mapRawSourceToKey(raw: string): string | null {
   const s = raw.trim();
   if (!s || s === "OpenHakka 詞義庫" || s === "OpenHakka") return null;
@@ -179,6 +403,7 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
   },
   wiktionary_zh: {
     id: "wiktionary_zh",
+    retrievedOnline: true,
     labelZhHant: "中文維基詞典",
     labelZhHans: "中文维基词典",
     labelEn: "Chinese Wiktionary",
@@ -197,6 +422,7 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
   },
   wiktionary_en: {
     id: "wiktionary_en",
+    retrievedOnline: true,
     labelZhHant: "英文維基詞典",
     labelZhHans: "英文维基词典",
     labelEn: "English Wiktionary",
@@ -215,6 +441,7 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
   },
   cc_cedict: {
     id: "cc_cedict",
+    retrievedOnline: true,
     labelZhHant: "CC-CEDICT（MDBG）",
     labelZhHans: "CC-CEDICT（MDBG）",
     labelEn: "CC-CEDICT (MDBG)",
@@ -233,6 +460,7 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
   },
   wikipedia_hak: {
     id: "wikipedia_hak",
+    retrievedOnline: true,
     labelZhHant: "客家語維基百科",
     labelZhHans: "客家语维基百科",
     labelEn: "Hakka Wikipedia",
@@ -251,6 +479,7 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
   },
   hkilang_tts: {
     id: "hkilang_tts",
+    retrievedOnline: true,
     labelZhHant: "香港本土語言保育協會（HKILANG）",
     labelZhHans: "香港本土语言保育协会（HKILANG）",
     labelEn: "Hong Kong Hakka Lexicon (hkilang/TTS)",
@@ -267,27 +496,9 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
     lsa: "Association for Conservation of Hong Kong Indigenous Languages. n.d. Hong Kong Hakka Pronunciation Lexicon (hkilang/TTS). https://github.com/hkilang/TTS.",
     gbt7714: "香港本土語言保育協會. Hong Kong Hakka Pronunciation Lexicon (hkilang/TTS)[DS/OL]. GitHub. https://github.com/hkilang/TTS.",
   },
-  hakkacl_cldf: {
-    id: "hakkacl_cldf",
-    labelZhHant: "Hakka-CLDF（231 點方言比較數據集）",
-    labelZhHans: "Hakka-CLDF（231 点方言比较数据集）",
-    labelEn: "Hakka-CLDF (231 comparative varieties)",
-    license: "CC BY 4.0 / MIT",
-    bibType: "misc",
-    bibFields: [
-      ["author", "{HakkaCL Contributors}"],
-      ["title", "Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties"],
-      ["year", "2026"],
-      ["url", "https://github.com/HakkaCL/Hakka-CLDF"],
-    ],
-    bibNote: "CC BY 4.0 (core tables) / MIT (MCPDict-derived varieties)",
-    apa: "HakkaCL contributors. (2026). Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties [Data set]. GitHub. https://github.com/HakkaCL/Hakka-CLDF",
-    mla: 'HakkaCL contributors. "Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties." GitHub, 2026, https://github.com/HakkaCL/Hakka-CLDF.',
-    lsa: "HakkaCL contributors. 2026. Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties. https://github.com/HakkaCL/Hakka-CLDF.",
-    gbt7714: "HakkaCL Contributors. Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties[DS/OL]. GitHub, 2026. https://github.com/HakkaCL/Hakka-CLDF.",
-  },
   mcpdict: {
     id: "mcpdict",
+    retrievedOnline: true,
     labelZhHant: "MCPDict（漢字音典）",
     labelZhHans: "MCPDict（汉字音典）",
     labelEn: "MCPDict",
@@ -367,6 +578,7 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
   },
   moe_taiwan_hakka: {
     id: "moe_taiwan_hakka",
+    retrievedOnline: true,
     labelZhHant: "臺灣教育部《臺灣客語辭典》",
     labelZhHans: "台湾教育部《台湾客语辞典》",
     labelEn: "Taiwan MOE Hakka Dictionary",
@@ -404,17 +616,30 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
   },
 };
 
-function collectUpstreamDefs(sources: EntryCitationSources): UpstreamSourceDef[] {
+function collectUpstreamDefs(
+  sources: EntryCitationSources,
+  releases: Required<CitationReleases>,
+): UpstreamSourceDef[] {
   const seen = new Set<string>();
   const out: UpstreamSourceDef[] = [];
+  const defs: Record<string, UpstreamSourceDef> = {
+    ...UPSTREAM_SOURCE_DEFS,
+    to_hakka: makeToHakkaDef(releases.toHakka),
+    hakkacl_char_tables: makeCharTablesDef(releases.charTables),
+    hakkacl_word_tables: makeWordTablesDef(releases.wordTables),
+    hakkacl_cldf: makeCldfDef(releases.cldf),
+  };
   const push = (id: string | null) => {
     if (!id || seen.has(id)) return;
-    const def = UPSTREAM_SOURCE_DEFS[id];
+    const def = defs[id];
     if (!def) return;
     seen.add(id);
     out.push(def);
   };
 
+  if (sources.usesToHakka) push("to_hakka");
+  if (sources.usesCharTables) push("hakkacl_char_tables");
+  if (sources.usesWordTables) push("hakkacl_word_tables");
   for (const raw of sources.glossSources ?? []) {
     push(mapRawSourceToKey(raw));
   }
@@ -424,8 +649,14 @@ function collectUpstreamDefs(sources: EntryCitationSources): UpstreamSourceDef[]
   if (sources.hasHkilang) push("hkilang_tts");
   if (sources.hasCldf) push("hakkacl_cldf");
   if (sources.hasMcpdict) push("mcpdict");
-  for (const hist of sources.histLexSources ?? []) {
-    push(hist);
+  const histSources = Array.from(new Set(sources.histLexSources ?? []));
+  if (histSources.length > 0) {
+    const dataset = makeHistDictsDef(releases, histSources);
+    seen.add(dataset.id);
+    out.push(dataset);
+    for (const hist of histSources) {
+      push(hist);
+    }
   }
   if (sources.hasMoe) push("moe_taiwan_hakka");
   if (sources.hasHakkaCert) push("hakka_cert_115");
@@ -433,23 +664,35 @@ function collectUpstreamDefs(sources: EntryCitationSources): UpstreamSourceDef[]
   return out;
 }
 
-function formatUpstreamItem(def: UpstreamSourceDef, format: CitationFormat, viaUrl?: string): CitationItem {
+function formatUpstreamItem(
+  def: UpstreamSourceDef,
+  format: CitationFormat,
+  accessed: AccessDateParts,
+  viaUrl?: string,
+): CitationItem {
   let text: string;
   if (format === "bibtex") {
+    const bibFields: Array<[string, string]> = def.retrievedOnline
+      ? [...def.bibFields, ["urldate", accessed.iso]]
+      : def.bibFields;
     text = formatBibEntry(
       def.bibType,
       def.id,
-      def.bibFields,
+      bibFields,
       viaUrl ? `${def.bibNote}; accessed verbatim via OpenHakka (${viaUrl})` : def.bibNote,
     );
   } else if (format === "apa") {
-    text = viaUrl ? `${def.apa} (Accessed verbatim via OpenHakka: ${viaUrl})` : def.apa;
+    const base = def.retrievedOnline ? apaWithRetrieval(def.apa, accessed) : def.apa;
+    text = viaUrl ? `${base} (Accessed verbatim via OpenHakka: ${viaUrl})` : base;
   } else if (format === "mla") {
-    text = viaUrl ? `${def.mla} Accessed verbatim via OpenHakka, ${viaUrl}.` : def.mla;
+    const base = def.retrievedOnline ? mlaWithAccessDate(def.mla, accessed) : def.mla;
+    text = viaUrl ? `${base} Accessed verbatim via OpenHakka, ${viaUrl}.` : base;
   } else if (format === "lsa") {
-    text = viaUrl ? `${def.lsa} Accessed verbatim via OpenHakka: ${viaUrl}.` : def.lsa;
+    const base = def.retrievedOnline ? lsaWithAccessDate(def.lsa, accessed) : def.lsa;
+    text = viaUrl ? `${base} Accessed verbatim via OpenHakka: ${viaUrl}.` : base;
   } else {
-    text = viaUrl ? `${def.gbt7714} (經由 OpenHakka 原文檢視: ${viaUrl})` : def.gbt7714;
+    const base = def.retrievedOnline ? gbt7714WithAccessDate(def.gbt7714, accessed) : def.gbt7714;
+    text = viaUrl ? `${base} (經由 OpenHakka 原文檢視: ${viaUrl})` : base;
   }
   return {
     id: def.id,
@@ -471,20 +714,22 @@ function formatOpenHakkaEntryItem(
   accessed: AccessDateParts,
 ): CitationItem {
   let text: string;
+  const note =
+    "Website and editorial compilation: CC BY-SA 4.0; glossary library: CC BY 4.0" +
+    (hasUpstream ? "; data sources used on this page are cited separately" : "") +
+    "; see https://openhakka.com/about#sources";
   if (format === "bibtex") {
     text = formatBibEntry(
       "misc",
       key,
       [
-        ["author", "{OpenHakka / HakkaCL Contributors}"],
+        ["author", "{OpenHakka / HakkaCL contributors}"],
         ["title", `${title} — OpenHakka Dictionary`],
         ["year", year],
         ["url", url],
         ["urldate", accessed.iso],
       ],
-      hasUpstream
-        ? "Web presentation and multi-source compilation; cite the upstream source entries below as applicable"
-        : undefined,
+      note,
     );
   } else if (format === "apa") {
     text = `OpenHakka / HakkaCL contributors. (${year}). ${title}. OpenHakka Dictionary. Retrieved ${accessed.apa}, from ${url}`;
@@ -497,10 +742,10 @@ function formatOpenHakkaEntryItem(
   }
   return {
     id: key,
-    labelZhHant: "OpenHakka 本頁彙編",
-    labelZhHans: "OpenHakka 本页汇编",
-    labelEn: "OpenHakka entry",
-    license: "CC BY 4.0 / CC BY-SA 4.0",
+    labelZhHant: "OpenHakka Dictionary — 網站、編纂與詞表庫",
+    labelZhHans: "OpenHakka Dictionary — 网站、编纂与词表库",
+    labelEn: "OpenHakka Dictionary — website, editorial compilation & glossary library",
+    license: "CC BY-SA 4.0 (compilation) · CC BY 4.0 (glossary library)",
     text,
   };
 }
@@ -508,11 +753,12 @@ function formatOpenHakkaEntryItem(
 export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFormat): CitationItem[] {
   const year = (opts.builtAt || "2026").slice(0, 4);
   const accessed = formatAccessDate(opts.accessedAt);
+  const releases = resolveCitationReleases(opts.releases);
   const url = `https://openhakka.com${opts.path.startsWith("/") ? opts.path : `/${opts.path}`}`;
-  const upstreamDefs = opts.sources ? collectUpstreamDefs(opts.sources) : [];
+  const upstreamDefs = opts.sources ? collectUpstreamDefs(opts.sources, releases) : [];
 
   if (opts.sources?.hasCoreRecord === false && upstreamDefs.length > 0) {
-    return upstreamDefs.map((def) => formatUpstreamItem(def, format, url));
+    return upstreamDefs.map((def) => formatUpstreamItem(def, format, accessed, url));
   }
 
   const primary = formatOpenHakkaEntryItem(
@@ -524,7 +770,7 @@ export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFor
     upstreamDefs.length > 0,
     accessed,
   );
-  return [primary, ...upstreamDefs.map((def) => formatUpstreamItem(def, format))];
+  return [primary, ...upstreamDefs.map((def) => formatUpstreamItem(def, format, accessed))];
 }
 
 export function formatEntryCitationText(opts: EntryCitationOpts, format: CitationFormat): string {

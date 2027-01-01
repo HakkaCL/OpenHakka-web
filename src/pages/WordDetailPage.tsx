@@ -162,6 +162,7 @@ export function WordDetailPage(props: Props) {
   const [hakkaCertEntry, setHakkaCertEntry] = useState<HakkaCertEntry | null>(null);
   const [histLexEntry, setHistLexEntry] = useState<HistLexEntry | null>(null);
   const [charReadings, setCharReadings] = useState<Record<string, string[]>>({});
+  const [charReadingSources, setCharReadingSources] = useState<Array<"to-hakka" | "char">>([]);
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
@@ -178,6 +179,7 @@ export function WordDetailPage(props: Props) {
     setHakkaCertEntry(null);
     setHistLexEntry(null);
     setCharReadings({});
+    setCharReadingSources([]);
     Promise.all([
       loadWordRecord(props.headword).catch(() => null),
       loadMoeEntry(props.headword).catch(() => null),
@@ -198,20 +200,50 @@ export function WordDetailPage(props: Props) {
   }, [props.headword]);
 
   const chars = extractHanChars(record?.w ?? props.headword);
+  const citationReleases = {
+    cldf: props.manifest.cldfRelease,
+    toHakka: props.manifest.toHakkaRelease,
+    charTables: props.manifest.charTablesRelease,
+    wordTables: props.manifest.wordTablesRelease,
+    histDicts: props.manifest.histDictsRelease,
+    histDictsVersions: props.manifest.histDictsVersions,
+  };
 
   useEffect(() => {
     let alive = true;
     if (!props.coreCharsReady || !record || chars.length === 0) {
       setCharReadings({});
+      setCharReadingSources([]);
       return;
     }
-    searchClient
-      .getCharReadings(chars, props.activeDialect)
-      .then((map) => {
-        if (alive) setCharReadings(map);
+    Promise.all([
+      searchClient.getCharReadings(chars, props.activeDialect),
+      Promise.all(chars.map((ch) => searchClient.getChar(ch))),
+    ])
+      .then(([map, charRecords]) => {
+        if (!alive) return;
+        setCharReadings(map);
+        const sources = new Set<"to-hakka" | "char">();
+        chars.forEach((ch, index) => {
+          if (!map[ch]?.length) return;
+          if (props.activeDialect === "huiyang") {
+            sources.add("to-hakka");
+            return;
+          }
+          const coreRecord = charRecords[index];
+          if ((coreRecord?.r?.[props.activeDialect]?.length ?? 0) > 0) {
+            sources.add("char");
+          } else if ((coreRecord?.r?.huiyang?.length ?? 0) > 0) {
+            sources.add("to-hakka");
+          }
+        });
+        setCharReadingSources(Array.from(sources));
       })
       .catch(() => {
-        if (alive) setCharReadings({});
+        if (alive) {
+          setCharReadings({});
+          setCharReadingSources([]);
+        }
       });
     return () => {
       alive = false;
@@ -256,6 +288,7 @@ export function WordDetailPage(props: Props) {
         hasHakkaCert: Boolean(hakkaCertEntry),
         histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
       },
+      releases: citationReleases,
     };
     const fbToc: EntryTocItem[] = hasVerbatim
       ? [
@@ -444,7 +477,14 @@ export function WordDetailPage(props: Props) {
       hasHakkaCert: Boolean(hakkaCertEntry),
       histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
       hasHkilang: Boolean(record.d["hongkong-newterritories"]?.length),
+      usesToHakka:
+        (record.d["huiyang"]?.length ?? 0) > 0 || charReadingSources.includes("to-hakka"),
+      usesCharTables: charReadingSources.includes("char"),
+      usesWordTables: Object.entries(record.d).some(
+        ([slug, readings]) => slug !== "huiyang" && readings.length > 0,
+      ),
     },
+    releases: citationReleases,
   };
   const hasExamples = displayExamples.length > 0;
   const hasRelated = (record.var?.length ?? 0) > 0 || (record.syn?.length ?? 0) > 0 || chars.length > 0;

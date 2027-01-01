@@ -75,9 +75,9 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
       "GB/T 7714—2015 (Chinese national bibliography standard)",
     ),
     bibtex: l(
-      "BibTeX（LaTeX、Zotero、JabRef 等文獻管理工具）",
-      "BibTeX（LaTeX、Zotero、JabRef 等文献管理工具）",
-      "BibTeX (LaTeX, Zotero, JabRef, etc.)",
+      "BibTeX（LaTeX、Zotero、JabRef 等；urldate 以 BibLaTeX 為準）",
+      "BibTeX（LaTeX、Zotero、JabRef 等；urldate 以 BibLaTeX 为准）",
+      "BibTeX (LaTeX, Zotero, JabRef, etc.; urldate is read by BibLaTeX)",
     ),
   };
 
