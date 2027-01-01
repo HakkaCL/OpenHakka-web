@@ -61,11 +61,12 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
   const items = buildEntryCitations(citationOpts, format);
   const primaryItem = items.find((it) => it.id === citationOpts.key);
   const sourceItems = items.filter((it) => it.id !== citationOpts.key);
-  const showCompleteBundle = Boolean(primaryItem) && sourceItems.length > 0;
-  const completeBundleItems = primaryItem ? [...sourceItems, primaryItem] : items;
-  const copyAllText = (showCompleteBundle ? completeBundleItems : items)
+  const showCompleteCitation = Boolean(primaryItem) && sourceItems.length > 0;
+  const completeCitationItems = primaryItem ? [...sourceItems, primaryItem] : items;
+  const completeCitationText = (showCompleteCitation ? completeCitationItems : items)
     .map((it) => it.text)
     .join("\n\n");
+  const copyActionId = showCompleteCitation ? "__complete__" : "__all__";
 
   const formatHint: Record<CitationFormat, string> = {
     apa: l("APA 第 7 版（心理學與社會科學常用）", "APA 第 7 版（心理学与社会科学常用）", "APA 7th edition"),
@@ -244,25 +245,25 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
           <p className="text-xs text-ink-muted">{formatHint[format]}</p>
 
           <div className="space-y-3">
-            {showCompleteBundle &&
+            {showCompleteCitation &&
               primaryItem &&
               renderCitationCard({
-                id: "__bundle__",
+                id: copyActionId,
                 label: l(
                   "完整引用",
                   "完整引用",
                   "Complete citation",
                 ),
                 license: l("各來源分別適用其許可", "各来源分别适用其许可", "Each source retains its own license"),
-                text: copyAllText,
+                text: completeCitationText,
                 copyLabel: l("複製完整引用", "复制完整引用", "Copy complete citation"),
               })}
-            {showCompleteBundle && (
+            {showCompleteCitation && (
               <h3 className="pt-1 text-xs font-medium text-ink-muted">
                 {l("各來源引用", "各来源引用", "Source citations")}
               </h3>
             )}
-            {(showCompleteBundle ? sourceItems : items).map((item) => {
+            {(showCompleteCitation ? sourceItems : items).map((item) => {
               const label =
                 locale === "en"
                   ? item.labelEn
@@ -292,7 +293,7 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
                 {l("下載 .bib", "下载 .bib", "Download .bib")}
               </button>
             )}
-            {failedId === "__all__" && (
+            {failedId === copyActionId && (
               <span role="alert" className="text-[11px] text-seal">
                 {t.copyFailed}
               </span>
@@ -308,19 +309,21 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => void handleCopy("__all__", copyAllText)}
+              onClick={() => void handleCopy(copyActionId, completeCitationText)}
               className={btnClass("primary", "md")}
             >
-              {copiedId === "__all__" ? (
+              {copiedId === copyActionId ? (
                 <Check className="h-3.5 w-3.5" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
-              {copiedId === "__all__"
+              {copiedId === copyActionId
                 ? t.copied
-                : items.length > 1
-                  ? l(`複製全部（${items.length} 條）`, `复制全部（${items.length} 条）`, `Copy all (${items.length})`)
-                  : l("複製引用", "复制引用", "Copy citation")}
+                : showCompleteCitation
+                  ? l("複製完整引用", "复制完整引用", "Copy complete citation")
+                  : items.length > 1
+                    ? l(`複製全部（${items.length} 條）`, `复制全部（${items.length} 条）`, `Copy all (${items.length})`)
+                    : l("複製引用", "复制引用", "Copy citation")}
             </button>
           </div>
         </div>
