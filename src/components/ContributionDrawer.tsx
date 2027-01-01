@@ -13,6 +13,14 @@ import {
   type ContributionTrigger,
   type CorrectionKind,
 } from "../engine/contribution";
+import {
+  buildContributionHandoffUrl,
+  contributionDraftStorageKey,
+  contributionSiteBaseUrl,
+  createContributionHandoff,
+  ContributionHandoffTooLargeError,
+  type ContributionFormDraft,
+} from "../engine/contributionHandoff";
 import { useAnnounce, useDialogFocus } from "../engine/a11y";
 import { copyToClipboard } from "../engine/clipboard";
 import {
@@ -24,6 +32,7 @@ import {
 import { formatDialectName } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { btnClass, iconBtnClass } from "./ui/controls";
+import { isNativeApp, openExternalUrl } from "../platform/native";
 
 interface Props {
   trigger: ContributionTrigger | null;
@@ -54,6 +63,9 @@ let inflightConfigPromise: Promise<ContributionApiConfig> | null = null;
 let turnstileScriptPromise: Promise<void> | null = null;
 
 function fetchApiConfig(): Promise<ContributionApiConfig> {
+  if (isNativeApp()) {
+    return Promise.resolve({ enabled: false, turnstileSiteKey: null });
+  }
   if (cachedConfig?.enabled) return Promise.resolve(cachedConfig);
   if (!inflightConfigPromise) {
     inflightConfigPromise = fetch("/api/contribute", { cache: "no-store" })
@@ -95,6 +107,7 @@ export function ContributionDrawer(props: Props) {
   const { locale, t: msgs } = useI18n();
   const announce = useAnnounce();
   const trigger = props.trigger;
+  const nativeHandoff = isNativeApp();
 
   const [config, setConfig] = useState<ContributionApiConfig | null>(null);
   const [headword, setHeadword] = useState("");
@@ -124,7 +137,7 @@ export function ContributionDrawer(props: Props) {
   const [copyFailed, setCopyFailed] = useState(false);
 
   const openedAtRef = useRef<number>(Date.now());
-  const hydratedKeyRef = useRef<string | null>(null);
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const turnstileBoxRef = useRef<HTMLDivElement>(null);
   const drawerPanelRef = useRef<HTMLDivElement>(null);
   const keepEditingBtnRef = useRef<HTMLButtonElement>(null);
@@ -190,6 +203,14 @@ export function ContributionDrawer(props: Props) {
           "Security check failed to load (network or blocker). Use an option below:",
         apiDisabled:
           "Direct submission is unavailable right now. Use an option below:",
+        nativeHandoffNotice:
+          "Android finishes submissions on the official website. Everything you enter here is carried over automatically.",
+        continueOnWebsite: "Continue on website",
+        handoffRestored: "Your draft from the app has been restored.",
+        handoffTooLarge:
+          "This draft is too large to carry in a link. Shorten it or use the GitHub option below.",
+        handoffOpenFailed:
+          "Could not open the website. Check that a browser is available and try again.",
         draftRestored: "Restored your unsaved draft.",
         clearDraft: "Discard draft",
         confirmCloseMsg: "You have unsaved text (saved as a local draft for this session). Close drawer?",
@@ -256,6 +277,13 @@ export function ContributionDrawer(props: Props) {
           "安全验证未能加载（可能受网络或拦截插件影响），可改用以下方式提交：",
         apiDisabled:
           "站内直传暂未启用，可改用以下方式提交：",
+        nativeHandoffNotice:
+          "Android 版会带你到官网完成安全验证和提交，当前填写的内容会自动带过去。",
+        continueOnWebsite: "带草稿去官网提交",
+        handoffRestored: "已带入你在 App 中填写的内容。",
+        handoffTooLarge:
+          "草稿内容太长，无法通过链接携带。请精简内容，或改用下方 GitHub 提交。",
+        handoffOpenFailed: "无法打开官网。请检查浏览器后重试。",
         draftRestored: "已恢复未提交的暂存草稿。",
         clearDraft: "清空草稿",
         confirmCloseMsg: "尚有未提交内容（已暂存为本次会话草稿），确定关闭吗？",
@@ -321,6 +349,13 @@ export function ContributionDrawer(props: Props) {
         "安全驗證未能載入（可能受網路或攔截外掛影響），可改用以下方式提交：",
       apiDisabled:
         "站內直傳暫未啟用，可改用以下方式提交：",
+      nativeHandoffNotice:
+        "Android 版會帶你到官網完成安全驗證與提交，目前填寫的內容會自動帶過去。",
+      continueOnWebsite: "帶草稿去官網提交",
+      handoffRestored: "已帶入你在 App 填寫的內容。",
+      handoffTooLarge:
+        "草稿內容太長，無法透過連結攜帶。請精簡內容，或改用下方 GitHub 提交。",
+      handoffOpenFailed: "無法開啟官網。請檢查瀏覽器後重試。",
       draftRestored: "已恢復未提交的暫存草稿。",
       clearDraft: "清空草稿",
       confirmCloseMsg: "尚有未提交內容（已暫存為本次會話草稿），確定關閉嗎？",
@@ -332,30 +367,15 @@ export function ContributionDrawer(props: Props) {
   }, [locale]);
 
   useEffect(() => {
-    if (!trigger) return;
+    if (!trigger || nativeHandoff) return;
     fetchApiConfig().then(setConfig);
-  }, [trigger]);
+  }, [trigger, nativeHandoff]);
 
   useEffect(() => {
     if (!trigger) return;
-    const key = `${trigger.mode}:${trigger.headword}`;
+    const key = contributionDraftStorageKey(trigger);
     openedAtRef.current = Date.now();
-    const saved = loadContributionDraft<{
-      headword?: string;
-      dialect?: string;
-      customDialect?: string;
-      correctionKind?: CorrectionKind;
-      suggestedReading?: string;
-      mandarin?: string;
-      zhGloss?: string;
-      enGloss?: string;
-      exampleHak?: string;
-      exampleZh?: string;
-      note?: string;
-      contributor?: string;
-      ccByConsent?: boolean;
-      showOptional?: boolean;
-    }>(key);
+    const saved = loadContributionDraft<ContributionFormDraft>(key);
 
     const hasDraftContent = Boolean(
       saved &&
@@ -367,6 +387,8 @@ export function ContributionDrawer(props: Props) {
           saved.exampleZh ||
           saved.note ||
           saved.customDialect ||
+          saved.contributor ||
+          saved.ccByConsent ||
           (trigger.mode === "new-word" && saved.headword)),
     );
 
@@ -387,7 +409,7 @@ export function ContributionDrawer(props: Props) {
     setExampleHak(hasDraftContent ? saved?.exampleHak ?? "" : "");
     setExampleZh(hasDraftContent ? saved?.exampleZh ?? "" : "");
     setNote(hasDraftContent ? saved?.note ?? "" : "");
-    if (hasDraftContent && saved?.contributor) setContributor(saved.contributor);
+    setContributor(hasDraftContent ? saved?.contributor ?? "" : "");
     setWebsite("");
     setCcByConsent(hasDraftContent ? Boolean(saved?.ccByConsent) : false);
     setShowOptional(hasDraftContent ? Boolean(saved?.showOptional) : false);
@@ -407,7 +429,7 @@ export function ContributionDrawer(props: Props) {
         // ignore
       }
     }
-    hydratedKeyRef.current = key;
+    setHydratedKey(key);
   }, [trigger, props.activeDialect]);
 
   const isDirty = Boolean(
@@ -421,12 +443,14 @@ export function ContributionDrawer(props: Props) {
         exampleHak.trim() ||
         exampleZh.trim() ||
         note.trim() ||
+        contributor.trim() ||
+        ccByConsent ||
         (trigger.mode === "new-word" && headword.trim() && headword.trim() !== trigger.headword)),
   );
 
   useEffect(() => {
     if (!trigger || submitted || !draftKey) return;
-    if (hydratedKeyRef.current !== draftKey) return;
+    if (hydratedKey !== draftKey) return;
     if (isDirty) {
       saveContributionDraft(draftKey, {
         headword,
@@ -451,6 +475,7 @@ export function ContributionDrawer(props: Props) {
     trigger,
     submitted,
     draftKey,
+    hydratedKey,
     isDirty,
     headword,
     dialect,
@@ -607,10 +632,49 @@ export function ContributionDrawer(props: Props) {
     }
   };
 
+  const handleNativeHandoff = async () => {
+    setSubmitting(true);
+    try {
+      const handoff = createContributionHandoff(trigger, {
+        headword,
+        dialect,
+        customDialect,
+        correctionKind,
+        suggestedReading,
+        mandarin,
+        zhGloss,
+        enGloss,
+        exampleHak,
+        exampleZh,
+        note,
+        contributor,
+        ccByConsent,
+        showOptional,
+      });
+      const url = buildContributionHandoffUrl(contributionSiteBaseUrl(), handoff);
+      await openExternalUrl(url);
+      if (draftKey) clearContributionDraft(draftKey);
+      setSubmitting(false);
+      props.onClose();
+    } catch (error) {
+      setErrorMsg(
+        error instanceof ContributionHandoffTooLargeError
+          ? copy.handoffTooLarge
+          : copy.handoffOpenFailed,
+      );
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting || submitted) return;
     setErrorMsg(null);
+
+    if (nativeHandoff) {
+      await handleNativeHandoff();
+      return;
+    }
 
     if (config && !config.enabled) {
       setErrorMsg(copy.apiDisabled);
@@ -834,7 +898,12 @@ export function ContributionDrawer(props: Props) {
             </div>
           ) : (
             <form id="contribution-form" noValidate onSubmit={handleSubmit} className="space-y-4">
-              {config && !config.enabled && (
+              {nativeHandoff && (
+                <div className="rounded-lg border border-malachite/25 bg-malachite-soft px-3.5 py-2.5 text-xs text-malachite">
+                  <p className="font-medium">{copy.nativeHandoffNotice}</p>
+                </div>
+              )}
+              {!nativeHandoff && config && !config.enabled && (
                 <div className="space-y-2 rounded-lg border border-ochre/30 bg-ochre-soft px-3.5 py-2.5 text-xs text-ochre">
                   <p className="font-medium">{copy.apiDisabled}</p>
                   <div className="flex flex-wrap gap-2">
@@ -866,7 +935,7 @@ export function ContributionDrawer(props: Props) {
 
               {restoredDraft && (
                 <div className="flex items-center justify-between gap-2 rounded-lg border border-malachite/25 bg-malachite-soft px-3.5 py-2 text-xs text-malachite">
-                  <span>{copy.draftRestored}</span>
+                  <span>{trigger.fromHandoff ? copy.handoffRestored : copy.draftRestored}</span>
                   <button
                     type="button"
                     onClick={handleClearDraft}
@@ -1245,15 +1314,24 @@ export function ContributionDrawer(props: Props) {
             <button
               type="submit"
               form="contribution-form"
-              disabled={submitting || config === null || Boolean(config && !config.enabled)}
+              disabled={
+                submitting ||
+                (!nativeHandoff && (config === null || Boolean(config && !config.enabled)))
+              }
               className={`${btnClass("primary", "md")} px-5`}
             >
-              <Send className="h-3.5 w-3.5" />
-              {submitting
-                ? copy.submitting
-                : config === null
-                  ? msgs.loadingGeneric
-                  : copy.submit}
+              {nativeHandoff ? (
+                <ExternalLink className="h-3.5 w-3.5" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              {nativeHandoff
+                ? copy.continueOnWebsite
+                : submitting
+                  ? copy.submitting
+                  : config === null
+                    ? msgs.loadingGeneric
+                    : copy.submit}
             </button>
           </div>
         )}

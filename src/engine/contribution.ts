@@ -75,6 +75,8 @@ export interface ContributionTrigger {
   contextDialects?: Record<string, string>;
   fieldworkPts?: number;
   onNext?: () => void;
+  /** Opened from an Android draft-handoff link rather than native in-app state. */
+  fromHandoff?: boolean;
 }
 
 export interface ContributionApiConfig {

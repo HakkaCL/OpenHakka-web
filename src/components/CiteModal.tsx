@@ -10,6 +10,7 @@ import { useAnnounce } from "../engine/a11y";
 import { copyToClipboard } from "../engine/clipboard";
 import { useI18n } from "../i18n/messages";
 import { btnClass, iconBtnClass, underlineTabClass } from "./ui/controls";
+import { exportBlob } from "../platform/native";
 
 interface Props {
   open: boolean;
@@ -99,19 +100,23 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
     }
   };
 
-  const handleDownloadBib = () => {
+  const handleDownloadBib = async () => {
     const bibText = buildEntryCitations(citationOpts, "bibtex")
       .map((it) => it.text)
       .join("\n\n");
-    const blob = new Blob([bibText + "\n"], { type: "application/x-bibtex;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${citationOpts.key}.bib`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    try {
+      setFailedId(null);
+      await exportBlob(
+        bibText + "\n",
+        `${citationOpts.key}.bib`,
+        "application/x-bibtex;charset=utf-8",
+      );
+    } catch {
+      setFailedId("__bib__");
+      window.setTimeout(() => {
+        setFailedId((cur) => (cur === "__bib__" ? null : cur));
+      }, 3200);
+    }
   };
 
   return (
@@ -251,9 +256,9 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
                 {l("下載 .bib", "下载 .bib", "Download .bib")}
               </button>
             )}
-            {failedId === "__all__" && (
+            {(failedId === "__all__" || failedId === "__bib__") && (
               <span role="alert" className="text-[11px] text-seal">
-                {t.copyFailed}
+                {failedId === "__bib__" ? l("下載失敗", "下载失败", "Download failed") : t.copyFailed}
               </span>
             )}
           </div>

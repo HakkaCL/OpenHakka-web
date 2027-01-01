@@ -22,6 +22,7 @@ import {
 } from "../engine/exporters";
 import { useI18n } from "../i18n/messages";
 import { NotationPills } from "../components/NotationPills";
+import { exportBlob, printPage } from "../platform/native";
 import {
   btnClass,
   inputClass,
@@ -62,18 +63,6 @@ interface Props {
 }
 
 const IS_HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u;
-
-function downloadBlob(data: BlobPart, filename: string, mime: string) {
-  const blob = new Blob([data], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export function AnnotatorPage(props: Props) {
   const { t, locale } = useI18n();
@@ -313,7 +302,7 @@ export function AnnotatorPage(props: Props) {
     }, 2000);
   };
 
-  const handleDownloadHtml = () => {
+  const handleDownloadHtml = async () => {
     try {
       const html = exportStandaloneHtml(
         effectiveTitle,
@@ -325,11 +314,17 @@ export function AnnotatorPage(props: Props) {
         activeMeta?.toneValues,
         locale,
       );
-      downloadBlob(html, `hakka-ruby-${props.activeDialect}.html`, "text/html;charset=utf-8");
-      markExportOk(
-        "html",
-        locale === "en" ? "HTML downloaded" : locale === "zh-Hans" ? "HTML 已导出" : "HTML 已匯出",
+      const exported = await exportBlob(
+        html,
+        `hakka-ruby-${props.activeDialect}.html`,
+        "text/html;charset=utf-8",
       );
+      if (exported) {
+        markExportOk(
+          "html",
+          locale === "en" ? "HTML downloaded" : locale === "zh-Hans" ? "HTML 已导出" : "HTML 已匯出",
+        );
+      }
     } catch {
       setExportError(
         locale === "en"
@@ -341,7 +336,7 @@ export function AnnotatorPage(props: Props) {
     }
   };
 
-  const handleDownloadSrt = () => {
+  const handleDownloadSrt = async () => {
     if (!lexicon) return;
     try {
       const cues = parseSrt(text);
@@ -368,11 +363,17 @@ export function AnnotatorPage(props: Props) {
         props.nlFuzzy,
         activeMeta?.toneValues,
       );
-      downloadBlob(out, `hakka-ruby-${props.activeDialect}.srt`, "text/plain;charset=utf-8");
-      markExportOk(
-        "srt",
-        locale === "en" ? "SRT exported" : locale === "zh-Hans" ? "SRT 已导出" : "SRT 已匯出",
+      const exported = await exportBlob(
+        out,
+        `hakka-ruby-${props.activeDialect}.srt`,
+        "text/plain;charset=utf-8",
       );
+      if (exported) {
+        markExportOk(
+          "srt",
+          locale === "en" ? "SRT exported" : locale === "zh-Hans" ? "SRT 已导出" : "SRT 已匯出",
+        );
+      }
     } catch {
       setExportError(
         locale === "en"
@@ -384,7 +385,7 @@ export function AnnotatorPage(props: Props) {
     }
   };
 
-  const handleDownloadEpub = () => {
+  const handleDownloadEpub = async () => {
     try {
       const bytes = buildEpub3Bytes(
         effectiveTitle,
@@ -397,11 +398,17 @@ export function AnnotatorPage(props: Props) {
         locale,
       );
       const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-      downloadBlob(buf, `hakka-ruby-${props.activeDialect}.epub`, "application/epub+zip");
-      markExportOk(
-        "epub",
-        locale === "en" ? "EPUB downloaded" : locale === "zh-Hans" ? "EPUB 已导出" : "EPUB 已匯出",
+      const exported = await exportBlob(
+        buf,
+        `hakka-ruby-${props.activeDialect}.epub`,
+        "application/epub+zip",
       );
+      if (exported) {
+        markExportOk(
+          "epub",
+          locale === "en" ? "EPUB downloaded" : locale === "zh-Hans" ? "EPUB 已导出" : "EPUB 已匯出",
+        );
+      }
     } catch {
       setExportError(
         locale === "en"
@@ -409,6 +416,21 @@ export function AnnotatorPage(props: Props) {
           : locale === "zh-Hans"
             ? "EPUB 生成失败，请重试。"
             : "EPUB 產生失敗，請重試。",
+      );
+    }
+  };
+
+  const handlePrint = async () => {
+    setExportError(null);
+    try {
+      await printPage(effectiveTitle);
+    } catch {
+      setExportError(
+        locale === "en"
+          ? "Unable to open the print dialog. Try exporting HTML or EPUB instead."
+          : locale === "zh-Hans"
+            ? "无法打开系统打印。请改用 HTML 或 EPUB 导出。"
+            : "無法開啟系統列印。請改用 HTML 或 EPUB 匯出。",
       );
     }
   };
@@ -474,7 +496,7 @@ export function AnnotatorPage(props: Props) {
             <button
               type="button"
               disabled={!lexicon}
-              onClick={() => window.print()}
+              onClick={handlePrint}
               className={btnClass("subtle", "md")}
             >
               <Printer className="h-3.5 w-3.5 text-ink-muted" />

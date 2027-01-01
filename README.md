@@ -70,7 +70,7 @@ OpenHakka-web/
 
 ## 本機開發
 
-需要 Node.js 20+ 與 Python 3.10+：
+需要 Node.js 24+、Python 3.10+ 與 JDK 21（Android 建置）：
 
 ```bash
 npm ci
@@ -84,6 +84,18 @@ npm run build             # 產出 dist/ 並預渲染靜態 SEO 頁
 ```
 
 生成於 `public/data/` 與 `.cache/` 的大型資料分片不提交至倉庫，本機與 CI 皆透過 `npm run build:data` 重新建置。
+
+
+## Android Beta
+
+本倉庫已接入 Capacitor 9，`android/` 是同一套 Web 程式碼的原生殼。App 會把資料與字型一併打包，不依賴線上網站；檔案匯出走 Android 系統分享面板，列印走原生 `PrintManager`，投稿則把 App 內填寫的完整草稿交接給官網完成 Turnstile 驗證與提交。
+
+```bash
+npm run android:debug    # debug APK
+npm run android:release  # 簽名 APK + AAB（需先設定本機簽名）
+```
+
+完整建置需求、簽名設定、原生殼行為與 Beta 已知限制見 [ANDROID.md](ANDROID.md)。
 
 ---
 

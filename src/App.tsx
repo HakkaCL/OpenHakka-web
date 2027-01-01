@@ -13,6 +13,7 @@ import {
   loadThemeMode,
   pushRecent,
   recordSubmittedContribution,
+  saveContributionDraft,
   savePrefs,
   saveThemeMode,
   type SavedEntry,
@@ -20,6 +21,12 @@ import {
   toggleBookmark as toggleStoredBookmark,
 } from "./engine/userStorage";
 import type { ContributionTrigger } from "./engine/contribution";
+import {
+  CONTRIBUTION_HANDOFF_PARAM,
+  contributionDraftStorageKey,
+  contributionTriggerFromHandoff,
+  parseContributionHandoffHash,
+} from "./engine/contributionHandoff";
 import { I18nContext, MESSAGES } from "./i18n/messages";
 import { Header, type RouteName } from "./components/Header";
 import { btnClass } from "./components/ui/controls";
@@ -27,6 +34,7 @@ import { SearchStrip, type SearchStripTab } from "./components/SearchStrip";
 import { ContributionDrawer } from "./components/ContributionDrawer";
 import { AppLink } from "./components/AppLink";
 import { DictionaryPage } from "./pages/DictionaryPage";
+import { isNativeApp } from "./platform/native";
 
 const WordDetailPage = lazy(() =>
   import("./pages/WordDetailPage").then((m) => ({ default: m.WordDetailPage })),
@@ -155,6 +163,34 @@ function parseLocation(pathname: string, search: string): { route: RouteName; pa
   return { route: "notfound", param: clean, fromWord: "" };
 }
 
+let incomingContributionResolved = false;
+let incomingContribution: ContributionTrigger | null = null;
+
+function takeIncomingContributionTrigger(): ContributionTrigger | null {
+  if (incomingContributionResolved) return incomingContribution;
+  incomingContributionResolved = true;
+  if (typeof window === "undefined") return null;
+
+  const cleanPath = window.location.pathname.replace(/\/+$/, "") || "/";
+  if (cleanPath !== "/review") return null;
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  if (!hashParams.has(CONTRIBUTION_HANDOFF_PARAM)) return null;
+
+  const handoff = parseContributionHandoffHash(window.location.hash);
+  // The fragment carries user-entered text. Consume it once and keep it out of
+  // the address bar and subsequent browser history entries.
+  window.history.replaceState(
+    window.history.state,
+    "",
+    window.location.pathname + window.location.search,
+  );
+  if (!handoff) return null;
+
+  saveContributionDraft(contributionDraftStorageKey(handoff.trigger), handoff.draft);
+  incomingContribution = contributionTriggerFromHandoff(handoff);
+  return incomingContribution;
+}
+
 export function App() {
   const [loc, setLoc] = useState(() => ({
     pathname: window.location.pathname,
@@ -183,7 +219,9 @@ export function App() {
   const [submittedMap, setSubmittedMap] = useState<Record<string, SubmittedContribution>>(() =>
     loadSubmittedContributions(),
   );
-  const [contributionTrigger, setContributionTrigger] = useState<ContributionTrigger | null>(null);
+  const [contributionTrigger, setContributionTrigger] = useState<ContributionTrigger | null>(
+    takeIncomingContributionTrigger,
+  );
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
   const [systemDark, setSystemDark] = useState<boolean>(() => {
     if (typeof window === "undefined" || !window.matchMedia) return false;
@@ -212,6 +250,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    if (isNativeApp()) return;
     const link = document.getElementById("openhakka-cjk-fonts") as HTMLLinkElement | null;
     if (link) {
       const targetHref = locale === "zh-Hans" ? CJK_FONTS_SC : CJK_FONTS_TC;
@@ -253,7 +292,7 @@ export function App() {
           m.dialects.some((d) => d.slug === prev) ? prev : "huiyang",
         );
         // Download, parse, and index all 105k words & 16k chars off the main thread
-        searchClient.init(m.builtAt);
+        searchClient.init(m.builtAt, { useCache: !isNativeApp() });
       })
       .catch((err) => {
         if (alive) setLoadError(err instanceof Error ? err.message : String(err));

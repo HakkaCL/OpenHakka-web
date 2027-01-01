@@ -9,3 +9,6 @@ tsconfig.tsbuildinfo
 .wrangler/
 __pycache__/
 *.py[cod]
+
+# Local Android release artifacts
+release/

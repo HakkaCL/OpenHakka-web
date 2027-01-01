@@ -55,6 +55,7 @@ class SearchClient {
   private fallbackIndex: SearchIndex | null = null;
   private initialized = false;
   private builtAt = "";
+  private useCache = true;
   private nextId = 1;
 
   private status: SearchIndexStatus = {
@@ -147,10 +148,11 @@ class SearchClient {
     };
   }
 
-  init(builtAt: string): void {
+  init(builtAt: string, options: { useCache?: boolean } = {}): void {
     if (this.initialized) return;
     this.initialized = true;
     this.builtAt = builtAt;
+    this.useCache = options.useCache ?? true;
 
     if (typeof Worker !== "undefined") {
       try {
@@ -209,7 +211,7 @@ class SearchClient {
           }
         });
         this.worker = w;
-        w.postMessage({ type: "init", builtAt });
+        w.postMessage({ type: "init", builtAt, useCache: this.useCache });
         return;
       } catch {
         // Fall through to in-process fallback index
@@ -226,7 +228,7 @@ class SearchClient {
         wordIndexError: false,
         charIndexError: false,
       });
-      this.worker.postMessage({ type: "retry", builtAt: this.builtAt });
+      this.worker.postMessage({ type: "retry", builtAt: this.builtAt, useCache: this.useCache });
       return;
     }
     this.loadFallbackTracks();

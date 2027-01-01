@@ -13,6 +13,7 @@ import { useI18n } from "../i18n/messages";
 import { GradeBadge } from "../components/GradeBadge";
 import { AppLink } from "../components/AppLink";
 import { btnClass, underlineTabClass } from "../components/ui/controls";
+import { exportBlob } from "../platform/native";
 
 interface Props {
   manifest: Manifest;
@@ -32,6 +33,7 @@ export function AboutPage({ manifest, navigate }: Props) {
   const announce = useAnnounce();
   const [citeFormat, setCiteFormat] = useState<CitationFormat>("apa");
   const [copyStatus, setCopyStatus] = useState<"idle" | "ok" | "err">("idle");
+  const [bibFailed, setBibFailed] = useState(false);
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -135,18 +137,20 @@ export function AboutPage({ manifest, navigate }: Props) {
     }
   };
 
-  const downloadSiteBib = () => {
+  const downloadSiteBib = async () => {
     const bib = buildSiteCitation("bibtex", manifest.version, manifest.builtAt);
     const year = (manifest.builtAt || "2026").slice(0, 4);
-    const blob = new Blob([bib + "\n"], { type: "application/x-bibtex;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `openhakka${year}.bib`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    try {
+      setBibFailed(false);
+      await exportBlob(
+        bib + "\n",
+        `openhakka${year}.bib`,
+        "application/x-bibtex;charset=utf-8",
+      );
+    } catch {
+      setBibFailed(true);
+      window.setTimeout(() => setBibFailed(false), 3200);
+    }
   };
 
   const tocItems = [
@@ -596,6 +600,11 @@ export function AboutPage({ manifest, navigate }: Props) {
                 <div className="flex items-center gap-2 pb-1">
                   {copyStatus === "err" && (
                     <span role="alert" className="text-[11px] text-seal">{t.copyFailed}</span>
+                  )}
+                  {bibFailed && (
+                    <span role="alert" className="text-[11px] text-seal">
+                      {l("下載失敗", "下载失败", "Download failed")}
+                    </span>
                   )}
                   {citeFormat === "bibtex" && (
                     <button
