@@ -88,7 +88,7 @@ npm run build             # 產出 dist/ 並預渲染靜態 SEO 頁
 
 ## Android Beta
 
-本倉庫已接入 Capacitor 9，`android/` 是同一套 Web 程式碼的原生殼。App 會把資料與字型一併打包，不依賴線上網站；檔案匯出走 Android 系統分享面板，列印走原生 `PrintManager`，投稿則把 App 內填寫的完整草稿交接給官網完成 Turnstile 驗證與提交。
+本倉庫已接入 Capacitor 9，`android/` 是同一套 Web 程式碼的原生殼。App 會把資料與介面字型一併打包，不依賴線上網站或系統字型；檔案匯出走 Android 系統分享面板，列印走原生 `PrintManager`，詞條／單字連結以 Android App Links 直接開啟 App，投稿則把完整草稿交接給官網完成 Turnstile 驗證與提交，成功後可從官網深鏈返回 App 並同步審校佇列。
 
 ```bash
 npm run android:debug    # debug APK

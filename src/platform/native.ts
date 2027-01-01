@@ -102,7 +102,15 @@ function hasOpenDialog(): boolean {
   return document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
 }
 
+let lastIncomingUrl = "";
+let lastIncomingAt = 0;
+
 function handleIncomingAppUrl(rawUrl: string): void {
+  const now = Date.now();
+  if (rawUrl === lastIncomingUrl && now - lastIncomingAt < 1500) return;
+  lastIncomingUrl = rawUrl;
+  lastIncomingAt = now;
+
   const submission = parseContributionReturnUrl(rawUrl);
   if (submission) {
     recordSubmittedContribution(submission);
@@ -183,6 +191,15 @@ function installNativeShell(): void {
   void App.addListener("appUrlOpen", ({ url }) => {
     handleIncomingAppUrl(url);
   });
+  // On a cold start the initial ACTION_VIEW intent is exposed through
+  // getLaunchUrl (and may also arrive via appUrlOpen on some devices).
+  void App.getLaunchUrl()
+    .then((result) => {
+      if (result?.url) handleIncomingAppUrl(result.url);
+    })
+    .catch(() => {
+      // No launch URL is normal for a launcher-icon start.
+    });
 
   const syncSystemBars = () => {
     const dark = document.documentElement.classList.contains("dark");

@@ -253,7 +253,7 @@ export function App() {
   }, [activeDialect, notation, nlFuzzy, locale]);
 
   useEffect(() => {
-    const onPop = () => {
+    const syncFromLocation = () => {
       const nextSearch = window.location.search;
       setLoc({ pathname: window.location.pathname, search: nextSearch });
       const clean = window.location.pathname.replace(/\/+$/, "") || "/";
@@ -263,8 +263,11 @@ export function App() {
         if (!nextQ) setHomeResetSeq((n) => n + 1);
       }
     };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("popstate", syncFromLocation);
+    // A native app link can update history between React's first render and
+    // this effect registration; reconcile once on mount so that update is not lost.
+    syncFromLocation();
+    return () => window.removeEventListener("popstate", syncFromLocation);
   }, []);
 
   useEffect(() => searchClient.subscribeStatus(setSearchStatus), []);
@@ -272,6 +275,7 @@ export function App() {
   useEffect(() => {
     const refreshSubmitted = () => setSubmittedMap(loadSubmittedContributions());
     window.addEventListener(CONTRIBUTION_SUBMITTED_EVENT, refreshSubmitted);
+    refreshSubmitted();
     return () => {
       window.removeEventListener(CONTRIBUTION_SUBMITTED_EVENT, refreshSubmitted);
     };

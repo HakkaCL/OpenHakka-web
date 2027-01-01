@@ -45,15 +45,7 @@
                     android:pathPrefix="/word/" />
                 <data
                     android:scheme="https"
-                    android:host="www.openhakka.com"
-                    android:pathPrefix="/word/" />
-                <data
-                    android:scheme="https"
                     android:host="openhakka.com"
-                    android:pathPrefix="/char/" />
-                <data
-                    android:scheme="https"
-                    android:host="www.openhakka.com"
                     android:pathPrefix="/char/" />
             </intent-filter>
 

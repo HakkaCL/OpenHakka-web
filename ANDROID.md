@@ -33,7 +33,7 @@ App 不直接向官網 API 發送跨來源請求。Android 抽屜中先填寫的
 ## 深鏈與 App Links
 
 - `org.hakkacl.openhakka://contribution/submitted?...` 是官網提交成功後回傳 App 的專用 scheme，會在本機記錄已提交結果。
-- `https://openhakka.com/word/…` 與 `/char/…`（含 `www`）註冊為 Android App Links，經 `android:autoVerify="true"` 驗證後，外部點擊詞條／單字連結可直接開啟 App。`/review` 不納入 App Links，避免攔截 App 自己開啟官網的投稿交接。
+- `https://openhakka.com/word/…` 與 `/char/…` 註冊為 Android App Links，經 `android:autoVerify="true"` 驗證後，外部點擊詞條／單字連結可直接開啟 App。`/review` 不納入 App Links，避免攔截 App 自己開啟官網的投稿交接。目前只登記規範域名 `openhakka.com`；`www` 會 301 轉到規範域名，若未來要把它納入 App Links，需先處理重定向並完成 domain verification。
 - App Links 驗證檔位於 `public/.well-known/assetlinks.json`；目前登記的是本 beta 上傳憑證 SHA-256 指紋。將來若改用 Google Play App Signing，必須把 Play Console 顯示的 App signing key SHA-256 指紋加入同一檔案並重新部署網站，否則 Play 安裝版的 App Links 不會通過驗證。
 - App 以 `singleTask` 接收連結；冷啟動時由此路徑進入詞條頁，執行中的 App 則透過 `appUrlOpen` 更新目前的 SPA 路由。
 
