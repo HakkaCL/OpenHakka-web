@@ -249,22 +249,18 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
               renderCitationCard({
                 id: "__bundle__",
                 label: l(
-                  "完整引用包（先列來源，再列 OpenHakka 網站）",
-                  "完整引用包（先列来源，再列 OpenHakka 网站）",
-                  "Complete citation bundle (sources first, OpenHakka website last)",
+                  "完整引用",
+                  "完整引用",
+                  "Complete citation",
                 ),
                 license: l("各來源分別適用其許可", "各来源分别适用其许可", "Each source retains its own license"),
                 text: copyAllText,
                 copyLabel: l("複製完整引用", "复制完整引用", "Copy complete citation"),
               })}
             {showCompleteBundle && (
-              <p className="text-xs text-ink-muted">
-                {l(
-                  "下方仍可按來源單獨複製；要完整標明內容來源，請使用上方完整引用包或頁尾的「複製全部」。",
-                  "下方仍可按来源单独复制；要完整标明内容来源，请使用上方完整引用包或页尾的「复制全部」。",
-                  "Individual sources remain available below. To preserve complete attribution, use the bundle above or “Copy all” at the bottom.",
-                )}
-              </p>
+              <h3 className="pt-1 text-xs font-medium text-ink-muted">
+                {l("各來源引用", "各来源引用", "Source citations")}
+              </h3>
             )}
             {(showCompleteBundle ? sourceItems : items).map((item) => {
               const label =
