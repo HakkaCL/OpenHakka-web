@@ -21,6 +21,8 @@ export interface EntryCitationOpts {
   title: string;
   path: string;
   builtAt?: string;
+  /** Access date; defaults to the day the citation is generated. */
+  accessedAt?: string | Date;
   sources?: EntryCitationSources;
 }
 
@@ -62,6 +64,82 @@ function formatBibEntry(
     lines.push(`  note = {${note}}`);
   }
   return `@${entryType}{${citeKey},\n${lines.join("\n")}\n}`;
+}
+
+const APA_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+// MLA abbreviates every month except May, June, and July.
+const MLA_MONTHS = [
+  "Jan.",
+  "Feb.",
+  "Mar.",
+  "Apr.",
+  "May",
+  "June",
+  "July",
+  "Aug.",
+  "Sept.",
+  "Oct.",
+  "Nov.",
+  "Dec.",
+];
+
+interface AccessDateParts {
+  iso: string;
+  apa: string;
+  mla: string;
+  lsa: string;
+}
+
+/**
+ * Access dates are the day the reader generated the citation. A date-only
+ * string is treated as a calendar date (not UTC midnight), so callers and
+ * tests can pass e.g. "2027-01-01" without a timezone shift.
+ */
+function formatAccessDate(value?: string | Date): AccessDateParts {
+  let date: Date | null = null;
+  const isoMatch = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim()) : null;
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    const candidate = new Date(year, month - 1, day);
+    if (
+      candidate.getFullYear() === year &&
+      candidate.getMonth() === month - 1 &&
+      candidate.getDate() === day
+    ) {
+      date = candidate;
+    }
+  } else {
+    const candidate = value instanceof Date ? value : value ? new Date(value) : new Date();
+    if (!Number.isNaN(candidate.getTime())) date = candidate;
+  }
+  if (!date) date = new Date();
+
+  const year = date.getFullYear();
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    iso: `${year}-${pad(month)}-${pad(day)}`,
+    apa: `${APA_MONTHS[month - 1]} ${day}, ${year}`,
+    mla: `${day} ${MLA_MONTHS[month - 1]} ${year}`,
+    lsa: `${day} ${APA_MONTHS[month - 1]} ${year}`,
+  };
 }
 
 function mapRawSourceToKey(raw: string): string | null {
@@ -390,6 +468,7 @@ function formatOpenHakkaEntryItem(
   url: string,
   format: CitationFormat,
   hasUpstream: boolean,
+  accessed: AccessDateParts,
 ): CitationItem {
   let text: string;
   if (format === "bibtex") {
@@ -401,19 +480,20 @@ function formatOpenHakkaEntryItem(
         ["title", `${title} — OpenHakka Dictionary`],
         ["year", year],
         ["url", url],
+        ["urldate", accessed.iso],
       ],
       hasUpstream
         ? "Web presentation and multi-source compilation; cite the upstream source entries below as applicable"
         : undefined,
     );
   } else if (format === "apa") {
-    text = `OpenHakka / HakkaCL contributors. (${year}). ${title}. OpenHakka Dictionary. ${url}`;
+    text = `OpenHakka / HakkaCL contributors. (${year}). ${title}. OpenHakka Dictionary. Retrieved ${accessed.apa}, from ${url}`;
   } else if (format === "mla") {
-    text = `OpenHakka / HakkaCL contributors. "${title}." OpenHakka Dictionary, ${year}, ${url}.`;
+    text = `OpenHakka / HakkaCL contributors. "${title}." OpenHakka Dictionary, ${year}, ${url}. Accessed ${accessed.mla}.`;
   } else if (format === "lsa") {
-    text = `OpenHakka / HakkaCL contributors. ${year}. ${title}. OpenHakka Dictionary. ${url}.`;
+    text = `OpenHakka / HakkaCL contributors. ${year}. ${title}. OpenHakka Dictionary. ${url} (accessed ${accessed.lsa}).`;
   } else {
-    text = `OpenHakka / HakkaCL Contributors. ${title} — OpenHakka Dictionary[DB/OL]. ${year}. ${url}.`;
+    text = `OpenHakka / HakkaCL Contributors. ${title} — OpenHakka Dictionary[DB/OL]. ${year}[${accessed.iso}]. ${url}.`;
   }
   return {
     id: key,
@@ -427,6 +507,7 @@ function formatOpenHakkaEntryItem(
 
 export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFormat): CitationItem[] {
   const year = (opts.builtAt || "2026").slice(0, 4);
+  const accessed = formatAccessDate(opts.accessedAt);
   const url = `https://openhakka.com${opts.path.startsWith("/") ? opts.path : `/${opts.path}`}`;
   const upstreamDefs = opts.sources ? collectUpstreamDefs(opts.sources) : [];
 
@@ -441,6 +522,7 @@ export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFor
     url,
     format,
     upstreamDefs.length > 0,
+    accessed,
   );
   return [primary, ...upstreamDefs.map((def) => formatUpstreamItem(def, format))];
 }
@@ -459,8 +541,10 @@ export function buildSiteCitation(
   format: CitationFormat,
   version: string,
   builtAt?: string,
+  accessedAt?: string | Date,
 ): string {
   const year = (builtAt || "2026").slice(0, 4);
+  const accessed = formatAccessDate(accessedAt);
   if (format === "bibtex") {
     return formatBibEntry(
       "misc",
@@ -471,18 +555,19 @@ export function buildSiteCitation(
         ["version", version],
         ["year", year],
         ["url", "https://openhakka.com"],
+        ["urldate", accessed.iso],
       ],
       "Code: MIT; standalone original glossaries: CC BY 4.0; compiled dataset: CC BY-SA 4.0; isolated reference editions retain upstream licenses",
     );
   }
   if (format === "apa") {
-    return `HakkaCL. (${year}). OpenHakka Dictionary (Version ${version}) [Digital dictionary]. https://openhakka.com`;
+    return `HakkaCL. (${year}). OpenHakka Dictionary (Version ${version}) [Digital dictionary]. Retrieved ${accessed.apa}, from https://openhakka.com`;
   }
   if (format === "mla") {
-    return `HakkaCL. OpenHakka Dictionary. Version ${version}, ${year}, https://openhakka.com.`;
+    return `HakkaCL. OpenHakka Dictionary. Version ${version}, ${year}, https://openhakka.com. Accessed ${accessed.mla}.`;
   }
   if (format === "lsa") {
-    return `HakkaCL. ${year}. OpenHakka Dictionary (version ${version}). https://openhakka.com.`;
+    return `HakkaCL. ${year}. OpenHakka Dictionary (version ${version}). https://openhakka.com (accessed ${accessed.lsa}).`;
   }
-  return `HakkaCL. OpenHakka Dictionary (Version ${version})[DB/OL]. ${year}. https://openhakka.com.`;
+  return `HakkaCL. OpenHakka Dictionary (Version ${version})[DB/OL]. ${year}[${accessed.iso}]. https://openhakka.com.`;
 }

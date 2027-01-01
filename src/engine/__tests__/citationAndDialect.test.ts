@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildEntryBibtex,
   buildEntryCitations,
@@ -87,6 +87,35 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
     expect(buildEntryCitations(opts, "bibtex")[2].text).toContain("@book{rey1926,");
   });
 
+  it("adds the access date to OpenHakka entry citations using each format's conventions", () => {
+    const opts = {
+      key: "openhakka_entry_access",
+      title: "教",
+      path: "/char/%E6%95%99",
+      builtAt: "2027-09-05T00:00:00Z",
+      accessedAt: "2027-09-05",
+      sources: { hasCoreRecord: true, glossSources: ["梅惠客家話詞表（薪典及貢獻者）"] },
+    };
+    const itemsByFormat = Object.fromEntries(
+      CITATION_FORMATS.map((fmt) => [fmt, buildEntryCitations(opts, fmt)]),
+    );
+    const entryUrl = "https://openhakka.com/char/%E6%95%99";
+
+    expect(itemsByFormat.apa[0].text).toContain(
+      `Retrieved September 5, 2027, from ${entryUrl}`,
+    );
+    expect(itemsByFormat.mla[0].text).toContain("Accessed 5 Sept. 2027.");
+    expect(itemsByFormat.lsa[0].text).toContain(`${entryUrl} (accessed 5 September 2027).`);
+    expect(itemsByFormat.gbt7714[0].text).toContain(`2027[2027-09-05]. ${entryUrl}.`);
+    expect(itemsByFormat.bibtex[0].text).toContain("urldate = {2027-09-05}");
+
+    // Only OpenHakka's own website citation gets the access date; upstream
+    // bibliographic entries keep their own publication forms.
+    for (const fmt of CITATION_FORMATS) {
+      expect(itemsByFormat[fmt][1].text).not.toContain("2027-09-05");
+    }
+  });
+
   it("emits separate deduplicated BibTeX entries for all supported upstream sources", () => {
     const bib = buildEntryBibtex({
       key: "openhakka_dict_multi",
@@ -155,6 +184,50 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
     }
     expect(buildSiteCitation("lsa", "1.0.0", "2027-01-01T00:00:00Z")).toContain("HakkaCL. 2027.");
     expect(buildSiteCitation("gbt7714", "1.0.0", "2027-01-01T00:00:00Z")).toContain("[DB/OL]");
+  });
+
+  it("adds the access date to site-wide citations using each format's conventions", () => {
+    const builtAt = "2027-01-01T00:00:00Z";
+    const accessDate = "2027-01-01";
+
+    expect(buildSiteCitation("apa", "1.0.0", builtAt, accessDate)).toContain(
+      "Retrieved January 1, 2027, from https://openhakka.com",
+    );
+    expect(buildSiteCitation("mla", "1.0.0", builtAt, accessDate)).toContain(
+      "https://openhakka.com. Accessed 1 Jan. 2027.",
+    );
+    expect(buildSiteCitation("lsa", "1.0.0", builtAt, accessDate)).toContain(
+      "https://openhakka.com (accessed 1 January 2027).",
+    );
+    expect(buildSiteCitation("gbt7714", "1.0.0", builtAt, accessDate)).toContain(
+      "2027[2027-01-01]. https://openhakka.com.",
+    );
+    expect(buildSiteCitation("bibtex", "1.0.0", builtAt, accessDate)).toContain(
+      "urldate = {2027-01-01}",
+    );
+  });
+
+  it("defaults access dates to the current calendar day", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2027, 2, 4, 12, 0, 0));
+      const items = buildEntryCitations(
+        {
+          key: "openhakka_today",
+          title: "發夢",
+          path: "/word/%E7%99%BC%E5%A4%A2",
+          builtAt: "2027-01-01T00:00:00Z",
+          sources: { hasCoreRecord: true, glossSources: ["OpenHakka 詞義庫"] },
+        },
+        "gbt7714",
+      );
+      expect(items[0].text).toContain("2027[2027-03-04]");
+      expect(buildSiteCitation("mla", "1.0.0", "2027-01-01T00:00:00Z")).toContain(
+        "Accessed 4 Mar. 2027.",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
