@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 interface Props {
   id?: string;
   lang?: string;
-  title: string;
+  title: ReactNode;
   meta?: ReactNode;
   separated?: boolean;
   children: ReactNode;

@@ -50,9 +50,9 @@ export function AboutPage({ manifest, navigate }: Props) {
       count: g.B ?? 0,
       text: "text-ochre",
       desc: l(
-        "來自明確標為客家話的開放資料，例如《梅惠客家話詞表》和維基詞典的客家話條目。",
-        "来自明确标为客家话的开放资料，例如《梅惠客家话词表》和维基词典的客家话条目。",
-        "From open sources explicitly tagged as Hakka, such as the Meizhou–Huizhou wordlist and Hakka senses in Wiktionary.",
+        "來自明確標為客家話的開放資料，例如薪典及貢獻者《梅惠客家話詞表》和維基詞典的客家話條目。",
+        "来自明确标为客家话的开放资料，例如薪典及贡献者《梅惠客家话词表》和维基词典的客家话条目。",
+        "From open sources explicitly tagged as Hakka, such as the Meizhou–Huizhou Hakka Wordlist (SynDict & contributors) and Hakka senses in Wiktionary.",
       ),
     },
     {
@@ -148,60 +148,110 @@ export function AboutPage({ manifest, navigate }: Props) {
     name: string;
     detail: string;
     license: string;
+    licenseHref?: string;
     href?: string;
   }> = [
     {
-      name: l("OpenHakka 與 HakkaCL 詞表", "OpenHakka 与 HakkaCL 词表", "OpenHakka & HakkaCL word tables"),
+      name: l("OpenHakka 原始碼與 HakkaCL 核心詞表", "OpenHakka 源代码与 HakkaCL 核心词表", "OpenHakka code & HakkaCL core tables"),
       detail: l(
-        "核心方言讀音、人工校對的釋義、同義詞，以及 1926 年歷史辭書的整理本。",
-        "核心方言读音、人工校对的释义、同义词，以及 1926 年历史辞书的整理本。",
-        "Core dialect readings, manually checked definitions, synonyms, and the edited 1926 historical dictionaries.",
+        "應用程式原始碼採 MIT；HakkaCL 獨立原創詞義庫與標準核心字詞表採 CC BY 4.0（與 BY-SA 資料彙編後整體依 CC BY-SA 4.0 釋出）。",
+        "应用程序源代码采 MIT；HakkaCL 独立原创词义库与标准核心字词表采 CC BY 4.0（与 BY-SA 数据汇编后整体依 CC BY-SA 4.0 释出）。",
+        "Application code is MIT; standalone original HakkaCL glossaries and core tables are CC BY 4.0 (compiled datasets combining BY-SA sources are CC BY-SA 4.0).",
       ),
       license: "MIT / CC BY 4.0",
+      licenseHref: "https://creativecommons.org/licenses/by/4.0/",
       href: "https://github.com/HakkaCL",
     },
     {
-      name: l("開放詞典語料", "开放词典语料", "Open dictionary sources"),
+      name: l("梅惠客家話詞表（薪典及貢獻者）", "梅惠客家话词表（薪典及贡献者）", "Meizhou–Huizhou Hakka Wordlist (SynDict & contributors)"),
       detail: l(
-        "《梅惠客家話詞表》、中文與英文維基詞典、CC-CEDICT 等公開內容。",
-        "《梅惠客家话词表》、中文与英文维基词典、CC-CEDICT 等公开内容。",
-        "The Meizhou–Huizhou Hakka Wordlist, Chinese and English Wiktionary, CC-CEDICT, and other open content.",
+        "梅惠客家話 B 級釋義、普通話對應、同義詞與雙語例句（© 2026 SynDict and contributors；Zenodo DOI: 10.5281/zenodo.24754884）。",
+        "梅惠客家话 B 级释义、普通话对应、同义词与双语例句（© 2026 SynDict and contributors；Zenodo DOI: 10.5281/zenodo.24754884）。",
+        "Grade B Meizhou–Huizhou Hakka definitions, Mandarin equivalents, synsets, and bilingual examples (© 2026 SynDict and contributors; Zenodo DOI: 10.5281/zenodo.24754884).",
       ),
       license: "CC BY-SA 4.0",
+      licenseHref: "https://creativecommons.org/licenses/by-sa/4.0/",
       href: "https://zenodo.org/records/24754884",
+    },
+    {
+      name: l("中／英文維基詞典與客家語維基百科", "中／英文维基词典与客家语维基百科", "Chinese/English Wiktionary & Hakka Wikipedia"),
+      detail: l(
+        "經由 kaikki.org 整理的維基詞典客語／中文釋義與例句，以及客家語維基百科語料例句（各語言維基貢獻者）。",
+        "经由 kaikki.org 整理的维基词典客语／中文释义与例句，以及客家语维基百科语料例句（各语言维基贡献者）。",
+        "Hakka-tagged and general Chinese definitions and examples via kaikki.org, plus Hakka Wikipedia KWIC sentences (Wikimedia contributors).",
+      ),
+      license: "CC BY-SA 4.0",
+      licenseHref: "https://creativecommons.org/licenses/by-sa/4.0/",
+      href: "https://zh.wiktionary.org/",
+    },
+    {
+      name: "CC-CEDICT（MDBG）",
+      detail: l(
+        "通用漢英詞典釋義（標記為 C 級參考），由 MDBG 及社群貢獻者維護。",
+        "通用汉英词典释义（标记为 C 级参考），由 MDBG 及社群贡献者维护。",
+        "General Chinese–English definitions (labeled Grade C reference), maintained by MDBG and contributors.",
+      ),
+      license: "CC BY-SA 4.0",
+      licenseHref: "https://creativecommons.org/licenses/by-sa/4.0/",
+      href: "https://www.mdbg.net/chinese/dictionary?page=cc-cedict",
+    },
+    {
+      name: l("MCPDict 漢字音典與香港本土語言保育協會", "MCPDict 汉字音典与香港本土语言保育协会", "MCPDict & HKILANG"),
+      detail: l(
+        "跨方言字音比較點（osfans/MCPDict，經由 Hakka-CLDF）與香港新界客家話字詞表（hkilang/TTS）。",
+        "跨方言字音比较点（osfans/MCPDict，经由 Hakka-CLDF）与香港新界客家话字词表（hkilang/TTS）。",
+        "Comparative character readings from osfans/MCPDict (via Hakka-CLDF) and Hong Kong New Territories Hakka data (hkilang/TTS).",
+      ),
+      license: "MIT",
+      licenseHref: "https://opensource.org/license/mit",
+      href: "https://github.com/osfans/MCPDict",
     },
     {
       name: l("1926 年歷史辭書", "1926 年历史辞书", "1926 historical dictionaries"),
       detail: l(
-        "雷卻利《客法大辭典》與紀多納《客英大辭典》的原書內容。",
-        "雷却利《客法大辞典》与纪多纳《客英大辞典》的原书内容。",
-        "The original Rey (1926) French–Hakka and MacIver (1926) English–Hakka dictionaries.",
+        "雷卻利《客法大辭典》與紀多納、瑪堅繡《客英大辭典》的原書內容（公有領域）與結構化整理及繁體參考中譯（CC BY 4.0）。",
+        "雷却利《客法大辞典》与纪多纳、玛坚绣《客英大辞典》的原书内容（公有领域）与结构化整理及繁体参考中译（CC BY 4.0）。",
+        "Original Rey (1926) French–Hakka and MacIver & MacKenzie (1926) English–Hakka dictionaries (Public Domain), plus structured edition and Traditional Chinese reference glosses (CC BY 4.0).",
       ),
       license: l("公有領域 / CC BY 4.0", "公有领域 / CC BY 4.0", "Public Domain / CC BY 4.0"),
+      licenseHref: "https://creativecommons.org/licenses/by/4.0/",
       href: "https://github.com/HakkaCL/Hakka-Historical-Dicts",
     },
     {
-      name: l("臺灣客語辭典（原文對照）", "台湾客语辞典（原文对照）", "Taiwan Hakka Dictionary (verbatim)"),
+      name: l("《廣韻》中古音資料（nk2028/tshet-uinh-data）", "《广韵》中古音资料（nk2028/tshet-uinh-data）", "Guangyun Middle Chinese data (nk2028/tshet-uinh-data)"),
       detail: l(
-        "由 g0v/moedict-data-hakka 取得的辭書內容，在詞條頁獨立顯示。",
-        "由 g0v/moedict-data-hakka 取得的辞书内容，在词条页独立显示。",
-        "Dictionary content from g0v/moedict-data-hakka, shown separately on entry pages.",
+        "各單字完整《廣韻》音韻地位與反切，經由 Hakka-CLDF 匯入。",
+        "各单字完整《广韵》音韵地位与反切，经由 Hakka-CLDF 导入。",
+        "Complete Guangyun phonological positions and fanqie per character, imported via Hakka-CLDF.",
       ),
-      license: "CC BY-ND 3.0 TW",
-      href: "https://github.com/g0v/moedict-data-hakka",
+      license: "CC0 1.0",
+      licenseHref: "https://creativecommons.org/publicdomain/zero/1.0/",
+      href: "https://github.com/nk2028/tshet-uinh-data",
+    },
+    {
+      name: l("臺灣教育部《臺灣客語辭典》（原文對照）", "台湾教育部《台湾客语辞典》（原文对照）", "Taiwan Hakka Dictionary (Taiwan MOE, verbatim)"),
+      detail: l(
+        "由臺灣教育部編纂，經由 g0v/moedict-data-hakka 取得，於詞條頁獨立原文呈現。",
+        "由台湾教育部编纂，经由 g0v/moedict-data-hakka 取得，于词条页独立原文呈现。",
+        "Compiled by Taiwan Ministry of Education; sourced via g0v/moedict-data-hakka and displayed in a separate verbatim panel.",
+      ),
+      license: l("CC BY-ND 3.0 臺灣", "CC BY-ND 3.0 台湾", "CC BY-ND 3.0 TW"),
+      licenseHref: "https://creativecommons.org/licenses/by-nd/3.0/tw/",
+      href: "https://hakkadict.moe.edu.tw/",
     },
     {
       name: l(
-        "客委會客語能力認證基本詞彙（原文對照）",
-        "客委会客语能力认证基本词汇（原文对照）",
+        "客委會《115 年度客語能力認證基本詞彙》（原文對照）",
+        "客委会《115 年度客语能力认证基本词汇》（原文对照）",
         "Hakka Affairs Council Certification Vocabulary (verbatim)",
       ),
       detail: l(
-        "五腔官方詞彙，在詞條頁獨立顯示，僅供非商業用途。",
-        "五腔官方词汇，在词条页独立显示，仅供非商业用途。",
-        "The official five-dialect vocabulary, shown separately on entry pages; non-commercial use only.",
+        "五腔官方詞彙，經由哈客網路學院取得，於詞條頁獨立原文呈現，僅供非商業用途。",
+        "五腔官方词汇，经由哈客网络学院取得，于词条页独立原文呈现，仅供非商业用途。",
+        "Official five-dialect vocabulary from Hakka Affairs Council eLearning; shown separately verbatim for non-commercial use only.",
       ),
-      license: "CC BY-NC-ND 3.0 TW",
+      license: l("CC BY-NC-ND 3.0 臺灣", "CC BY-NC-ND 3.0 台湾", "CC BY-NC-ND 3.0 TW"),
+      licenseHref: "https://creativecommons.org/licenses/by-nc-nd/3.0/tw/",
       href: "https://elearning.hakka.gov.tw/hakka/download-files",
     },
   ];
@@ -425,9 +475,9 @@ export function AboutPage({ manifest, navigate }: Props) {
             </h2>
             <p className="text-[15px] leading-relaxed text-ink-secondary">
               {l(
-                "讀音與釋義來自下列公開資料，各來源的授權不同，均已標明。受限制的參考辭書只以原文對照呈現，不改寫，也不混入核心釋義。",
-                "读音与释义来自下列公开资料，各来源的授权不同，均已标明。受限制的参考辞书只以原文对照呈现，不改写，也不混入核心释义。",
-                "Readings and definitions come from the public sources below, each under its own license. Restricted reference dictionaries are shown verbatim for comparison only — they are never rewritten or merged into core definitions.",
+                "本專案原始碼以 MIT 釋出；獨立原創詞表為 CC BY 4.0；彙編後包含 BY-SA 語料的核心詞典數據集整體採 CC BY-SA 4.0（相同方式分享）。受限制的參考辭書則以隔離分片原文對照呈現，維持原授權條款，不混入衍生數據集。",
+                "本项目源代码以 MIT 释出；独立原创词表为 CC BY 4.0；汇编后包含 BY-SA 语料的核心词典数据集整体采 CC BY-SA 4.0（相同方式分享）。受限制的参考辞书则以隔离分片原文对照呈现，维持原授权条款，不混入衍生数据集。",
+                "Source code is released under MIT and standalone original glossaries under CC BY 4.0; the compiled core dictionary dataset incorporating BY-SA sources is distributed under CC BY-SA 4.0 (ShareAlike). Restricted reference dictionaries remain in isolated verbatim panels under their original licenses.",
               )}
             </p>
             <div className="overflow-x-auto">
@@ -461,7 +511,18 @@ export function AboutPage({ manifest, navigate }: Props) {
                         {row.detail}
                       </td>
                       <td className="py-3 pl-3 align-top text-right font-mono text-[11px] text-ink-muted whitespace-nowrap">
-                        {row.license}
+                        {row.licenseHref ? (
+                          <a
+                            href={row.licenseHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                          >
+                            {row.license}
+                          </a>
+                        ) : (
+                          row.license
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -487,9 +548,9 @@ export function AboutPage({ manifest, navigate }: Props) {
             </h2>
             <p className="text-[15px] leading-relaxed text-ink-secondary">
               {l(
-                "在文章、報告或教材中引用本詞典時，可以使用以下格式：",
-                "在文章、报告或教材中引用本词典时，可以使用以下格式：",
-                "To cite OpenHakka in an article, report, or teaching material, use one of the formats below:",
+                "在文章、報告或教材中引用整個平台時，可以使用以下格式；若引用特定詞條中的第三方或歷史文獻內容，該詞條／單字頁的「引用 (BibTeX)」按鈕會自動列出對應的原始來源，請一併標註引用：",
+                "在文章、报告或教材中引用整个平台时，可以使用以下格式；若引用特定词条中的第三方或历史文献内容，该词条／单字页的「引用 (BibTeX)」按钮会自动列出对应的原始来源，请一并标注引用：",
+                "Use the formats below when citing the OpenHakka platform as a whole. When citing specific entries containing third-party or historical dictionary material, please also cite the primary source(s) automatically listed in each entry page’s “Cite (BibTeX)” button:",
               )}
             </p>
             <div className="space-y-4">

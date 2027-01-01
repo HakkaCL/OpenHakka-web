@@ -15,6 +15,7 @@ import type {
 import type { ContributionTrigger } from "../engine/contribution";
 import { useAnnounce } from "../engine/a11y";
 import { buildEntryBibtex } from "../engine/citation";
+import { getLicenseHref, resolveSourceAttribution } from "../engine/provenance";
 import { copyToClipboard } from "../engine/clipboard";
 import { AppLink } from "../components/AppLink";
 import { btnClass, inputClass, underlineTabClass } from "../components/ui/controls";
@@ -438,22 +439,56 @@ export function CharDetailPage(props: Props) {
 
   const charGlosses: GlossSource[] = useMemo(() => {
     if (!rec || (!rec.zh && !rec.en)) return [];
-    const isGradeA = rec.g === "A";
-    return [
-      {
-        grade: isGradeA ? "A" : rec.g === "B" ? "B" : "C",
-        src: isGradeA
-          ? l("OpenHakka 詞義庫", "OpenHakka 词义库", "OpenHakka Glossary")
-          : l("核心字表簡釋", "核心字表简释", "Core character gloss"),
-        license: isGradeA ? "CC BY 4.0" : "CC BY-SA 4.0",
+    if (rec.g === "A") {
+      return [
+        {
+          grade: "A",
+          src: "OpenHakka 詞義庫",
+          license: "CC BY 4.0",
+          zh: rec.zh,
+          en: rec.en,
+          pos: rec.pos,
+          reg: rec.reg,
+        },
+      ];
+    }
+    const items: GlossSource[] = [];
+    const zhSrc = rec.zh ? (rec.zs || "維基詞典（中文）") : "";
+    const enSrc = rec.en ? (rec.es || "CC-CEDICT") : "";
+    if (zhSrc && enSrc && zhSrc === enSrc) {
+      items.push({
+        grade: rec.g === "B" ? "B" : "C",
+        src: zhSrc,
+        license: "CC BY-SA 4.0",
         zh: rec.zh,
         en: rec.en,
         pos: rec.pos,
         reg: rec.reg,
-      },
-    ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rec?.g, rec?.zh, rec?.en, rec?.pos, rec?.reg, locale]);
+      });
+    } else {
+      if (rec.zh) {
+        items.push({
+          grade: zhSrc === "維基詞典（客語）" ? "B" : "C",
+          src: zhSrc,
+          license: "CC BY-SA 4.0",
+          zh: rec.zh,
+          pos: rec.pos,
+          reg: rec.reg,
+        });
+      }
+      if (rec.en) {
+        items.push({
+          grade: enSrc === "Wiktionary (Hakka)" ? "B" : "C",
+          src: enSrc,
+          license: "CC BY-SA 4.0",
+          en: rec.en,
+          pos: rec.pos,
+          reg: rec.reg,
+        });
+      }
+    }
+    return items;
+  }, [rec?.g, rec?.zh, rec?.zs, rec?.en, rec?.es, rec?.pos, rec?.reg]);
 
   const { primaryGlosses, secondaryGlosses, isEnOnlyView } =
     resolveGlossLayers({
@@ -678,6 +713,14 @@ export function CharDetailPage(props: Props) {
     title: `${props.char} (U+${cpHex})`,
     path: `/char/${encodeURIComponent(props.char)}`,
     builtAt: props.manifest.builtAt,
+    sources: {
+      hasCoreRecord: Boolean(rec || cldfReadings.length > 0),
+      glossSources: charGlosses.map((g) => g.src),
+      hasMoe: Boolean(moeEntry),
+      hasHakkaCert: Boolean(hakkaCertEntry),
+      histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
+      hasCldf: cldfReadings.length > 0,
+    },
   });
 
   const homophoneEntries = useMemo(
@@ -846,12 +889,37 @@ export function CharDetailPage(props: Props) {
         <div className="mt-5 space-y-5">
           {primaryGroups.map((group, gIdx) => {
             const showNum = group.items.length > 1;
-            const meta = <span className="font-mono">{group.license}</span>;
+            const srcAttr = resolveSourceAttribution(group.src, locale, props.char);
+            const licHref = getLicenseHref(group.license) ?? srcAttr.licenseHref;
+            const titleNode = srcAttr.href ? (
+              <a
+                href={srcAttr.href}
+                target="_blank"
+                rel="noreferrer"
+                className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+              >
+                {srcAttr.label}
+              </a>
+            ) : (
+              srcAttr.label
+            );
+            const meta = licHref ? (
+              <a
+                href={licHref}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+              >
+                {group.license}
+              </a>
+            ) : (
+              <span className="font-mono">{group.license}</span>
+            );
 
             return (
               <DictSourceBlock
                 key={`${group.src}-${group.license}-${gIdx}`}
-                title={group.src}
+                title={titleNode}
                 meta={meta}
                 separated={gIdx > 0}
               >
@@ -1068,16 +1136,42 @@ export function CharDetailPage(props: Props) {
 
               {showSecondary && (
                 <div className="mt-3 space-y-3 pl-5 text-sm">
-                  {secondaryGlosses.map((gl, idx) => (
+                  {secondaryGlosses.map((gl, idx) => {
+                    const secAttr = resolveSourceAttribution(gl.src, locale, props.char);
+                    const secLicHref = getLicenseHref(gl.license) ?? secAttr.licenseHref;
+                    return (
                     <div key={`sec-${gl.src}-${idx}`} className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
-                        <span className="font-medium text-ink-secondary">{gl.src}</span>
-                        <span className="font-mono text-[11px]">{gl.license}</span>
+                        {secAttr.href ? (
+                          <a
+                            href={secAttr.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                          >
+                            {secAttr.label}
+                          </a>
+                        ) : (
+                          <span className="font-medium text-ink-secondary">{secAttr.label}</span>
+                        )}
+                        {secLicHref ? (
+                          <a
+                            href={secLicHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-[11px] underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                          >
+                            {gl.license}
+                          </a>
+                        ) : (
+                          <span className="font-mono text-[11px]">{gl.license}</span>
+                        )}
                       </div>
                       {gl.zh && <p className="leading-relaxed text-ink-secondary">{gl.zh}</p>}
                       {gl.en && <p className="leading-relaxed text-ink-secondary/90">{gl.en}</p>}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

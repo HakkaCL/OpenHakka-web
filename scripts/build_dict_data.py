@@ -11,7 +11,7 @@ Data sources (all openly licensed — zero copyrighted modern dictionary glosses
   and general Chinese/dialect senses (Grade C)
 - Chinese Wiktionary via kaikki.org zh-extract (CC BY-SA 4.0): Hakka-tagged
   Chinese senses (Grade B) and general Chinese senses (Grade C)
-- Zenodo 24754884 / Cia, Vun 2026 (`梅惠客家話詞表.csv`, CC BY-SA 4.0):
+- Zenodo 24754884 / SynDict and contributors (薪典及貢獻者, © 2026, `梅惠客家話詞表.csv`, CC BY-SA 4.0):
   Meizhou–Huizhou Hakka senses, Mandarin equivalents, synsets & examples (Grade B)
 - HakkaCL/Hakka-CLDF `MC_Readings` (CC0 1.0 upstream): complete 廣韻 positions
   and 反切 per character, compiled from nk2028/tshet-uinh-data
@@ -805,7 +805,10 @@ def read_tsv_rows(path: Path) -> list[dict[str, str]]:
 
 
 def clean_gloss(text: str) -> str:
-    t = re.sub(r"\s+", " ", text).strip()
+    t = re.sub(r"__[A-Z]+__", "", text)
+    t = t.replace("^‡", "").replace("‡", "")
+    t = re.sub(r"^\^\s*", "", t.strip())
+    t = re.sub(r"\s+", " ", t).strip()
     t = t.replace("[[", "").replace("]]", "")
     return t
 
@@ -852,6 +855,8 @@ def is_junk_zh_wikt_gloss(g: str) -> bool:
     )):
         return True
     if ZH_WIKT_REDIRECT_RE.match(g):
+        return True
+    if re.match(r"^(?:關於|关于)「.+?」的(?:發音|发音)和(?:釋義|释义)[，,]\s*(?:請見|请见)", g):
         return True
     return False
 
@@ -1059,7 +1064,7 @@ def load_zenodo_meihui(
                         examples.append({
                             "hak": hak_ex.strip(),
                             "zh": zh_ex.strip(),
-                            "src": "梅惠客家話詞表 (CC BY-SA 4.0)",
+                            "src": "梅惠客家話詞表（薪典及貢獻者）",
                         })
                     continue
                 if "【" in s:
@@ -2062,7 +2067,7 @@ def main(argv: list[str] | None = None) -> None:
                     variant_gloss_gains["zenodo_B"] += 1
                 gloss_sources.append({
                     "grade": "B",
-                    "src": "梅惠客家話詞表",
+                    "src": "梅惠客家話詞表（薪典及貢獻者）",
                     "license": "CC BY-SA 4.0",
                     "zh": z_zh,
                     "pos": str(z_entry["pos"]),
@@ -2348,17 +2353,22 @@ def main(argv: list[str] | None = None) -> None:
             if zh_entry and zh_entry["hak"]:
                 rec["g"] = "B"
                 rec["zh"] = "；".join(zh_entry["hak"][:2])[:70]  # type: ignore[index]
+                rec["zs"] = "維基詞典（客語）"
             elif zh_entry and zh_entry["gen"]:
                 rec["zh"] = "；".join(zh_entry["gen"][:2])[:70]  # type: ignore[index]
+                rec["zs"] = "維基詞典（中文）"
             if w_entry and w_entry["hak"]:
                 rec.setdefault("g", "B")
                 rec["en"] = "; ".join(w_entry["hak"][:3])  # type: ignore[index]
+                rec["es"] = "Wiktionary (Hakka)"
             elif c_entry:
                 rec.setdefault("g", "C")
                 rec["en"] = "; ".join(c_entry["en"][:3])  # type: ignore[index]
+                rec["es"] = "CC-CEDICT"
             elif w_entry and w_entry["gen"]:
                 rec.setdefault("g", "C")
                 rec["en"] = "; ".join(w_entry["gen"][:3])  # type: ignore[index]
+                rec["es"] = "Wiktionary (Chinese)"
             if rec.get("zh") and "g" not in rec:
                 rec["g"] = "C"
         comps = char_compounds.get(ch)

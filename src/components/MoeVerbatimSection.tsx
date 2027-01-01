@@ -122,7 +122,23 @@ export function MoeVerbatimSection({
           <span aria-hidden="true">·</span>
         </>
       )}
-      <span>{l("CC BY-ND 3.0 臺灣", "CC BY-ND 3.0 台湾", "CC BY-ND 3.0 TW")}</span>
+      <a
+        href="https://creativecommons.org/licenses/by-nd/3.0/tw/"
+        target="_blank"
+        rel="noreferrer"
+        className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+      >
+        {l("CC BY-ND 3.0 臺灣", "CC BY-ND 3.0 台湾", "CC BY-ND 3.0 TW")}
+      </a>
+      <span aria-hidden="true">·</span>
+      <a
+        href="https://hakkadict.moe.edu.tw/"
+        target="_blank"
+        rel="noreferrer"
+        className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+      >
+        {l("官方網站 ↗", "官方网站 ↗", "MOE Site ↗")}
+      </a>
       <span aria-hidden="true">·</span>
       <a
         href={moedictUrl}
@@ -130,7 +146,7 @@ export function MoeVerbatimSection({
         rel="noreferrer"
         className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
       >
-        {l("原條目 ↗", "原条目 ↗", "Source ↗")}
+        {l("萌典條目 ↗", "萌典条目 ↗", "Moedict ↗")}
       </a>
     </>
   );
@@ -138,7 +154,11 @@ export function MoeVerbatimSection({
   return (
     <DictSourceBlock
       id="moe"
-      title={l("臺灣客語辭典", "台湾客语辞典", "Taiwan Hakka Dictionary (MoE)")}
+      title={l(
+        "臺灣教育部《臺灣客語辭典》",
+        "台湾教育部《台湾客语辞典》",
+        "Taiwan Hakka Dictionary (Taiwan Ministry of Education)",
+      )}
       meta={meta}
       separated={separated}
     >

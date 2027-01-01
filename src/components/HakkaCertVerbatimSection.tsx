@@ -78,13 +78,18 @@ export function HakkaCertVerbatimSection({
           <span aria-hidden="true">·</span>
         </>
       )}
-      <span>
+      <a
+        href="https://creativecommons.org/licenses/by-nc-nd/3.0/tw/"
+        target="_blank"
+        rel="noreferrer"
+        className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+      >
         {l(
           "CC BY-NC-ND 3.0 臺灣（僅供非商業用途）",
           "CC BY-NC-ND 3.0 台湾（仅供非商业用途）",
           "CC BY-NC-ND 3.0 TW (Non-commercial only)",
         )}
-      </span>
+      </a>
       <span aria-hidden="true">·</span>
       <a
         href={elearningUrl}

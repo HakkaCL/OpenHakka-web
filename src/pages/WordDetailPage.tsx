@@ -11,6 +11,7 @@ import type {
 import type { ContributionTrigger } from "../engine/contribution";
 import { useAnnounce } from "../engine/a11y";
 import { buildEntryBibtex } from "../engine/citation";
+import { getLicenseHref, resolveSourceAttribution } from "../engine/provenance";
 import { copyToClipboard } from "../engine/clipboard";
 import {
   loadHakkaCertEntry,
@@ -247,6 +248,12 @@ export function WordDetailPage(props: Props) {
       title: fallbackTitle,
       path: `/word/${encodeURIComponent(fallbackTitle)}`,
       builtAt: props.manifest.builtAt,
+      sources: {
+        hasCoreRecord: false,
+        hasMoe: Boolean(moeEntry),
+        hasHakkaCert: Boolean(hakkaCertEntry),
+        histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
+      },
     });
     const fbToc: EntryTocItem[] = hasVerbatim
       ? [
@@ -402,13 +409,6 @@ export function WordDetailPage(props: Props) {
       currentReading: primaryHpp,
     });
 
-  const bibtex = buildEntryBibtex({
-    key: `openhakka_dict_${encodeURIComponent(record.w).replace(/%/g, "")}`,
-    title: record.w,
-    path: `/word/${encodeURIComponent(record.w)}`,
-    builtAt: props.manifest.builtAt,
-  });
-
   const attestedDialects = props.manifest.dialects.filter((dm) => (record.d[dm.slug]?.length ?? 0) > 0);
   const displayExamples = (() => {
     const out: NonNullable<WordRecord["ex"]> = [];
@@ -423,6 +423,21 @@ export function WordDetailPage(props: Props) {
     }
     return out;
   })();
+
+  const bibtex = buildEntryBibtex({
+    key: `openhakka_dict_${encodeURIComponent(record.w).replace(/%/g, "")}`,
+    title: record.w,
+    path: `/word/${encodeURIComponent(record.w)}`,
+    builtAt: props.manifest.builtAt,
+    sources: {
+      hasCoreRecord: true,
+      glossSources: (record.gl ?? []).map((g) => g.src),
+      exampleSources: displayExamples.map((e) => e.src),
+      hasMoe: Boolean(moeEntry),
+      hasHakkaCert: Boolean(hakkaCertEntry),
+      histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
+    },
+  });
   const hasExamples = displayExamples.length > 0;
   const hasRelated = (record.var?.length ?? 0) > 0 || (record.syn?.length ?? 0) > 0 || chars.length > 0;
 
@@ -538,6 +553,21 @@ export function WordDetailPage(props: Props) {
                 ? group.items[0].via
                 : undefined;
 
+            const srcAttr = resolveSourceAttribution(group.src, locale, record.w);
+            const licHref = getLicenseHref(group.license) ?? srcAttr.licenseHref;
+            const titleNode = srcAttr.href ? (
+              <a
+                href={srcAttr.href}
+                target="_blank"
+                rel="noreferrer"
+                className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+              >
+                {srcAttr.label}
+              </a>
+            ) : (
+              srcAttr.label
+            );
+
             const meta = (
               <>
                 {sharedVia && (
@@ -560,14 +590,25 @@ export function WordDetailPage(props: Props) {
                     <span aria-hidden="true">·</span>
                   </>
                 )}
-                <span className="font-mono">{group.license}</span>
+                {licHref ? (
+                  <a
+                    href={licHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                  >
+                    {group.license}
+                  </a>
+                ) : (
+                  <span className="font-mono">{group.license}</span>
+                )}
               </>
             );
 
             return (
               <DictSourceBlock
                 key={`${group.src}-${group.license}-${gIdx}`}
-                title={group.src}
+                title={titleNode}
                 meta={meta}
                 separated={gIdx > 0}
               >
@@ -807,11 +848,36 @@ export function WordDetailPage(props: Props) {
 
               {showSecondary && (
                 <div className="mt-3 space-y-3 pl-5 text-sm">
-                  {secondaryGlosses.map((gl, idx) => (
+                  {secondaryGlosses.map((gl, idx) => {
+                    const secAttr = resolveSourceAttribution(gl.src, locale, record.w);
+                    const secLicHref = getLicenseHref(gl.license) ?? secAttr.licenseHref;
+                    return (
                     <div key={`sec-${gl.src}-${idx}`} className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
-                        <span className="font-medium text-ink-secondary">{gl.src}</span>
-                        <span className="font-mono text-[11px]">{gl.license}</span>
+                        {secAttr.href ? (
+                          <a
+                            href={secAttr.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-ink-secondary underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                          >
+                            {secAttr.label}
+                          </a>
+                        ) : (
+                          <span className="font-medium text-ink-secondary">{secAttr.label}</span>
+                        )}
+                        {secLicHref ? (
+                          <a
+                            href={secLicHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-[11px] underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                          >
+                            {gl.license}
+                          </a>
+                        ) : (
+                          <span className="font-mono text-[11px]">{gl.license}</span>
+                        )}
                         {gl.via && (
                           <span>
                             {locale === "en"
@@ -840,7 +906,8 @@ export function WordDetailPage(props: Props) {
                         <p className="leading-relaxed text-ink-secondary/90">{gl.en}</p>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1016,6 +1083,7 @@ export function WordDetailPage(props: Props) {
           <div className="mt-5 space-y-5">
             {displayExamples.map((ex, i) => {
               const exText = locale === "zh-Hans" && ex.hakS ? ex.hakS : ex.hak;
+              const exAttr = resolveSourceAttribution(ex.src, locale, record.w);
               return (
                 <blockquote
                   key={i}
@@ -1034,7 +1102,37 @@ export function WordDetailPage(props: Props) {
                   </div>
                   {ex.zh && <p className="text-sm text-ink-secondary">{ex.zh}</p>}
                   {ex.en && <p className="text-xs italic text-ink-muted">{ex.en}</p>}
-                  <footer className="pt-0.5 font-mono text-[11px] text-ink-muted">{ex.src}</footer>
+                  <footer className="flex flex-wrap items-center gap-x-1.5 pt-0.5 text-[11px] text-ink-muted">
+                    {exAttr.href ? (
+                      <a
+                        href={exAttr.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                      >
+                        {exAttr.label}
+                      </a>
+                    ) : (
+                      <span>{exAttr.label}</span>
+                    )}
+                    {exAttr.license && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        {exAttr.licenseHref ? (
+                          <a
+                            href={exAttr.licenseHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                          >
+                            {exAttr.license}
+                          </a>
+                        ) : (
+                          <span className="font-mono">{exAttr.license}</span>
+                        )}
+                      </>
+                    )}
+                  </footer>
                 </blockquote>
               );
             })}

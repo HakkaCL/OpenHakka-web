@@ -121,7 +121,11 @@ export interface CharRecord {
   v?: string[];
   g?: QualityGrade;
   zh?: string;
+  /** Upstream source tag for `zh` when not Grade A (e.g. 維基詞典（客語） / 維基詞典（中文）) */
+  zs?: string;
   en?: string;
+  /** Upstream source tag for `en` when not Grade A (e.g. Wiktionary (Hakka) / CC-CEDICT / Wiktionary (Chinese)) */
+  es?: string;
   pos?: string;
   reg?: string;
   ex?: { hak: string; zh?: string; en?: string };

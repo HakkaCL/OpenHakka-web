@@ -43,12 +43,12 @@ export const HIST_LEX_SOURCE_META: Record<HistLexSourceId, SourceMeta> = {
     licenseEn: "Public Domain",
   },
   maciver1926: {
-    titleZhHant: "紀多納《客英大辭典》（1926 · 嘉應州）",
-    titleZhHans: "纪多纳《客英大辞典》（1926 · 嘉应州）",
-    titleEn: "D. MacIver, A Chinese-English Dictionary: Hakka-Dialect (1926)",
-    shortZhHant: "紀多納《客英大辭典》（1926）",
-    shortZhHans: "纪多纳《客英大辞典》（1926）",
-    shortEn: "MacIver (1926)",
+    titleZhHant: "紀多納、瑪堅繡《客英大辭典》（1926 · 嘉應州）",
+    titleZhHans: "纪多纳、玛坚绣《客英大辞典》（1926 · 嘉应州）",
+    titleEn: "D. MacIver & M. C. MacKenzie, A Chinese-English Dictionary: Hakka-Dialect (1926)",
+    shortZhHant: "紀多納／瑪堅繡《客英大辭典》（1926）",
+    shortZhHans: "纪多纳／玛坚绣《客英大辞典》（1926）",
+    shortEn: "MacIver & MacKenzie (1926)",
     dialectZhHant: "嘉應",
     dialectZhHans: "嘉应",
     dialectEn: "Jiaying",
@@ -290,7 +290,11 @@ export function HistLexVerbatimSection({
               <>
                 <span>{l("原書公有領域", "原书公有领域", "Public Domain")}</span>
                 <span aria-hidden="true">·</span>
-                <span
+                <a
+                  href="https://creativecommons.org/licenses/by/4.0/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
                   title={l(
                     "繁體中文釋義據原書外文譯出，僅供參考；以原書原文為準（中譯以 CC BY 4.0 釋出）",
                     "繁体中文释义据原书外文译出，仅供参考；以原书原文为准（中译以 CC BY 4.0 释出）",
@@ -298,10 +302,30 @@ export function HistLexVerbatimSection({
                   )}
                 >
                   {l("參考中譯 CC BY 4.0", "参考中译 CC BY 4.0", "Ref. ZH CC BY 4.0")}
-                </span>
+                </a>
+                <span aria-hidden="true">·</span>
+                <a
+                  href="https://github.com/HakkaCL/Hakka-Historical-Dicts"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                >
+                  {l("整理本 ↗", "整理本 ↗", "Edition ↗")}
+                </a>
               </>
             ) : (
-              <span>{license}</span>
+              <>
+                <span>{license}</span>
+                <span aria-hidden="true">·</span>
+                <a
+                  href="https://github.com/HakkaCL/Hakka-Historical-Dicts"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline decoration-paper-borderStrong underline-offset-2 transition-colors hover:text-seal hover:decoration-seal"
+                >
+                  {l("整理本 ↗", "整理本 ↗", "Edition ↗")}
+                </a>
+              </>
             )}
           </>
         );

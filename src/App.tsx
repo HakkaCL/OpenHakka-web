@@ -583,7 +583,15 @@ export function App() {
 
         <footer className="no-print border-t border-paper-border bg-paper py-5 text-[11px] text-ink-muted">
           <div className="mx-auto flex max-w-[1160px] flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p>{t.footerNote}</p>
+            <p>
+              <AppLink
+                to="/about#sources"
+                onNavigate={navigate}
+                className="transition-colors hover:text-ink hover:underline hover:decoration-paper-borderStrong hover:underline-offset-2"
+              >
+                {t.footerNote}
+              </AppLink>
+            </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 shrink-0">
               <AppLink
                 to="/about"
