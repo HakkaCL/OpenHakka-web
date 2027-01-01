@@ -261,13 +261,13 @@ function renderWatermarkImage(text: string, color: string) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  ctx.font = `500 ${fontSize}px "Noto Sans TC", "PingFang TC", sans-serif`;
+  ctx.font = `500 ${fontSize}px "Noto Sans TC Variable", "Noto Sans TC", "PingFang TC", sans-serif`;
   const tw = Math.ceil(ctx.measureText(text).width);
   const w = tw + 12 * ratio;
   const h = fontSize + 8 * ratio;
   canvas.width = w;
   canvas.height = h;
-  ctx.font = `500 ${fontSize}px "Noto Sans TC", "PingFang TC", sans-serif`;
+  ctx.font = `500 ${fontSize}px "Noto Sans TC Variable", "Noto Sans TC", "PingFang TC", sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = color;
@@ -289,7 +289,7 @@ function renderReadingSprite(parts: LabelPart[], dark: boolean) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const font = `600 ${fontSize}px "HakkaAtlas IPA", "Charis SIL", "JetBrains Mono", "Noto Sans TC", sans-serif`;
+  const font = `600 ${fontSize}px "HakkaAtlas IPA", "Charis SIL", "JetBrains Mono Variable", "JetBrains Mono", "Noto Sans TC Variable", "Noto Sans TC", sans-serif`;
   ctx.font = font;
   const tokens: LabelPart[] = [];
   parts.forEach((part, index) => {

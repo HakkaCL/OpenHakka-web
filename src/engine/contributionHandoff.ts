@@ -8,6 +8,11 @@ import type {
 export const DEFAULT_CONTRIBUTION_SITE_URL = "https://openhakka.com";
 export const CONTRIBUTION_HANDOFF_PARAM = "contribute";
 export const MAX_CONTRIBUTION_HANDOFF_TOKEN_LENGTH = 32_000;
+export const CONTRIBUTION_SUBMITTED_EVENT = "openhakka:contribution-submitted";
+
+const CONTRIBUTION_RETURN_BASE = "org.hakkacl.openhakka://contribution/submitted";
+const CONTRIBUTION_ISSUE_URL =
+  /^https:\/\/github\.com\/HakkaCL\/OpenHakka-web\/issues\/\d+$/;
 
 const HANDOFF_VERSION = 1;
 const HANDOFF_PREFIX = "v1.";
@@ -57,6 +62,13 @@ export interface ContributionHandoff {
   version: 1;
   trigger: ContributionHandoffTrigger;
   draft: ContributionFormDraft;
+}
+
+export interface ContributionSubmissionNotice {
+  headword: string;
+  issueNumber: number;
+  issueUrl: string;
+  submittedAt: string;
 }
 
 export class ContributionHandoffTooLargeError extends Error {
@@ -334,4 +346,53 @@ export function contributionTriggerFromHandoff(
     ...handoff.trigger,
     fromHandoff: true,
   };
+}
+
+export function buildContributionReturnUrl(notice: ContributionSubmissionNotice): string {
+  const url = new URL(CONTRIBUTION_RETURN_BASE);
+  url.searchParams.set("headword", notice.headword);
+  url.searchParams.set("issueNumber", String(notice.issueNumber));
+  url.searchParams.set("issueUrl", notice.issueUrl);
+  url.searchParams.set("submittedAt", notice.submittedAt);
+  return url.toString();
+}
+
+export function parseContributionReturnUrl(rawUrl: string): ContributionSubmissionNotice | null {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== "org.hakkacl.openhakka:" ||
+    url.hostname !== "contribution" ||
+    url.pathname !== "/submitted"
+  ) {
+    return null;
+  }
+
+  const headword = url.searchParams.get("headword") ?? "";
+  const issueNumberRaw = url.searchParams.get("issueNumber") ?? "";
+  const issueUrl = url.searchParams.get("issueUrl") ?? "";
+  const issueNumber = Number(issueNumberRaw);
+  if (
+    !headword ||
+    headword.length > 1_000 ||
+    !Number.isSafeInteger(issueNumber) ||
+    issueNumber <= 0 ||
+    !CONTRIBUTION_ISSUE_URL.test(issueUrl)
+  ) {
+    return null;
+  }
+  if (issueUrl !== `https://github.com/HakkaCL/OpenHakka-web/issues/${issueNumber}`) {
+    return null;
+  }
+
+  const submittedAtRaw = url.searchParams.get("submittedAt") ?? "";
+  const submittedAt = Number.isNaN(Date.parse(submittedAtRaw))
+    ? new Date().toISOString()
+    : submittedAtRaw;
+
+  return { headword, issueNumber, issueUrl, submittedAt };
 }

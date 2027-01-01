@@ -14,12 +14,15 @@ import {
   type CorrectionKind,
 } from "../engine/contribution";
 import {
+  buildContributionReturnUrl,
   buildContributionHandoffUrl,
+  CONTRIBUTION_SUBMITTED_EVENT,
   contributionDraftStorageKey,
   contributionSiteBaseUrl,
   createContributionHandoff,
   ContributionHandoffTooLargeError,
   type ContributionFormDraft,
+  type ContributionSubmissionNotice,
 } from "../engine/contributionHandoff";
 import { useAnnounce, useDialogFocus } from "../engine/a11y";
 import { copyToClipboard } from "../engine/clipboard";
@@ -137,6 +140,7 @@ export function ContributionDrawer(props: Props) {
   const [copyFailed, setCopyFailed] = useState(false);
 
   const openedAtRef = useRef<number>(Date.now());
+  const pendingNativeNextRef = useRef<{ headword: string; onNext: () => void } | null>(null);
   const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const turnstileBoxRef = useRef<HTMLDivElement>(null);
   const drawerPanelRef = useRef<HTMLDivElement>(null);
@@ -191,6 +195,7 @@ export function ContributionDrawer(props: Props) {
         submitting: "Submitting…",
         successTitle: (n: number) => `Thank you! Recorded as #${n}.`,
         successSub: "It will be reviewed and merged into OpenHakka Dictionary.",
+        returnToApp: "Return to OpenHakka app",
         viewRecord: "View public record",
         nextEntry: "Next blank entry",
         done: "Done",
@@ -265,6 +270,7 @@ export function ContributionDrawer(props: Props) {
         submitting: "提交中…",
         successTitle: (n: number) => `感谢贡献！已记录为 #${n}`,
         successSub: "维护者核对后会合入开放词典。",
+        returnToApp: "返回 OpenHakka App",
         viewRecord: "查看公开记录",
         nextEntry: "继续补充下一条",
         done: "完成",
@@ -337,6 +343,7 @@ export function ContributionDrawer(props: Props) {
       submitting: "提交中…",
       successTitle: (n: number) => `感謝貢獻！已記錄為 #${n}`,
       successSub: "維護者核對後會合入開放詞典。",
+      returnToApp: "返回 OpenHakka App",
       viewRecord: "查看公開記錄",
       nextEntry: "繼續補充下一條",
       done: "完成",
@@ -370,6 +377,18 @@ export function ContributionDrawer(props: Props) {
     if (!trigger || nativeHandoff) return;
     fetchApiConfig().then(setConfig);
   }, [trigger, nativeHandoff]);
+
+  useEffect(() => {
+    const handleSubmitted = (event: Event) => {
+      const detail = (event as CustomEvent<ContributionSubmissionNotice>).detail;
+      const pending = pendingNativeNextRef.current;
+      if (!pending || !detail || detail.headword !== pending.headword) return;
+      pendingNativeNextRef.current = null;
+      window.setTimeout(pending.onNext, 0);
+    };
+    window.addEventListener(CONTRIBUTION_SUBMITTED_EVENT, handleSubmitted);
+    return () => window.removeEventListener(CONTRIBUTION_SUBMITTED_EVENT, handleSubmitted);
+  }, []);
 
   useEffect(() => {
     if (!trigger) return;
@@ -653,6 +672,10 @@ export function ContributionDrawer(props: Props) {
       });
       const url = buildContributionHandoffUrl(contributionSiteBaseUrl(), handoff);
       await openExternalUrl(url);
+      pendingNativeNextRef.current =
+        trigger.onNext && trigger.headword
+          ? { headword: trigger.headword, onNext: trigger.onNext }
+          : null;
       if (draftKey) clearContributionDraft(draftKey);
       setSubmitting(false);
       props.onClose();
@@ -786,6 +809,16 @@ export function ContributionDrawer(props: Props) {
     }
   };
 
+  const returnToAppUrl =
+    submitted && trigger.fromHandoff
+      ? buildContributionReturnUrl({
+          headword: headword.trim() || trigger.headword,
+          issueNumber: submitted.issueNumber,
+          issueUrl: submitted.issueUrl,
+          submittedAt: new Date().toISOString(),
+        })
+      : null;
+
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end"
@@ -866,6 +899,15 @@ export function ContributionDrawer(props: Props) {
                 <p className="text-sm text-ink-secondary">{copy.successSub}</p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                {returnToAppUrl && (
+                  <a
+                    href={returnToAppUrl}
+                    className={`${btnClass("primary", "lg")} px-5 text-sm`}
+                  >
+                    {copy.returnToApp}
+                    <ArrowRight className="h-4 w-4" />
+                  </a>
+                )}
                 {trigger.onNext && (
                   <button
                     type="button"

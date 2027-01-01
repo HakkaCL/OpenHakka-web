@@ -59,11 +59,13 @@ export default {
           '"Charis SIL"',
           '"Gentium Plus"',
           '"Doulos SIL"',
+          '"Noto Sans TC Variable"',
           '"Noto Sans TC"',
           '"PingFang TC"',
           "serif",
         ],
         mono: [
+          '"JetBrains Mono Variable"',
           '"JetBrains Mono"',
           '"SFMono-Regular"',
           '"Cascadia Code"',

@@ -3,6 +3,11 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import {
+  CONTRIBUTION_SUBMITTED_EVENT,
+  parseContributionReturnUrl,
+} from "../engine/contributionHandoff";
+import { recordSubmittedContribution } from "../engine/userStorage";
 
 interface NativePrintPlugin {
   print(options: { jobName?: string }): Promise<void>;
@@ -97,15 +102,37 @@ function hasOpenDialog(): boolean {
   return document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
 }
 
+function handleIncomingAppUrl(rawUrl: string): void {
+  const submission = parseContributionReturnUrl(rawUrl);
+  if (submission) {
+    recordSubmittedContribution(submission);
+    window.dispatchEvent(
+      new CustomEvent(CONTRIBUTION_SUBMITTED_EVENT, { detail: submission }),
+    );
+    return;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return;
+  }
+  if (
+    url.protocol !== "https:" ||
+    (url.hostname !== "openhakka.com" && url.hostname !== "www.openhakka.com") ||
+    !(url.pathname.startsWith("/word/") || url.pathname.startsWith("/char/"))
+  ) {
+    return;
+  }
+
+  window.history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
 function installNativeShell(): void {
   if (installed || !isNativeApp()) return;
   installed = true;
-
-  // The app ships its dictionary data and must boot without any network
-  // dependency. Drop the external Google Fonts links; Android's system CJK
-  // fonts remain good fallbacks while the bundled rare-glyph fonts stay.
-  document.getElementById("openhakka-ui-fonts")?.remove();
-  document.getElementById("openhakka-cjk-fonts")?.remove();
 
   // Renderer-side window.open / target="_blank" is unreliable in Android
   // WebView. Route external links through a Custom Tab instead.
@@ -151,6 +178,10 @@ function installNativeShell(): void {
       return;
     }
     void App.exitApp();
+  });
+
+  void App.addListener("appUrlOpen", ({ url }) => {
+    handleIncomingAppUrl(url);
   });
 
   const syncSystemBars = () => {

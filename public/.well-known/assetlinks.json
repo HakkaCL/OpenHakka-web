@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.hakkacl.openhakka",
+      "sha256_cert_fingerprints": [
+        "A3:09:CE:7A:85:5D:B3:3D:2A:FC:A9:6C:73:FF:F0:43:96:00:82:43:14:C0:C7:37:E3:C9:ED:50:5F:54:19:78"
+      ]
+    }
+  }
+]

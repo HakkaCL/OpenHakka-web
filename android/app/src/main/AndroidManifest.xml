@@ -22,6 +22,41 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Website contribution result callback. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="@string/custom_url_scheme"
+                    android:host="contribution"
+                    android:pathPrefix="/submitted" />
+            </intent-filter>
+
+            <!-- Shared dictionary links open directly in the app. /review is
+                 intentionally excluded because it launches the web handoff. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="openhakka.com"
+                    android:pathPrefix="/word/" />
+                <data
+                    android:scheme="https"
+                    android:host="www.openhakka.com"
+                    android:pathPrefix="/word/" />
+                <data
+                    android:scheme="https"
+                    android:host="openhakka.com"
+                    android:pathPrefix="/char/" />
+                <data
+                    android:scheme="https"
+                    android:host="www.openhakka.com"
+                    android:pathPrefix="/char/" />
+            </intent-filter>
+
         </activity>
 
         <provider

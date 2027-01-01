@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { strToU8, zlibSync } from "fflate";
 import {
   buildContributionHandoffUrl,
+  buildContributionReturnUrl,
   contributionDraftStorageKey,
   contributionTriggerFromHandoff,
   createContributionHandoff,
@@ -10,6 +11,7 @@ import {
   ContributionHandoffTooLargeError,
   MAX_CONTRIBUTION_HANDOFF_TOKEN_LENGTH,
   parseContributionHandoffHash,
+  parseContributionReturnUrl,
   type ContributionFormDraft,
   type ContributionHandoff,
 } from "../contributionHandoff";
@@ -118,6 +120,34 @@ describe("contribution handoff", () => {
 
   it("keeps browser draft keys identical to the drawer convention", () => {
     expect(contributionDraftStorageKey(trigger)).toBe("correction:屋下");
+  });
+
+  it("round-trips the website-to-app submission callback", () => {
+    const notice = {
+      headword: "屋下",
+      issueNumber: 42,
+      issueUrl: "https://github.com/HakkaCL/OpenHakka-web/issues/42",
+      submittedAt: "2027-01-01T15:00:00.000Z",
+    };
+    const url = new URL(buildContributionReturnUrl(notice));
+
+    expect(url.protocol).toBe("org.hakkacl.openhakka:");
+    expect(url.hostname).toBe("contribution");
+    expect(url.pathname).toBe("/submitted");
+    expect(parseContributionReturnUrl(url.toString())).toEqual(notice);
+  });
+
+  it("rejects forged contribution callbacks", () => {
+    const valid =
+      "org.hakkacl.openhakka://contribution/submitted?headword=%E5%B1%8B%E4%B8%8B&issueNumber=42&issueUrl=https%3A%2F%2Fgithub.com%2FHakkaCL%2FOpenHakka-web%2Fissues%2F42&submittedAt=2027-01-01T15%3A00%3A00.000Z";
+
+    expect(parseContributionReturnUrl(valid)).not.toBeNull();
+    expect(parseContributionReturnUrl(valid.replace("org.hakkacl.openhakka:", "other:"))).toBeNull();
+    expect(parseContributionReturnUrl(valid.replace("issueNumber=42", "issueNumber=0"))).toBeNull();
+    expect(parseContributionReturnUrl(valid.replace("issues%2F42", "issues%2F99"))).toBeNull();
+    expect(
+      parseContributionReturnUrl(valid.replace("github.com%2FHakkaCL", "evil.example%2FHakkaCL")),
+    ).toBeNull();
   });
 
   it("rejects malformed, unknown-version, and oversized tokens", () => {

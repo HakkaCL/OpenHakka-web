@@ -534,7 +534,7 @@ export function VowelTrapezoid({ onSelectChar, onTrySample }: Props) {
                 >
                   <tspan
                     fill={accent}
-                    fontFamily="'JetBrains Mono', ui-monospace, monospace"
+                    fontFamily="'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace"
                     fontWeight="700"
                   >
                     {v.sym}
