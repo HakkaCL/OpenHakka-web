@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { MoeEntry, NotationMode } from "../types";
+import type { EntryCitationOpts } from "../engine/citation";
 import { matchMoeHeteronym } from "../engine/entryHelpers";
 import { formatMoeReading, splitMoeReadingMarkers } from "../engine/phonology";
 import type { SourceInfoSelection } from "../engine/sourceRegistry";
@@ -18,6 +19,7 @@ interface Props {
   requestedHeadword?: string;
   activeReadingFilter?: string | null;
   onOpenCite?: () => void;
+  citationOpts?: EntryCitationOpts;
 }
 
 interface ParsedPinyinItem {
@@ -104,6 +106,7 @@ export function MoeVerbatimSection({
   requestedHeadword,
   activeReadingFilter = null,
   onOpenCite,
+  citationOpts,
 }: Props) {
   const { locale } = useI18n();
   const [sourceInfo, setSourceInfo] = useState<SourceInfoSelection | null>(null);
@@ -318,6 +321,7 @@ export function MoeVerbatimSection({
       <SourceInfoModal
         selection={sourceInfo}
         onClose={() => setSourceInfo(null)}
+        citationOpts={citationOpts}
         onOpenCite={
           onOpenCite
             ? () => {

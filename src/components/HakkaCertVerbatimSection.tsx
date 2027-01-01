@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { HakkaCertEntry, NotationMode } from "../types";
+import type { EntryCitationOpts } from "../engine/citation";
 import { matchHakkaCertGroup } from "../engine/entryHelpers";
 import { formatHakkaCertReading } from "../engine/phonology";
 import type { SourceInfoSelection } from "../engine/sourceRegistry";
@@ -18,6 +19,7 @@ interface Props {
   requestedHeadword?: string;
   activeReadingFilter?: string | null;
   onOpenCite?: () => void;
+  citationOpts?: EntryCitationOpts;
 }
 
 const CERT_SHORT_TAG: Record<string, string> = {
@@ -54,6 +56,7 @@ export function HakkaCertVerbatimSection({
   requestedHeadword,
   activeReadingFilter = null,
   onOpenCite,
+  citationOpts,
 }: Props) {
   const { locale } = useI18n();
   const l = (zhHant: string, zhHans: string, en: string) =>
@@ -242,6 +245,7 @@ export function HakkaCertVerbatimSection({
       <SourceInfoModal
         selection={sourceInfo}
         onClose={() => setSourceInfo(null)}
+        citationOpts={citationOpts}
         onOpenCite={
           onOpenCite
             ? () => {

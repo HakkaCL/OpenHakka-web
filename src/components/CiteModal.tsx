@@ -152,7 +152,7 @@ export function CiteModal({ open, onClose, citationOpts }: Props) {
             <code>{card.text}</code>
           </pre>
         ) : (
-          <p className="min-w-0 break-words rounded bg-paper-warm/80 p-2.5 text-[13px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
+          <p className="min-w-0 whitespace-pre-wrap break-words rounded bg-paper-warm/80 p-2.5 text-[13px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
             {card.text}
           </p>
         )}

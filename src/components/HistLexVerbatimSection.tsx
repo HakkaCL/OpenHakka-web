@@ -8,6 +8,7 @@ import type {
   Locale,
   NotationMode,
 } from "../types";
+import type { EntryCitationOpts } from "../engine/citation";
 import { formatHistLexReading } from "../engine/phonology";
 import type { SourceInfoSelection } from "../engine/sourceRegistry";
 import { useI18n } from "../i18n/messages";
@@ -145,6 +146,7 @@ interface Props {
   collapseExtra?: boolean;
   requestedHeadword?: string;
   onOpenCite?: () => void;
+  citationOpts?: EntryCitationOpts;
 }
 
 export function HistLexVerbatimSection({
@@ -156,6 +158,7 @@ export function HistLexVerbatimSection({
   collapseExtra = false,
   requestedHeadword,
   onOpenCite,
+  citationOpts,
 }: Props) {
   const { locale } = useI18n();
   const [expandedLit, setExpandedLit] = useState<Record<string, boolean>>({});
@@ -632,6 +635,7 @@ export function HistLexVerbatimSection({
       <SourceInfoModal
         selection={sourceInfo}
         onClose={() => setSourceInfo(null)}
+        citationOpts={citationOpts}
         onOpenCite={
           onOpenCite
             ? () => {

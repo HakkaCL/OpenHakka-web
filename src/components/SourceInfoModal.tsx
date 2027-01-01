@@ -1,5 +1,8 @@
-import { useEffect, useRef } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, X } from "lucide-react";
+import { buildEntryCitations, type EntryCitationOpts } from "../engine/citation";
+import { useAnnounce } from "../engine/a11y";
+import { copyToClipboard } from "../engine/clipboard";
 import {
   getSourceMetadata,
   isOwnSource,
@@ -14,15 +17,20 @@ interface Props {
   onClose: () => void;
   /** Omit when the surrounding view has no citation dialog. */
   onOpenCite?: () => void;
+  /** Entry citation data; when provided, the modal can copy the entry's BibTeX. */
+  citationOpts?: EntryCitationOpts;
 }
 
-export function SourceInfoModal({ selection, onClose, onOpenCite }: Props) {
-  const { locale } = useI18n();
+export function SourceInfoModal({ selection, onClose, onOpenCite, citationOpts }: Props) {
+  const { t, locale } = useI18n();
+  const announce = useAnnounce();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const [bibtexCopyState, setBibtexCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   useEffect(() => {
+    setBibtexCopyState("idle");
     if (!selection) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
@@ -48,6 +56,16 @@ export function SourceInfoModal({ selection, onClose, onOpenCite }: Props) {
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
   const sources = uniqueSources(selection.sources);
+  const copyBibtex = async () => {
+    if (!citationOpts) return;
+    const bibtex = buildEntryCitations(citationOpts, "bibtex")
+      .map((item) => item.text)
+      .join("\n\n");
+    const ok = await copyToClipboard(`${bibtex}\n`);
+    setBibtexCopyState(ok ? "copied" : "failed");
+    announce(ok ? t.copied : t.copyFailed);
+    window.setTimeout(() => setBibtexCopyState("idle"), ok ? 2200 : 3200);
+  };
 
   return (
     <div
@@ -130,6 +148,29 @@ export function SourceInfoModal({ selection, onClose, onOpenCite }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-paper-border bg-paper px-5 py-3">
+          {citationOpts && (
+            <button
+              type="button"
+              onClick={() => void copyBibtex()}
+              title={l(
+                "複製本條目的完整 BibTeX（含來源）",
+                "复制本条目的完整 BibTeX（含来源）",
+                "Copy this entry's complete BibTeX (including sources)",
+              )}
+              className={btnClass("subtle", "md")}
+            >
+              {bibtexCopyState === "copied" ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              {bibtexCopyState === "copied"
+                ? t.copied
+                : bibtexCopyState === "failed"
+                  ? t.copyFailed
+                  : l("複製 BibTeX", "复制 BibTeX", "Copy BibTeX")}
+            </button>
+          )}
           {onOpenCite && (
             <button type="button" onClick={onOpenCite} className={btnClass("subtle", "md")}>
               {l("查看完整引用", "查看完整引用", "View full citation")}

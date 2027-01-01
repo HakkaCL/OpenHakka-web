@@ -349,6 +349,7 @@ export function WordDetailPage(props: Props) {
                   requestedHeadword={props.headword}
                   showHeading
                   onOpenCite={() => setCiteOpen(true)}
+                  citationOpts={fbCitationOpts}
                 />
               )}
               {hakkaCertEntry && (
@@ -361,6 +362,7 @@ export function WordDetailPage(props: Props) {
                     requestedHeadword={props.headword}
                     showHeading
                     onOpenCite={() => setCiteOpen(true)}
+                    citationOpts={fbCitationOpts}
                   />
                 </div>
               )}
@@ -374,6 +376,7 @@ export function WordDetailPage(props: Props) {
                     collapseExtra={Boolean(moeEntry || hakkaCertEntry)}
                     requestedHeadword={props.headword}
                     onOpenCite={() => setCiteOpen(true)}
+                    citationOpts={fbCitationOpts}
                   />
                 </div>
               )}
@@ -813,6 +816,7 @@ export function WordDetailPage(props: Props) {
                     separated={false}
                     requestedHeadword={record.w}
                     onOpenCite={() => setCiteOpen(true)}
+                    citationOpts={citationOpts}
                   />
                 </div>
               </details>
@@ -825,6 +829,7 @@ export function WordDetailPage(props: Props) {
                 separated={false}
                 requestedHeadword={record.w}
                 onOpenCite={() => setCiteOpen(true)}
+                citationOpts={citationOpts}
               />
             )
           )}
@@ -860,6 +865,7 @@ export function WordDetailPage(props: Props) {
                     separated={false}
                     requestedHeadword={record.w}
                     onOpenCite={() => setCiteOpen(true)}
+                    citationOpts={citationOpts}
                   />
                 </div>
               </details>
@@ -872,6 +878,7 @@ export function WordDetailPage(props: Props) {
                 separated={false}
                 requestedHeadword={record.w}
                 onOpenCite={() => setCiteOpen(true)}
+                citationOpts={citationOpts}
               />
             )
           )}
@@ -886,6 +893,7 @@ export function WordDetailPage(props: Props) {
               collapseExtra={primaryGroups.length > 0 || Boolean(moeEntry) || Boolean(hakkaCertEntry)}
               requestedHeadword={record.w}
               onOpenCite={() => setCiteOpen(true)}
+              citationOpts={citationOpts}
             />
           )}
 
@@ -1317,6 +1325,7 @@ export function WordDetailPage(props: Props) {
     <SourceInfoModal
       selection={sourceInfo}
       onClose={() => setSourceInfo(null)}
+      citationOpts={citationOpts}
       onOpenCite={() => {
         setSourceInfo(null);
         setCiteOpen(true);
