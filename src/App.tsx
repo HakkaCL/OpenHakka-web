@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Locale, Manifest, NotationMode, ThemeMode } from "./types";
 import { LiveAnnouncerProvider, useAnnounce } from "./engine/a11y";
-import { loadManifest } from "./engine/dataLoader";
+import { getBootManifest, loadManifest } from "./engine/dataLoader";
 import { searchClient, type SearchIndexStatus } from "./engine/searchClient";
 import { cycleThemeMode, resolveIsDark } from "./engine/theme";
 import {
@@ -46,6 +46,8 @@ const PhonologyGuidePage = lazy(() =>
 const AboutPage = lazy(() =>
   import("./pages/AboutPage").then((m) => ({ default: m.AboutPage })),
 );
+
+const BOOT_MANIFEST = getBootManifest();
 
 function safeDecodeURIComponent(raw: string): string | null {
   try {
@@ -163,7 +165,7 @@ export function App() {
   const [annotatorDraft, setAnnotatorDraft] = useState("");
   const mainRef = useRef<HTMLElement>(null);
 
-  const [manifest, setManifest] = useState<Manifest | null>(null);
+  const [manifest, setManifest] = useState<Manifest | null>(BOOT_MANIFEST);
   const [searchStatus, setSearchStatus] = useState<SearchIndexStatus>(() => searchClient.getStatus());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [manifestReloadSeq, setManifestReloadSeq] = useState(0);
@@ -241,8 +243,17 @@ export function App() {
   useEffect(() => searchClient.subscribeStatus(setSearchStatus), []);
 
   useEffect(() => {
-    let alive = true;
     setLoadError(null);
+    if (BOOT_MANIFEST) {
+      setActiveDialect((prev) =>
+        BOOT_MANIFEST.dialects.some((d) => d.slug === prev) ? prev : "huiyang",
+      );
+      // The boot manifest is already in the bundle, so the home page can render
+      // immediately and the heavy search index can download off the main thread.
+      searchClient.init(BOOT_MANIFEST.builtAt);
+      return;
+    }
+    let alive = true;
     loadManifest()
       .then((m) => {
         if (!alive) return;
@@ -469,7 +480,7 @@ export function App() {
           ) : !manifest ? (
             <div className="mx-auto max-w-xl px-4 py-28 text-center">
               <div className="font-serif text-xl text-ink-secondary">{t.siteTitle}</div>
-              <div className="mt-2 font-mono text-xs text-ink-muted">{t.loadingIndex}</div>
+              <div className="mt-2 font-mono text-xs text-ink-muted">{t.loadingGeneric}</div>
             </div>
           ) : route === "notfound" ? (
             <div className="mx-auto max-w-lg px-4 py-24 text-center space-y-4">

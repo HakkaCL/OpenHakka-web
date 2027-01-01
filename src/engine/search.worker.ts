@@ -102,9 +102,14 @@ async function pruneOldCacheEntries(cache: Cache, currentSuffix: string): Promis
   }
 }
 
-async function fetchCached(relPath: string, builtAt: string): Promise<Response> {
+async function fetchCached(
+  relPath: string,
+  builtAt: string,
+  priority: RequestPriority = "auto",
+): Promise<Response> {
   const suffix = builtAt ? `?v=${encodeURIComponent(builtAt)}` : "";
   const url = `/data/${relPath}${suffix}`;
+  const init: RequestInit = { priority };
 
   if (typeof caches !== "undefined") {
     try {
@@ -112,7 +117,7 @@ async function fetchCached(relPath: string, builtAt: string): Promise<Response> 
       const cached = await cache.match(url);
       if (cached) return cached;
 
-      const res = await fetch(url);
+      const res = await fetch(url, init);
       if (!res.ok) {
         throw new Error(`Failed to load ${url} (HTTP ${res.status})`);
       }
@@ -124,7 +129,7 @@ async function fetchCached(relPath: string, builtAt: string): Promise<Response> 
     }
   }
 
-  const res = await fetch(url);
+  const res = await fetch(url, init);
   if (!res.ok) {
     throw new Error(`Failed to load ${url} (HTTP ${res.status})`);
   }
@@ -132,24 +137,36 @@ async function fetchCached(relPath: string, builtAt: string): Promise<Response> 
 }
 
 async function loadBinaryWordPipeline(builtAt: string): Promise<void> {
-  const hotRes = await fetchCached("search_hot.bin", builtAt);
+  // Start all three tiers together. Parsing and insertion still happen in
+  // hot -> core -> extended order so ranking and de-duplication are unchanged.
+  const hotPromise = fetchCached("search_hot.bin", builtAt);
+  const corePromise = fetchCached("search_core.bin", builtAt);
+  const extPromise = fetchCached("search_extended.bin", builtAt, "low").then(
+    (res) => res,
+    () => null,
+  );
+  void corePromise.catch(() => {});
+
+  const hotRes = await hotPromise;
   const hotBuf = await hotRes.arrayBuffer();
   index.appendBinary(hotBuf);
   hotReady = true;
   postStatus();
 
-  const coreRes = await fetchCached("search_core.bin", builtAt);
+  const coreRes = await corePromise;
   const coreBuf = await coreRes.arrayBuffer();
   index.appendBinary(coreBuf);
   searchCoreReady = true;
   postStatus();
 
-  try {
-    const extRes = await fetchCached("search_extended.bin", builtAt);
-    const extBuf = await extRes.arrayBuffer();
-    index.appendBinary(extBuf);
-  } catch {
-    // Keep core results usable if extended shard fails
+  const extRes = await extPromise;
+  if (extRes) {
+    try {
+      const extBuf = await extRes.arrayBuffer();
+      index.appendBinary(extBuf);
+    } catch {
+      // Keep core results usable if extended shard fails
+    }
   }
   extendedReady = true;
   postStatus();
@@ -166,7 +183,7 @@ async function loadJsonWordFallback(builtAt: string): Promise<void> {
       wordIndexError = false;
       postStatus();
     }
-    const extRes = await fetchCached("search_extended.json", builtAt);
+    const extRes = await fetchCached("search_extended.json", builtAt, "low");
     const ext = (await extRes.json()) as SearchRow[];
     index.appendRows(ext);
     extendedReady = true;
@@ -203,7 +220,7 @@ function startCharTrack(builtAt: string): void {
   charTrackInFlight = true;
   charIndexError = false;
   postStatus();
-  fetchCached("core_chars.json", builtAt)
+  fetchCached("core_chars.json", builtAt, "low")
     .then((res) => res.json() as Promise<Record<string, CharRecord>>)
     .then((cc) => {
       index.setCoreChars(cc);

@@ -10,6 +10,7 @@ import type {
   SearchRow,
   WordRecord,
 } from "../types";
+import bootManifestData from "virtual:openhakka-boot-manifest";
 import { charBucketIndex, padBucket, wordBucketIndex } from "./hash";
 import { generateHakkaVariants } from "./variants";
 
@@ -18,6 +19,28 @@ const BASE = "/data";
 const jsonCache = new Map<string, Promise<unknown>>();
 let dataVersion = "";
 let hakkaCertNcndEnabled: boolean | null = null;
+
+export function applyManifest(m: Manifest): void {
+  if (m.builtAt) dataVersion = m.builtAt;
+  hakkaCertNcndEnabled = (m.counts?.hakkaCertNcndEntries ?? 0) > 0;
+}
+
+/** The build-time manifest lets the first screen render without waiting for the network. */
+export function getBootManifest(): Manifest | null {
+  if (
+    !bootManifestData ||
+    typeof bootManifestData !== "object" ||
+    !bootManifestData.builtAt ||
+    !bootManifestData.counts ||
+    !Array.isArray(bootManifestData.dialects)
+  ) {
+    return null;
+  }
+  return bootManifestData;
+}
+
+const bootManifest = getBootManifest();
+if (bootManifest) applyManifest(bootManifest);
 
 export function resetDataLoaderCache(): void {
   jsonCache.clear();
@@ -43,8 +66,7 @@ function fetchJson<T>(relPath: string, versioned = true): Promise<T> {
 
 export function loadManifest(): Promise<Manifest> {
   return fetchJson<Manifest>("manifest.json", false).then((m) => {
-    if (m.builtAt) dataVersion = m.builtAt;
-    hakkaCertNcndEnabled = (m.counts?.hakkaCertNcndEntries ?? 0) > 0;
+    applyManifest(m);
     return m;
   });
 }
