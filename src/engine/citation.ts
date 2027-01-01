@@ -557,7 +557,7 @@ export function buildSiteCitation(
         ["url", "https://openhakka.com"],
         ["urldate", accessed.iso],
       ],
-      "Code: MIT; standalone original glossaries: CC BY 4.0; compiled dataset: CC BY-SA 4.0; isolated reference editions retain upstream licenses",
+      "Code: MIT; glossary library: CC BY 4.0; compiled dataset: CC BY-SA 4.0; isolated reference editions retain upstream licenses",
     );
   }
   if (format === "apa") {

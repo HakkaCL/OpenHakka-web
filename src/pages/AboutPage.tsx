@@ -168,9 +168,9 @@ export function AboutPage({ manifest, navigate }: Props) {
     {
       name: l("OpenHakka 原始碼與 HakkaCL 核心詞表", "OpenHakka 源代码与 HakkaCL 核心词表", "OpenHakka code & HakkaCL core tables"),
       detail: l(
-        "應用程式原始碼採 MIT；HakkaCL 獨立原創詞義庫與標準核心字詞表採 CC BY 4.0（與 BY-SA 資料彙編後整體依 CC BY-SA 4.0 釋出）。",
-        "应用程序源代码采 MIT；HakkaCL 独立原创词义库与标准核心字词表采 CC BY 4.0（与 BY-SA 数据汇编后整体依 CC BY-SA 4.0 释出）。",
-        "Application code is MIT; standalone original HakkaCL glossaries and core tables are CC BY 4.0 (compiled datasets combining BY-SA sources are CC BY-SA 4.0).",
+        "應用程式原始碼採 MIT；HakkaCL 詞表庫與標準核心字詞表採 CC BY 4.0（與 BY-SA 資料彙編後整體依 CC BY-SA 4.0 釋出）。",
+        "应用程序源代码采 MIT；HakkaCL 词表库与标准核心字词表采 CC BY 4.0（与 BY-SA 数据汇编后整体依 CC BY-SA 4.0 释出）。",
+        "Application code is MIT; the HakkaCL glossary library and core tables are CC BY 4.0 (compiled datasets combining BY-SA sources are CC BY-SA 4.0).",
       ),
       license: "MIT / CC BY 4.0",
       licenseHref: "https://creativecommons.org/licenses/by/4.0/",
@@ -489,9 +489,9 @@ export function AboutPage({ manifest, navigate }: Props) {
             </h2>
             <p className="text-[15px] leading-relaxed text-ink-secondary">
               {l(
-                "本專案原始碼以 MIT 釋出；獨立原創詞表為 CC BY 4.0；彙編後包含 BY-SA 語料的核心詞典數據集整體採 CC BY-SA 4.0（相同方式分享）。受限制的參考辭書則以隔離分片原文對照呈現，維持原授權條款，不混入衍生數據集。",
-                "本项目源代码以 MIT 释出；独立原创词表为 CC BY 4.0；汇编后包含 BY-SA 语料的核心词典数据集整体采 CC BY-SA 4.0（相同方式分享）。受限制的参考辞书则以隔离分片原文对照呈现，维持原授权条款，不混入衍生数据集。",
-                "Source code is released under MIT and standalone original glossaries under CC BY 4.0; the compiled core dictionary dataset incorporating BY-SA sources is distributed under CC BY-SA 4.0 (ShareAlike). Restricted reference dictionaries remain in isolated verbatim panels under their original licenses.",
+                "本專案原始碼以 MIT 釋出；詞表庫為 CC BY 4.0；彙編後包含 BY-SA 語料的核心詞典數據集整體採 CC BY-SA 4.0（相同方式分享）。受限制的參考辭書則以隔離分片原文對照呈現，維持原授權條款，不混入衍生數據集。",
+                "本项目源代码以 MIT 释出；词表库为 CC BY 4.0；汇编后包含 BY-SA 语料的核心词典数据集整体采 CC BY-SA 4.0（相同方式分享）。受限制的参考辞书则以隔离分片原文对照呈现，维持原授权条款，不混入衍生数据集。",
+                "Source code is released under MIT and the glossary library under CC BY 4.0; the compiled core dictionary dataset incorporating BY-SA sources is distributed under CC BY-SA 4.0 (ShareAlike). Restricted reference dictionaries remain in isolated verbatim panels under their original licenses.",
               )}
             </p>
             <div className="overflow-x-auto">
