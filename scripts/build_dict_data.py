@@ -60,6 +60,20 @@ UA = "OpenHakka-DictBuilder/0.1 (https://github.com/HakkaCL/OpenHakka-web)"
 NUM_BUCKETS = 256
 OPENCC_DIR = ROOT / "scripts" / "vendor" / "opencc"
 CLDF_RELEASE_TAG = "v0.1.4"
+TO_HAKKA_RELEASE_TAG = "v0.2.0"
+CHAR_TABLES_RELEASE_TAG = "v1.0.0"
+WORD_TABLES_RELEASE_TAG = "v1.0.0"
+# Hakka-Historical-Dicts does not publish Git tags yet; pin the exact commit
+# that contains rey1926 v0.5.0 and maciver1926 v0.4.0.
+HIST_DICTS_PIN = "e6088fa12c3007ba24b12513dffa30ef27f33083"
+
+# Pin the core HakkaCL pronunciation sources to release tags so a citation can
+# identify the exact version that produced a build.
+SOURCE_RELEASE_TAGS = {
+    "to-hakka": TO_HAKKA_RELEASE_TAG,
+    "char": CHAR_TABLES_RELEASE_TAG,
+    "word": WORD_TABLES_RELEASE_TAG,
+}
 
 
 def _load_opencc_table(name: str) -> dict[str, str]:
@@ -336,7 +350,7 @@ def _resolve_hist_lex_bundle(src_id: str, rel_path: str, version: str) -> Path |
         return sibling
     try:
         return download_cached(
-            gh_raw_url(REPOS["hist-dicts"], rel_path),
+            gh_raw_url(REPOS["hist-dicts"], rel_path, HIST_DICTS_PIN),
             f"hist_lex_{src_id}_{version}.json.gz",
             binary=True,
         )
@@ -1515,7 +1529,10 @@ def main(argv: list[str] | None = None) -> None:
     REVIEW_OUT_TSV.parent.mkdir(parents=True, exist_ok=True)
 
     # 1. Fetch to-hakka simp/trad + full runtime chars/words (v0.2.0)
-    st_path = download_cached(gh_raw_url(REPOS["to-hakka"], "data/simp_trad.tsv"), "to_hakka_simp_trad.tsv")
+    st_path = download_cached(
+        gh_raw_url(REPOS["to-hakka"], "data/simp_trad.tsv", TO_HAKKA_RELEASE_TAG),
+        "to_hakka_simp_trad.tsv",
+    )
     simp_trad: dict[str, str] = {}
     for line in st_path.read_text(encoding="utf-8").splitlines():
         if "\t" in line:
@@ -1528,7 +1545,8 @@ def main(argv: list[str] | None = None) -> None:
     hy_rt_chars: dict[str, list[str]] = {}
     hy_rt_tags: dict[str, str] = {}
     hy_rt_chars_path = download_cached(
-        gh_raw_url(REPOS["to-hakka"], "data/huiyang_chars.tsv"), "to_hakka_huiyang_chars_rt.tsv"
+        gh_raw_url(REPOS["to-hakka"], "data/huiyang_chars.tsv", TO_HAKKA_RELEASE_TAG),
+        "to_hakka_huiyang_chars_rt.tsv",
     )
     for line in hy_rt_chars_path.read_text(encoding="utf-8").splitlines():
         if not line or "\t" not in line:
@@ -1559,7 +1577,8 @@ def main(argv: list[str] | None = None) -> None:
     hy_runtime_weights: dict[str, int] = {}
     hy_rt_words: dict[str, tuple[list[str], int]] = {}
     hy_rt_words_path = download_cached(
-        gh_raw_url(REPOS["to-hakka"], "data/huiyang_words.tsv"), "to_hakka_huiyang_words_rt.tsv"
+        gh_raw_url(REPOS["to-hakka"], "data/huiyang_words.tsv", TO_HAKKA_RELEASE_TAG),
+        "to_hakka_huiyang_words_rt.tsv",
     )
     for line in hy_rt_words_path.read_text(encoding="utf-8").splitlines():
         if not line or "\t" not in line:
@@ -1612,7 +1631,7 @@ def main(argv: list[str] | None = None) -> None:
         slug = str(d["slug"])
         c_repo_key, c_rel = d["charSrc"]  # type: ignore[misc]
         c_path = download_cached(
-            gh_raw_url(REPOS[c_repo_key], c_rel),
+            gh_raw_url(REPOS[c_repo_key], c_rel, SOURCE_RELEASE_TAGS[c_repo_key]),
             f"chars_{slug}.tsv",
         )
         c_rows = read_tsv_rows(c_path)
@@ -1647,7 +1666,7 @@ def main(argv: list[str] | None = None) -> None:
         if w_src is not None:
             w_repo_key, w_rel = w_src  # type: ignore[misc]
             w_path = download_cached(
-                gh_raw_url(REPOS[w_repo_key], w_rel),
+                gh_raw_url(REPOS[w_repo_key], w_rel, SOURCE_RELEASE_TAGS[w_repo_key]),
                 f"words_{slug}.tsv",
             )
             w_rows = read_tsv_rows(w_path)
@@ -2767,6 +2786,10 @@ def main(argv: list[str] | None = None) -> None:
         "version": "1.0.0",
         "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "cldfRelease": CLDF_RELEASE_TAG,
+        "toHakkaRelease": TO_HAKKA_RELEASE_TAG,
+        "charTablesRelease": CHAR_TABLES_RELEASE_TAG,
+        "wordTablesRelease": WORD_TABLES_RELEASE_TAG,
+        "histDictsCommit": HIST_DICTS_PIN,
         "counts": {
             "words": len(words_readings),
             "searchHot": len(search_hot),

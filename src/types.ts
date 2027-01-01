@@ -69,6 +69,10 @@ export interface Manifest {
   version: string;
   builtAt: string;
   cldfRelease?: string;
+  toHakkaRelease?: string;
+  charTablesRelease?: string;
+  wordTablesRelease?: string;
+  histDictsCommit?: string;
   counts: {
     words: number;
     searchHot?: number;
