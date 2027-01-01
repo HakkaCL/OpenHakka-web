@@ -10,7 +10,7 @@ import type {
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
 import { useAnnounce } from "../engine/a11y";
-import { buildEntryBibtex } from "../engine/citation";
+import { CiteModal } from "../components/CiteModal";
 import { resolveSourceAttribution } from "../engine/provenance";
 import { copyToClipboard } from "../engine/clipboard";
 import {
@@ -166,11 +166,13 @@ export function WordDetailPage(props: Props) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null);
   const [showSecondary, setShowSecondary] = useState(false);
+  const [citeOpen, setCiteOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setShowSecondary(false);
+    setCiteOpen(false);
     setRecord(null);
     setMoeEntry(null);
     setHakkaCertEntry(null);
@@ -243,7 +245,7 @@ export function WordDetailPage(props: Props) {
   if (!record) {
     const fallbackTitle = moeEntry?.title ?? hakkaCertEntry?.title ?? histLexEntry?.title ?? props.headword;
     const hasVerbatim = Boolean(moeEntry || hakkaCertEntry || histLexEntry);
-    const fbBibtex = buildEntryBibtex({
+    const fbCitationOpts = {
       key: `openhakka_dict_${encodeURIComponent(fallbackTitle).replace(/%/g, "")}`,
       title: fallbackTitle,
       path: `/word/${encodeURIComponent(fallbackTitle)}`,
@@ -254,7 +256,7 @@ export function WordDetailPage(props: Props) {
         hasHakkaCert: Boolean(hakkaCertEntry),
         histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
       },
-    });
+    };
     const fbToc: EntryTocItem[] = hasVerbatim
       ? [
           ...(moeEntry ? [{ id: "moe", label: t.moeRefTitle }] : []),
@@ -263,15 +265,14 @@ export function WordDetailPage(props: Props) {
         ]
       : [];
     return (
+      <>
       <EntryLayout
         tocItems={fbToc}
         isBookmarked={props.isBookmarked}
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(fallbackTitle)}
         imeHref="https://ime.hakkacl.org"
-        onCopyBibtex={() => copyText("bib", fbBibtex)}
-        copiedBibtex={copiedKey === "bib"}
-        copyBibtexFailed={copyFailedKey === "bib"}
+        onOpenCite={() => setCiteOpen(true)}
         reportLabel={hasVerbatim ? t.reportEntry : locale === "en" ? "Contribute word" : locale === "zh-Hans" ? "贡献新词" : "貢獻新詞"}
         onReport={() =>
           props.openContribute({
@@ -364,6 +365,12 @@ export function WordDetailPage(props: Props) {
           )}
         </div>
       </EntryLayout>
+      <CiteModal
+        open={citeOpen}
+        onClose={() => setCiteOpen(false)}
+        citationOpts={fbCitationOpts}
+      />
+      </>
     );
   }
 
@@ -424,7 +431,7 @@ export function WordDetailPage(props: Props) {
     return out;
   })();
 
-  const bibtex = buildEntryBibtex({
+  const citationOpts = {
     key: `openhakka_dict_${encodeURIComponent(record.w).replace(/%/g, "")}`,
     title: record.w,
     path: `/word/${encodeURIComponent(record.w)}`,
@@ -436,8 +443,9 @@ export function WordDetailPage(props: Props) {
       hasMoe: Boolean(moeEntry),
       hasHakkaCert: Boolean(hakkaCertEntry),
       histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
+      hasHkilang: Boolean(record.d["hongkong-newterritories"]?.length),
     },
-  });
+  };
   const hasExamples = displayExamples.length > 0;
   const hasRelated = (record.var?.length ?? 0) > 0 || (record.syn?.length ?? 0) > 0 || chars.length > 0;
 
@@ -950,15 +958,14 @@ export function WordDetailPage(props: Props) {
     ) : null;
 
   return (
+    <>
     <EntryLayout
       tocItems={tocItems}
       isBookmarked={props.isBookmarked}
       onToggleBookmark={props.onToggleBookmark}
       onSendToAnnotator={() => props.sendToAnnotator(record.ex?.[0]?.hak || record.w)}
       imeHref="https://ime.hakkacl.org"
-      onCopyBibtex={() => copyText("bib", bibtex)}
-      copiedBibtex={copiedKey === "bib"}
-      copyBibtexFailed={copyFailedKey === "bib"}
+      onOpenCite={() => setCiteOpen(true)}
       reportLabel={t.reportEntry}
       onReport={openCorrection}
       externalLinks={externalLinksContent}
@@ -1011,9 +1018,7 @@ export function WordDetailPage(props: Props) {
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(record.ex?.[0]?.hak || record.w)}
         imeHref="https://ime.hakkacl.org"
-        onCopyBibtex={() => copyText("bib", bibtex)}
-        copiedBibtex={copiedKey === "bib"}
-        copyBibtexFailed={copyFailedKey === "bib"}
+        onOpenCite={() => setCiteOpen(true)}
         reportLabel={t.reportEntry}
         onReport={openCorrection}
       />
@@ -1154,5 +1159,11 @@ export function WordDetailPage(props: Props) {
         </section>
       )}
     </EntryLayout>
+    <CiteModal
+      open={citeOpen}
+      onClose={() => setCiteOpen(false)}
+      citationOpts={citationOpts}
+    />
+    </>
   );
 }

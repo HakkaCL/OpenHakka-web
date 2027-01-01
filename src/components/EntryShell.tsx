@@ -18,9 +18,7 @@ export interface EntryLayoutProps {
   onToggleBookmark: () => void;
   onSendToAnnotator?: () => void;
   imeHref?: string;
-  onCopyBibtex: () => void;
-  copiedBibtex: boolean;
-  copyBibtexFailed?: boolean;
+  onOpenCite: () => void;
   reportLabel: string;
   onReport: () => void;
   externalLinks?: ReactNode;
@@ -100,21 +98,12 @@ export function EntryLayout(props: EntryLayoutProps) {
 
             <button
               type="button"
-              onClick={props.onCopyBibtex}
+              onClick={props.onOpenCite}
               className="inline-flex items-center gap-2 text-left transition-colors hover:text-ink"
             >
-              {props.copiedBibtex ? (
-                <Check className="h-3.5 w-3.5 text-malachite" />
-              ) : (
-                <BookMarked className="h-3.5 w-3.5 text-ink-muted" />
-              )}
-              {props.copiedBibtex ? t.copied : t.copyBibtex}
+              <BookMarked className="h-3.5 w-3.5 text-ink-muted" />
+              {t.citeEntry}
             </button>
-            {props.copyBibtexFailed && (
-              <span role="alert" className="text-[11px] text-seal">
-                {t.copyFailed}
-              </span>
-            )}
 
             <button
               type="button"
@@ -179,9 +168,7 @@ export interface EntryMastheadProps {
   onToggleBookmark: () => void;
   onSendToAnnotator?: () => void;
   imeHref?: string;
-  onCopyBibtex: () => void;
-  copiedBibtex: boolean;
-  copyBibtexFailed?: boolean;
+  onOpenCite: () => void;
   reportLabel: string;
   onReport: () => void;
 }
@@ -392,17 +379,12 @@ export function EntryMasthead(props: EntryMastheadProps) {
         )}
         <button
           type="button"
-          onClick={props.onCopyBibtex}
+          onClick={props.onOpenCite}
           className="inline-flex min-h-[44px] items-center gap-1 hover:text-ink"
         >
           <BookMarked className="h-3.5 w-3.5" />
-          {props.copiedBibtex ? t.copied : t.copyBibtex}
+          {t.citeEntry}
         </button>
-        {props.copyBibtexFailed && (
-          <span role="alert" className="inline-flex min-h-[44px] items-center text-[11px] text-seal">
-            {t.copyFailed}
-          </span>
-        )}
         <button
           type="button"
           onClick={props.onReport}

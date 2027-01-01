@@ -92,7 +92,7 @@ export interface Messages {
   examplesTitle: string;
   tryInIme: string;
   openInAnnotator: string;
-  copyBibtex: string;
+  citeEntry: string;
   copied: string;
   reportEntry: string;
   mcTitle: string;
@@ -228,7 +228,7 @@ const ZH_HANT: Messages = {
   examplesTitle: "例句",
   tryInIme: "輸入法",
   openInAnnotator: "注音排版",
-  copyBibtex: "引用 (BibTeX)",
+  citeEntry: "引用",
   copied: "已複製",
   reportEntry: "反饋修訂",
   mcTitle: "中古音",
@@ -363,7 +363,7 @@ const ZH_HANS: Messages = {
   examplesTitle: "例句",
   tryInIme: "输入法",
   openInAnnotator: "注音排版",
-  copyBibtex: "引用 (BibTeX)",
+  citeEntry: "引用",
   copied: "已复制",
   reportEntry: "反馈修订",
   mcTitle: "中古音",
@@ -499,7 +499,7 @@ const EN: Messages = {
   examplesTitle: "Examples",
   tryInIme: "Web IME",
   openInAnnotator: "Typesetter",
-  copyBibtex: "Cite (BibTeX)",
+  citeEntry: "Cite",
   copied: "Copied",
   reportEntry: "Suggest edit",
   mcTitle: "Middle Chinese",

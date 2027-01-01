@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildEntryBibtex } from "../citation";
+import {
+  buildEntryBibtex,
+  buildEntryCitations,
+  buildSiteCitation,
+  CITATION_FORMATS,
+} from "../citation";
 import { getLicenseHref, resolveSourceAttribution } from "../provenance";
 import { formatShortDialectTag } from "../../i18n/dialectName";
 
@@ -25,19 +30,62 @@ describe("formatShortDialectTag", () => {
   });
 });
 
-describe("buildEntryBibtex", () => {
-  it("derives the publication year dynamically from manifest.builtAt", () => {
+describe("buildEntryCitations & buildEntryBibtex", () => {
+  it("emits only the OpenHakka entry when no external sources are present", () => {
+    for (const fmt of CITATION_FORMATS) {
+      const items = buildEntryCitations(
+        {
+          key: "openhakka_dict_test",
+          title: "發夢",
+          path: "/word/%E7%99%BC%E5%A4%A2",
+          builtAt: "2027-03-14T10:00:00Z",
+          sources: { hasCoreRecord: true, glossSources: ["OpenHakka 詞義庫"] },
+        },
+        fmt,
+      );
+      expect(items).toHaveLength(1);
+      expect(items[0].id).toBe("openhakka_dict_test");
+      expect(items[0].text).toContain("2027");
+      expect(items[0].text).toContain("https://openhakka.com/word/%E7%99%BC%E5%A4%A2");
+    }
     const bib = buildEntryBibtex({
       key: "openhakka_dict_test",
       title: "發夢",
       path: "/word/%E7%99%BC%E5%A4%A2",
       builtAt: "2027-03-14T10:00:00Z",
     });
-    expect(bib).toContain("year = {2027}");
-    expect(bib).toContain("https://openhakka.com/word/%E7%99%BC%E5%A4%A2");
+    expect(bib.split("\n\n")).toHaveLength(1);
+    expect(bib).not.toContain("note =");
   });
 
-  it("includes dynamic upstream provenance notes on standard entries (Option A)", () => {
+  it("dynamically filters sources across all 5 formats (APA, MLA, LSA, GB/T 7714, BibTeX)", () => {
+    const opts = {
+      key: "openhakka_dict_sub",
+      title: "發夢",
+      path: "/word/%E7%99%BC%E5%A4%A2",
+      builtAt: "2027-01-01T00:00:00Z",
+      sources: {
+        hasCoreRecord: true,
+        glossSources: ["梅惠客家話詞表（薪典及貢獻者）"],
+        histLexSources: ["rey1926" as const],
+      },
+    };
+    for (const fmt of CITATION_FORMATS) {
+      const items = buildEntryCitations(opts, fmt);
+      expect(items.map((x) => x.id)).toEqual([
+        "openhakka_dict_sub",
+        "syndict2026meihui",
+        "rey1926",
+      ]);
+    }
+    expect(buildEntryCitations(opts, "apa")[1].text).toContain("SynDict and contributors. (2026).");
+    expect(buildEntryCitations(opts, "mla")[2].text).toContain("Rey, Charles.");
+    expect(buildEntryCitations(opts, "lsa")[2].text).toContain("Rey, Charles. 1926.");
+    expect(buildEntryCitations(opts, "gbt7714")[2].text).toContain("REY C.");
+    expect(buildEntryCitations(opts, "bibtex")[2].text).toContain("@book{rey1926,");
+  });
+
+  it("emits separate deduplicated BibTeX entries for all supported upstream sources", () => {
     const bib = buildEntryBibtex({
       key: "openhakka_dict_multi",
       title: "發夢",
@@ -47,77 +95,62 @@ describe("buildEntryBibtex", () => {
         hasCoreRecord: true,
         glossSources: ["OpenHakka 詞義庫", "梅惠客家話詞表（薪典及貢獻者）", "維基詞典（客語）", "CC-CEDICT"],
         exampleSources: ["Wiktionary", "梅惠客家話詞表（薪典及貢獻者）"],
+        hasHkilang: true,
         hasCldf: true,
+        hasMcpdict: true,
         histLexSources: ["rey1926", "maciver1926"],
         hasMoe: true,
         hasHakkaCert: true,
       },
     });
-    expect(bib).toContain("author = {{OpenHakka / HakkaCL Contributors}}");
-    expect(bib).toContain("SynDict and contributors, 2026, DOI: 10.5281/zenodo.24754884, CC BY-SA 4.0");
-    expect(bib).toContain("Chinese Wiktionary contributors via kaikki.org (CC BY-SA 4.0)");
-    expect(bib).toContain("English Wiktionary contributors via kaikki.org (CC BY-SA 4.0)");
-    expect(bib).toContain("CC-CEDICT / MDBG (CC BY-SA 4.0)");
-    expect(bib).toContain("Hakka-CLDF comparative readings (HakkaCL, MCPDict, HKILANG; CC BY 4.0 / MIT)");
-    expect(bib).toContain("Rey (1926) Hakka--French Dictionary");
-    expect(bib).toContain("MacIver & MacKenzie (1926) Hakka--English Dictionary");
-    expect(bib).toContain("Taiwan MOE Hakka Dictionary");
-    expect(bib).toContain("Hakka Affairs Council Certification Vocabulary");
-    expect(bib).toContain("Please also cite the primary source(s) used.");
-    // Deduped: Zenodo note appears only once even when present in both glossSources & exampleSources
-    expect(bib.split("DOI: 10.5281/zenodo.24754884").length - 1).toBe(1);
+    const blocks = bib.split("\n\n");
+    const keys = blocks.map((b) => /^@(?:misc|book)\{([^,]+),/.exec(b)?.[1]);
+    expect(keys).toEqual([
+      "openhakka_dict_multi",
+      "syndict2026meihui",
+      "wiktionary_zh",
+      "cc_cedict",
+      "wiktionary_en",
+      "hkilang_tts",
+      "hakkacl_cldf",
+      "mcpdict",
+      "rey1926",
+      "maciver1926",
+      "moe_taiwan_hakka",
+      "hakka_cert_115",
+    ]);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(bib).not.toMatch(/中華民國|中华民国|R\.O\.C\.|Republic of China/i);
   });
 
-  it("cites the primary dictionary directly on pure verbatim fallback entries", () => {
-    const moeBib = buildEntryBibtex({
-      key: "openhakka_moe",
-      title: "亻厓",
-      path: "/word/%E4%BA%BB%E5%B4%96",
-      sources: { hasCoreRecord: false, hasMoe: true },
-    });
-    expect(moeBib).toContain("author = {{Taiwan Ministry of Education}}");
-    expect(moeBib).toContain("CC BY-ND 3.0 TW");
-    expect(moeBib).toContain("https://hakkadict.moe.edu.tw/");
-
-    const certBib = buildEntryBibtex({
-      key: "openhakka_cert",
-      title: "食飯",
-      path: "/word/%E9%A3%9F%E9%A3%AF",
-      sources: { hasCoreRecord: false, hasHakkaCert: true },
-    });
-    expect(certBib).toContain("author = {{Hakka Affairs Council (Taiwan)}}");
-    expect(certBib).toContain("CC BY-NC-ND 3.0 TW");
-
-    const reyBib = buildEntryBibtex({
-      key: "openhakka_rey",
-      title: "麩楊",
-      path: "/word/%E9%BA%A9%E6%A5%8A",
-      sources: { hasCoreRecord: false, histLexSources: ["rey1926"] },
-    });
-    expect(reyBib).toContain("@book{openhakka_rey");
-    expect(reyBib).toContain("author = {Rey, Charles}");
-    expect(reyBib).toContain("year = {1926}");
-
-    const macBib = buildEntryBibtex({
-      key: "openhakka_mac",
-      title: "山鰗鰍",
-      path: "/word/%E5%B1%B1%E9%B0%97%E9%B0%8D",
-      sources: { hasCoreRecord: false, histLexSources: ["maciver1926"] },
-    });
-    expect(macBib).toContain("@book{openhakka_mac");
-    expect(macBib).toContain("author = {MacIver, Donald and MacKenzie, M. C.}");
-
-    const multiBib = buildEntryBibtex({
+  it("omits OpenHakka authorship on pure verbatim fallback entries across all formats", () => {
+    const fallbackOpts = {
       key: "openhakka_multi",
       title: "例詞",
       path: "/word/%E4%BE%8B%E8%A9%9E",
       builtAt: "2027-01-01T00:00:00Z",
-      sources: { hasCoreRecord: false, hasMoe: true, histLexSources: ["rey1926"] },
-    });
-    expect(multiBib).toContain("Verbatim Reference Compilation");
-    expect(multiBib).toContain("Taiwan MOE Hakka Dictionary");
-    expect(multiBib).toContain("Rey (1926)");
-    expect(multiBib).toContain("Please cite the primary source(s) directly.");
+      sources: { hasCoreRecord: false, hasMoe: true, hasHakkaCert: true, histLexSources: ["rey1926" as const] },
+    };
+    for (const fmt of CITATION_FORMATS) {
+      const items = buildEntryCitations(fallbackOpts, fmt);
+      expect(items.map((x) => x.id)).toEqual(["rey1926", "moe_taiwan_hakka", "hakka_cert_115"]);
+      for (const item of items) {
+        expect(item.text).toContain("OpenHakka");
+        expect(item.text).not.toMatch(/OpenHakka \/ HakkaCL|中華民國|中华民国|R\.O\.C\./i);
+      }
+    }
+  });
+
+  it("builds site-wide citations across all 5 formats", () => {
+    for (const fmt of CITATION_FORMATS) {
+      const text = buildSiteCitation(fmt, "1.0.0", "2027-01-01T00:00:00Z");
+      expect(text).toContain("2027");
+      expect(text).toContain("1.0.0");
+      expect(text).toContain("https://openhakka.com");
+      expect(text).not.toMatch(/中華民國|中华民国|R\.O\.C\./i);
+    }
+    expect(buildSiteCitation("lsa", "1.0.0", "2027-01-01T00:00:00Z")).toContain("HakkaCL. 2027.");
+    expect(buildSiteCitation("gbt7714", "1.0.0", "2027-01-01T00:00:00Z")).toContain("[DB/OL]");
   });
 });
 

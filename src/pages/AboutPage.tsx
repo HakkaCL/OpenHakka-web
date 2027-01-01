@@ -1,28 +1,37 @@
 import { useState } from "react";
-import { ArrowRight, Check, Copy, ExternalLink } from "lucide-react";
+import { ArrowRight, Check, Copy, Download, ExternalLink } from "lucide-react";
 import type { Manifest } from "../types";
 import { useAnnounce } from "../engine/a11y";
+import {
+  buildSiteCitation,
+  CITATION_FORMATS,
+  type CitationFormat,
+} from "../engine/citation";
 import { copyToClipboard } from "../engine/clipboard";
 import { formatDialectName, formatDialectNote } from "../i18n/dialectName";
 import { useI18n } from "../i18n/messages";
 import { GradeBadge } from "../components/GradeBadge";
 import { AppLink } from "../components/AppLink";
-import { btnClass } from "../components/ui/controls";
+import { btnClass, underlineTabClass } from "../components/ui/controls";
 
 interface Props {
   manifest: Manifest;
   navigate: (path: string) => void;
 }
 
-type CopySlot = "bibtex" | "apa";
+const SITE_CITE_LABELS: Record<CitationFormat, string> = {
+  apa: "APA",
+  mla: "MLA",
+  lsa: "LSA",
+  gbt7714: "GB/T 7714",
+  bibtex: "BibTeX",
+};
 
 export function AboutPage({ manifest, navigate }: Props) {
   const { t, locale } = useI18n();
   const announce = useAnnounce();
-  const [copyStatus, setCopyStatus] = useState<Record<CopySlot, "idle" | "ok" | "err">>({
-    bibtex: "idle",
-    apa: "idle",
-  });
+  const [citeFormat, setCiteFormat] = useState<CitationFormat>("apa");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "ok" | "err">("idle");
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -106,33 +115,38 @@ export function AboutPage({ manifest, navigate }: Props) {
     },
   ];
 
-  const bibtexText = `@misc{openhakka${(manifest.builtAt || "2026").slice(0, 4)},
-  author = {{HakkaCL}},
-  title = {OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter},
-  version = {${manifest.version}},
-  year = {${(manifest.builtAt || "2026").slice(0, 4)}},
-  url = {https://openhakka.com},
-  note = {MIT / CC BY 4.0 / CC BY-SA 4.0; isolated reference editions retain upstream licenses}
-}`;
+  const activeCitation = buildSiteCitation(citeFormat, manifest.version, manifest.builtAt);
 
-  const apaText = `HakkaCL. (${(manifest.builtAt || "2026").slice(0, 4)}). OpenHakka: Open Multi-Dialect Hakka Dictionary & Ruby Typesetter (Version ${manifest.version}) [Digital dictionary]. https://openhakka.com`;
-
-  const copyText = async (slot: CopySlot, text: string) => {
-    setCopyStatus((prev) => ({ ...prev, [slot]: "idle" }));
-    const ok = await copyToClipboard(text);
+  const copyCitation = async () => {
+    setCopyStatus("idle");
+    const ok = await copyToClipboard(activeCitation);
     if (ok) {
-      setCopyStatus((prev) => ({ ...prev, [slot]: "ok" }));
+      setCopyStatus("ok");
       announce(t.copied);
       window.setTimeout(() => {
-        setCopyStatus((prev) => (prev[slot] === "ok" ? { ...prev, [slot]: "idle" } : prev));
+        setCopyStatus((cur) => (cur === "ok" ? "idle" : cur));
       }, 2200);
     } else {
-      setCopyStatus((prev) => ({ ...prev, [slot]: "err" }));
+      setCopyStatus("err");
       announce(t.copyFailed);
       window.setTimeout(() => {
-        setCopyStatus((prev) => (prev[slot] === "err" ? { ...prev, [slot]: "idle" } : prev));
+        setCopyStatus((cur) => (cur === "err" ? "idle" : cur));
       }, 3200);
     }
+  };
+
+  const downloadSiteBib = () => {
+    const bib = buildSiteCitation("bibtex", manifest.version, manifest.builtAt);
+    const year = (manifest.builtAt || "2026").slice(0, 4);
+    const blob = new Blob([bib + "\n"], { type: "application/x-bibtex;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `openhakka${year}.bib`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   };
 
   const tocItems = [
@@ -548,63 +562,76 @@ export function AboutPage({ manifest, navigate }: Props) {
             </h2>
             <p className="text-[15px] leading-relaxed text-ink-secondary">
               {l(
-                "在文章、報告或教材中引用整個平台時，可以使用以下格式；若引用特定詞條中的第三方或歷史文獻內容，該詞條／單字頁的「引用 (BibTeX)」按鈕會自動列出對應的原始來源，請一併標註引用：",
-                "在文章、报告或教材中引用整个平台时，可以使用以下格式；若引用特定词条中的第三方或历史文献内容，该词条／单字页的「引用 (BibTeX)」按钮会自动列出对应的原始来源，请一并标注引用：",
-                "Use the formats below when citing the OpenHakka platform as a whole. When citing specific entries containing third-party or historical dictionary material, please also cite the primary source(s) automatically listed in each entry page’s “Cite (BibTeX)” button:",
+                "在文章、報告或教材中引用整個平台時，可於下方切換引用格式；各詞條／單字頁的「引用」按鈕亦會依該頁實際收錄來源動態生成 APA、MLA、LSA、GB/T 7714 與 BibTeX 引用：",
+                "在文章、报告或教材中引用整个平台时，可于下方切换引用格式；各词条／单字页的「引用」按钮亦会依该页实际收录来源动态生成 APA、MLA、LSA、GB/T 7714 与 BibTeX 引用：",
+                "Use the format switcher below when citing the OpenHakka platform as a whole. On individual word or character pages, the “Cite” button dynamically generates APA, MLA, LSA, GB/T 7714, and BibTeX citations for the exact sources shown on that page:",
               )}
             </p>
-            <div className="space-y-4">
-              <div className="space-y-2 border-b border-paper-border pb-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-ink-secondary">BibTeX</span>
-                  <div className="flex items-center gap-2">
-                    {copyStatus.bibtex === "err" && (
-                      <span role="alert" className="text-[11px] text-seal">{t.copyFailed}</span>
-                    )}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-border">
+                <div
+                  role="tablist"
+                  aria-label={l("引用格式", "引用格式", "Citation format")}
+                  className="flex items-center gap-4 overflow-x-auto"
+                >
+                  {CITATION_FORMATS.map((fmt) => {
+                    const active = citeFormat === fmt;
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setCiteFormat(fmt);
+                          setCopyStatus("idle");
+                        }}
+                        className={underlineTabClass(active, "bar", active)}
+                      >
+                        {SITE_CITE_LABELS[fmt]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-2 pb-1">
+                  {copyStatus === "err" && (
+                    <span role="alert" className="text-[11px] text-seal">{t.copyFailed}</span>
+                  )}
+                  {citeFormat === "bibtex" && (
                     <button
                       type="button"
-                      onClick={() => void copyText("bibtex", bibtexText)}
+                      onClick={downloadSiteBib}
                       className={`${btnClass("subtle", "sm")} font-normal`}
                     >
-                      {copyStatus.bibtex === "ok" ? (
-                        <Check className="h-3.5 w-3.5 text-malachite" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                      {copyStatus.bibtex === "ok" ? t.copied : l("複製 BibTeX", "复制 BibTeX", "Copy BibTeX")}
+                      <Download className="h-3.5 w-3.5" />
+                      {l("下載 .bib", "下载 .bib", "Download .bib")}
                     </button>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void copyCitation()}
+                    className={`${btnClass("subtle", "sm")} font-normal`}
+                  >
+                    {copyStatus === "ok" ? (
+                      <Check className="h-3.5 w-3.5 text-malachite" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copyStatus === "ok"
+                      ? t.copied
+                      : l(`複製 ${SITE_CITE_LABELS[citeFormat]}`, `复制 ${SITE_CITE_LABELS[citeFormat]}`, `Copy ${SITE_CITE_LABELS[citeFormat]}`)}
+                  </button>
                 </div>
-                <pre className="overflow-x-auto rounded-lg bg-paper-warm p-3.5 font-mono text-xs leading-relaxed text-ink">
-                  <code>{bibtexText}</code>
+              </div>
+              {citeFormat === "bibtex" ? (
+                <pre className="overflow-x-auto rounded-lg bg-paper-warm p-3.5 font-mono text-xs leading-relaxed text-ink select-all">
+                  <code>{activeCitation}</code>
                 </pre>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-ink-secondary">APA</span>
-                  <div className="flex items-center gap-2">
-                    {copyStatus.apa === "err" && (
-                      <span role="alert" className="text-[11px] text-seal">{t.copyFailed}</span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void copyText("apa", apaText)}
-                      className={`${btnClass("subtle", "sm")} font-normal`}
-                    >
-                      {copyStatus.apa === "ok" ? (
-                        <Check className="h-3.5 w-3.5 text-malachite" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                      {copyStatus.apa === "ok" ? t.copied : l("複製 APA", "复制 APA", "Copy APA")}
-                    </button>
-                  </div>
-                </div>
-                <p className="rounded-lg bg-paper-warm p-3.5 text-xs leading-relaxed text-ink">
-                  {apaText}
+              ) : (
+                <p className="rounded-lg bg-paper-warm p-3.5 text-[13px] leading-relaxed text-ink select-all">
+                  {activeCitation}
                 </p>
-              </div>
+              )}
             </div>
           </section>
 

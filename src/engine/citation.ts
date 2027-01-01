@@ -1,5 +1,9 @@
 import type { HistLexSourceId } from "../types";
 
+export type CitationFormat = "apa" | "mla" | "lsa" | "gbt7714" | "bibtex";
+
+export const CITATION_FORMATS: CitationFormat[] = ["apa", "mla", "lsa", "gbt7714", "bibtex"];
+
 export interface EntryCitationSources {
   hasCoreRecord?: boolean;
   glossSources?: string[];
@@ -8,106 +12,477 @@ export interface EntryCitationSources {
   hasHakkaCert?: boolean;
   histLexSources?: HistLexSourceId[];
   hasCldf?: boolean;
+  hasMcpdict?: boolean;
+  hasHkilang?: boolean;
 }
 
-function mapRawSourceToBibNote(raw: string): string | null {
-  const s = raw.trim();
-  if (!s || s === "OpenHakka 詞義庫" || s === "OpenHakka") return null;
-  if (s.includes("梅惠客家話詞表") || s.toLowerCase().includes("zenodo")) {
-    return "Meizhou--Huizhou Hakka Wordlist (SynDict and contributors, 2026, DOI: 10.5281/zenodo.24754884, CC BY-SA 4.0)";
-  }
-  if (s.startsWith("維基詞典")) {
-    return "Chinese Wiktionary contributors via kaikki.org (CC BY-SA 4.0)";
-  }
-  if (s.startsWith("Wiktionary")) {
-    return "English Wiktionary contributors via kaikki.org (CC BY-SA 4.0)";
-  }
-  if (s === "CC-CEDICT") {
-    return "CC-CEDICT / MDBG (CC BY-SA 4.0)";
-  }
-  if (s.startsWith("客家語維基百科")) {
-    return "Hakka Wikipedia contributors (CC BY-SA 4.0)";
-  }
-  return s;
-}
-
-function collectUpstreamBibNotes(sources: EntryCitationSources): string[] {
-  const out: string[] = [];
-  const push = (item: string | null) => {
-    if (item && !out.includes(item)) out.push(item);
-  };
-
-  for (const raw of sources.glossSources ?? []) {
-    push(mapRawSourceToBibNote(raw));
-  }
-  for (const raw of sources.exampleSources ?? []) {
-    push(mapRawSourceToBibNote(raw));
-  }
-  if (sources.hasCldf) {
-    push("Hakka-CLDF comparative readings (HakkaCL, MCPDict, HKILANG; CC BY 4.0 / MIT)");
-  }
-  for (const hist of sources.histLexSources ?? []) {
-    if (hist === "rey1926") {
-      push("Rey (1926) Hakka--French Dictionary (Public Domain; ref. ZH CC BY 4.0)");
-    } else if (hist === "maciver1926") {
-      push("MacIver & MacKenzie (1926) Hakka--English Dictionary (Public Domain; ref. ZH CC BY 4.0)");
-    } else if (hist === "schaank1897") {
-      push("Schaank (1897) Het Loeh-Foeng-Dialect (Public Domain)");
-    }
-  }
-  if (sources.hasMoe) {
-    push("Taiwan MOE Hakka Dictionary (Taiwan Ministry of Education, CC BY-ND 3.0 TW)");
-  }
-  if (sources.hasHakkaCert) {
-    push("Hakka Affairs Council Certification Vocabulary (CC BY-NC-ND 3.0 TW)");
-  }
-  return out;
-}
-
-export function buildEntryBibtex({
-  key,
-  title,
-  path,
-  builtAt,
-  sources,
-}: {
+export interface EntryCitationOpts {
   key: string;
   title: string;
   path: string;
   builtAt?: string;
   sources?: EntryCitationSources;
-}): string {
+}
+
+export interface CitationItem {
+  id: string;
+  labelZhHant: string;
+  labelZhHans: string;
+  labelEn: string;
+  license: string;
+  text: string;
+}
+
+interface UpstreamSourceDef {
+  id: string;
+  labelZhHant: string;
+  labelZhHans: string;
+  labelEn: string;
+  license: string;
+  bibType: "misc" | "book";
+  bibFields: Array<[string, string]>;
+  bibNote: string;
+  apa: string;
+  mla: string;
+  lsa: string;
+  gbt7714: string;
+}
+
+function formatBibEntry(
+  entryType: "misc" | "book",
+  citeKey: string,
+  fields: Array<[string, string]>,
+  note?: string,
+): string {
+  const lines = fields.map(([k, v], i) => {
+    const suffix = note || i < fields.length - 1 ? "," : "";
+    return `  ${k} = {${v}}${suffix}`;
+  });
+  if (note) {
+    lines.push(`  note = {${note}}`);
+  }
+  return `@${entryType}{${citeKey},\n${lines.join("\n")}\n}`;
+}
+
+function mapRawSourceToKey(raw: string): string | null {
+  const s = raw.trim();
+  if (!s || s === "OpenHakka 詞義庫" || s === "OpenHakka") return null;
+  if (s.includes("梅惠客家話詞表") || s.toLowerCase().includes("zenodo")) {
+    return "syndict2026meihui";
+  }
+  if (s.startsWith("維基詞典")) return "wiktionary_zh";
+  if (s.startsWith("Wiktionary")) return "wiktionary_en";
+  if (s === "CC-CEDICT") return "cc_cedict";
+  if (s.startsWith("客家語維基百科")) return "wikipedia_hak";
+  return null;
+}
+
+const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
+  syndict2026meihui: {
+    id: "syndict2026meihui",
+    labelZhHant: "梅惠客家話詞表（薪典及貢獻者）",
+    labelZhHans: "梅惠客家话词表（薪典及贡献者）",
+    labelEn: "Meizhou–Huizhou Hakka Wordlist (SynDict & contributors)",
+    license: "CC BY-SA 4.0",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{SynDict and contributors}"],
+      ["title", "Meizhou--Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset"],
+      ["year", "2026"],
+      ["howpublished", "Zenodo"],
+      ["doi", "10.5281/zenodo.24754884"],
+      ["url", "https://zenodo.org/records/24754884"],
+    ],
+    bibNote: "CC BY-SA 4.0",
+    apa: "SynDict and contributors. (2026). Meizhou–Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset [Data set]. Zenodo. https://doi.org/10.5281/zenodo.24754884",
+    mla: 'SynDict and contributors. "Meizhou–Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset." Zenodo, 2026, https://doi.org/10.5281/zenodo.24754884.',
+    lsa: "SynDict and contributors. 2026. Meizhou–Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset. Zenodo. https://doi.org/10.5281/zenodo.24754884.",
+    gbt7714: "薪典及貢獻者 (SynDict and contributors). 梅惠客家話詞表 (Meizhou–Huizhou Hakka Wordlist)[DS/OL]. Zenodo, 2026. https://doi.org/10.5281/zenodo.24754884.",
+  },
+  wiktionary_zh: {
+    id: "wiktionary_zh",
+    labelZhHant: "中文維基詞典",
+    labelZhHans: "中文维基词典",
+    labelEn: "Chinese Wiktionary",
+    license: "CC BY-SA 4.0",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{Wiktionary Contributors}"],
+      ["title", "Chinese Wiktionary (via kaikki.org wiktextract)"],
+      ["url", "https://zh.wiktionary.org/"],
+    ],
+    bibNote: "CC BY-SA 4.0",
+    apa: "Wiktionary contributors. (n.d.). Chinese Wiktionary (via kaikki.org wiktextract). https://zh.wiktionary.org/",
+    mla: 'Wiktionary contributors. "Chinese Wiktionary." Wikimedia Foundation (via kaikki.org), https://zh.wiktionary.org/.',
+    lsa: "Wiktionary contributors. n.d. Chinese Wiktionary (via kaikki.org wiktextract). https://zh.wiktionary.org/.",
+    gbt7714: "Wiktionary Contributors. 中文維基詞典（經由 kaikki.org）[DB/OL]. https://zh.wiktionary.org/.",
+  },
+  wiktionary_en: {
+    id: "wiktionary_en",
+    labelZhHant: "英文維基詞典",
+    labelZhHans: "英文维基词典",
+    labelEn: "English Wiktionary",
+    license: "CC BY-SA 4.0",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{Wiktionary Contributors}"],
+      ["title", "English Wiktionary (via kaikki.org wiktextract)"],
+      ["url", "https://en.wiktionary.org/"],
+    ],
+    bibNote: "CC BY-SA 4.0",
+    apa: "Wiktionary contributors. (n.d.). English Wiktionary (via kaikki.org wiktextract). https://en.wiktionary.org/",
+    mla: 'Wiktionary contributors. "English Wiktionary." Wikimedia Foundation (via kaikki.org), https://en.wiktionary.org/.',
+    lsa: "Wiktionary contributors. n.d. English Wiktionary (via kaikki.org wiktextract). https://en.wiktionary.org/.",
+    gbt7714: "Wiktionary Contributors. English Wiktionary (via kaikki.org)[DB/OL]. https://en.wiktionary.org/.",
+  },
+  cc_cedict: {
+    id: "cc_cedict",
+    labelZhHant: "CC-CEDICT（MDBG）",
+    labelZhHans: "CC-CEDICT（MDBG）",
+    labelEn: "CC-CEDICT (MDBG)",
+    license: "CC BY-SA 4.0",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{MDBG and CC-CEDICT Contributors}"],
+      ["title", "CC-CEDICT: Chinese--English Dictionary"],
+      ["url", "https://www.mdbg.net/chinese/dictionary?page=cc-cedict"],
+    ],
+    bibNote: "CC BY-SA 4.0",
+    apa: "MDBG & CC-CEDICT contributors. (n.d.). CC-CEDICT: Chinese–English dictionary. https://www.mdbg.net/chinese/dictionary?page=cc-cedict",
+    mla: 'MDBG and CC-CEDICT contributors. "CC-CEDICT: Chinese–English Dictionary." MDBG, https://www.mdbg.net/chinese/dictionary?page=cc-cedict.',
+    lsa: "MDBG & CC-CEDICT contributors. n.d. CC-CEDICT: Chinese–English dictionary. https://www.mdbg.net/chinese/dictionary?page=cc-cedict.",
+    gbt7714: "MDBG, CC-CEDICT Contributors. CC-CEDICT: Chinese–English Dictionary[DB/OL]. https://www.mdbg.net/chinese/dictionary?page=cc-cedict.",
+  },
+  wikipedia_hak: {
+    id: "wikipedia_hak",
+    labelZhHant: "客家語維基百科",
+    labelZhHans: "客家语维基百科",
+    labelEn: "Hakka Wikipedia",
+    license: "CC BY-SA 4.0",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{Wikipedia Contributors}"],
+      ["title", "Hakka Wikipedia (客家語維基百科)"],
+      ["url", "https://hak.wikipedia.org/"],
+    ],
+    bibNote: "CC BY-SA 4.0",
+    apa: "Wikipedia contributors. (n.d.). Hakka Wikipedia (客家語維基百科). https://hak.wikipedia.org/",
+    mla: 'Wikipedia contributors. "Hakka Wikipedia (客家語維基百科)." Wikimedia Foundation, https://hak.wikipedia.org/.',
+    lsa: "Wikipedia contributors. n.d. Hakka Wikipedia (客家語維基百科). https://hak.wikipedia.org/.",
+    gbt7714: "Wikipedia Contributors. 客家語維基百科[DB/OL]. https://hak.wikipedia.org/.",
+  },
+  hkilang_tts: {
+    id: "hkilang_tts",
+    labelZhHant: "香港本土語言保育協會（HKILANG）",
+    labelZhHans: "香港本土语言保育协会（HKILANG）",
+    labelEn: "Hong Kong Hakka Lexicon (hkilang/TTS)",
+    license: "MIT",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{Association for Conservation of Hong Kong Indigenous Languages}"],
+      ["title", "Hong Kong Hakka Pronunciation Lexicon (hkilang/TTS)"],
+      ["url", "https://github.com/hkilang/TTS"],
+    ],
+    bibNote: "MIT License",
+    apa: "Association for Conservation of Hong Kong Indigenous Languages. (n.d.). Hong Kong Hakka Pronunciation Lexicon (hkilang/TTS) [Data set]. GitHub. https://github.com/hkilang/TTS",
+    mla: 'Association for Conservation of Hong Kong Indigenous Languages. "Hong Kong Hakka Pronunciation Lexicon (hkilang/TTS)." GitHub, https://github.com/hkilang/TTS.',
+    lsa: "Association for Conservation of Hong Kong Indigenous Languages. n.d. Hong Kong Hakka Pronunciation Lexicon (hkilang/TTS). https://github.com/hkilang/TTS.",
+    gbt7714: "香港本土語言保育協會. Hong Kong Hakka Pronunciation Lexicon (hkilang/TTS)[DS/OL]. GitHub. https://github.com/hkilang/TTS.",
+  },
+  hakkacl_cldf: {
+    id: "hakkacl_cldf",
+    labelZhHant: "Hakka-CLDF（231 點方言比較數據集）",
+    labelZhHans: "Hakka-CLDF（231 点方言比较数据集）",
+    labelEn: "Hakka-CLDF (231 comparative varieties)",
+    license: "CC BY 4.0 / MIT",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{HakkaCL Contributors}"],
+      ["title", "Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties"],
+      ["year", "2026"],
+      ["url", "https://github.com/HakkaCL/Hakka-CLDF"],
+    ],
+    bibNote: "CC BY 4.0 (core tables) / MIT (MCPDict-derived varieties)",
+    apa: "HakkaCL contributors. (2026). Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties [Data set]. GitHub. https://github.com/HakkaCL/Hakka-CLDF",
+    mla: 'HakkaCL contributors. "Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties." GitHub, 2026, https://github.com/HakkaCL/Hakka-CLDF.',
+    lsa: "HakkaCL contributors. 2026. Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties. https://github.com/HakkaCL/Hakka-CLDF.",
+    gbt7714: "HakkaCL Contributors. Hakka-CLDF: Cross-Linguistic Data Formats Dataset of Hakka and She Varieties[DS/OL]. GitHub, 2026. https://github.com/HakkaCL/Hakka-CLDF.",
+  },
+  mcpdict: {
+    id: "mcpdict",
+    labelZhHant: "MCPDict（漢字音典）",
+    labelZhHans: "MCPDict（汉字音典）",
+    labelEn: "MCPDict",
+    license: "MIT",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{MCPDict Contributors}"],
+      ["title", "MCPDict (漢字音典)"],
+      ["url", "https://github.com/osfans/MCPDict"],
+    ],
+    bibNote: "MIT License",
+    apa: "MCPDict contributors. (n.d.). MCPDict (漢字音典) [Data set]. GitHub. https://github.com/osfans/MCPDict",
+    mla: 'MCPDict contributors. "MCPDict (漢字音典)." GitHub, https://github.com/osfans/MCPDict.',
+    lsa: "MCPDict contributors. n.d. MCPDict (漢字音典). https://github.com/osfans/MCPDict.",
+    gbt7714: "MCPDict Contributors. 漢字音典 (MCPDict)[DS/OL]. GitHub. https://github.com/osfans/MCPDict.",
+  },
+  rey1926: {
+    id: "rey1926",
+    labelZhHant: "雷卻利《客法大辭典》（1926）",
+    labelZhHans: "雷却利《客法大辞典》（1926）",
+    labelEn: "Rey (1926) Hakka–French Dictionary",
+    license: "Public Domain / CC BY 4.0",
+    bibType: "book",
+    bibFields: [
+      ["author", "Rey, Charles"],
+      ["title", "Dictionnaire Chinois-Français dialecte Hac-ka, précédé de quelques notions et exercices sur les tons"],
+      ["year", "1926"],
+      ["publisher", "Imprimerie de la Société des Missions-Étrangères"],
+      ["address", "Hong Kong"],
+    ],
+    bibNote: "Public Domain original; structured edition and Traditional Chinese reference gloss by HakkaCL (CC BY 4.0) via https://github.com/HakkaCL/Hakka-Historical-Dicts",
+    apa: "Rey, C. (1926). Dictionnaire Chinois-Français dialecte Hac-ka, précédé de quelques notions et exercices sur les tons. Imprimerie de la Société des Missions-Étrangères. (Structured edition & Traditional Chinese reference gloss: HakkaCL, CC BY 4.0).",
+    mla: "Rey, Charles. Dictionnaire Chinois-Français dialecte Hac-ka, précédé de quelques notions et exercices sur les tons. Imprimerie de la Société des Missions-Étrangères, 1926.",
+    lsa: "Rey, Charles. 1926. Dictionnaire Chinois-Français dialecte Hac-ka, précédé de quelques notions et exercices sur les tons. Hong Kong: Imprimerie de la Société des Missions-Étrangères.",
+    gbt7714: "REY C. Dictionnaire Chinois-Français dialecte Hac-ka, précédé de quelques notions et exercices sur les tons[M]. Hong Kong: Imprimerie de la Société des Missions-Étrangères, 1926.",
+  },
+  maciver1926: {
+    id: "maciver1926",
+    labelZhHant: "紀多納、瑪堅繡《客英大辭典》（1926）",
+    labelZhHans: "纪多纳、玛坚绣《客英大辞典》（1926）",
+    labelEn: "MacIver & MacKenzie (1926) Hakka–English Dictionary",
+    license: "Public Domain / CC BY 4.0",
+    bibType: "book",
+    bibFields: [
+      ["author", "MacIver, Donald"],
+      ["editor", "MacKenzie, M. C."],
+      ["title", "A Chinese-English Dictionary: Hakka-Dialect as Spoken in Kwang-Tung Province"],
+      ["year", "1926"],
+      ["publisher", "Presbyterian Mission Press"],
+      ["address", "Shanghai"],
+    ],
+    bibNote: "Revised and rearranged by M. C. MacKenzie; Public Domain original; structured edition and Traditional Chinese reference gloss by HakkaCL (CC BY 4.0) via https://github.com/HakkaCL/Hakka-Historical-Dicts",
+    apa: "MacIver, D. (1926). A Chinese-English dictionary: Hakka-dialect as spoken in Kwang-Tung province (M. C. MacKenzie, Rev.). Presbyterian Mission Press. (Structured edition & Traditional Chinese reference gloss: HakkaCL, CC BY 4.0).",
+    mla: "MacIver, Donald. A Chinese-English Dictionary: Hakka-Dialect as Spoken in Kwang-Tung Province. Revised and rearranged by M. C. MacKenzie, Presbyterian Mission Press, 1926.",
+    lsa: "MacIver, Donald. 1926. A Chinese-English Dictionary: Hakka-Dialect as Spoken in Kwang-Tung Province. Revised and rearranged by M. C. MacKenzie. Shanghai: Presbyterian Mission Press.",
+    gbt7714: "MACIVER D. A Chinese-English Dictionary: Hakka-Dialect as Spoken in Kwang-Tung Province[M]. MACKENZIE M C, rev. Shanghai: Presbyterian Mission Press, 1926.",
+  },
+  schaank1897: {
+    id: "schaank1897",
+    labelZhHant: "Schaank《陸豐方言》（1897）",
+    labelZhHans: "Schaank《陆丰方言》（1897）",
+    labelEn: "Schaank (1897) Het Loeh-Foeng-Dialect",
+    license: "Public Domain",
+    bibType: "book",
+    bibFields: [
+      ["author", "Schaank, Simon Hartwich"],
+      ["title", "Het Loeh-Foeng-Dialect"],
+      ["year", "1897"],
+      ["publisher", "E. J. Brill"],
+      ["address", "Leiden"],
+    ],
+    bibNote: "Public Domain",
+    apa: "Schaank, S. H. (1897). Het Loeh-Foeng-Dialect. E. J. Brill.",
+    mla: "Schaank, Simon Hartwich. Het Loeh-Foeng-Dialect. E. J. Brill, 1897.",
+    lsa: "Schaank, Simon Hartwich. 1897. Het Loeh-Foeng-Dialect. Leiden: E. J. Brill.",
+    gbt7714: "SCHAANK S H. Het Loeh-Foeng-Dialect[M]. Leiden: E. J. Brill, 1897.",
+  },
+  moe_taiwan_hakka: {
+    id: "moe_taiwan_hakka",
+    labelZhHant: "臺灣教育部《臺灣客語辭典》",
+    labelZhHans: "台湾教育部《台湾客语辞典》",
+    labelEn: "Taiwan MOE Hakka Dictionary",
+    license: "CC BY-ND 3.0 TW",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{Taiwan Ministry of Education}"],
+      ["title", "Dictionary of Frequently-Used Taiwan Hakka (臺灣客語辭典)"],
+      ["url", "https://hakkadict.moe.edu.tw/"],
+    ],
+    bibNote: "CC BY-ND 3.0 TW; data mirror via g0v/moedict-data-hakka",
+    apa: "Taiwan Ministry of Education. (n.d.). Dictionary of frequently-used Taiwan Hakka (臺灣客語辭典). https://hakkadict.moe.edu.tw/",
+    mla: "Taiwan Ministry of Education. Dictionary of Frequently-Used Taiwan Hakka (臺灣客語辭典). https://hakkadict.moe.edu.tw/.",
+    lsa: "Taiwan Ministry of Education. n.d. Dictionary of Frequently-Used Taiwan Hakka (臺灣客語辭典). https://hakkadict.moe.edu.tw/.",
+    gbt7714: "臺灣教育部. 臺灣客語辭典[DB/OL]. https://hakkadict.moe.edu.tw/.",
+  },
+  hakka_cert_115: {
+    id: "hakka_cert_115",
+    labelZhHant: "客委會《115 年度客語能力認證基本詞彙》",
+    labelZhHans: "客委会《115 年度客语能力认证基本词汇》",
+    labelEn: "Hakka Affairs Council Certification Vocabulary (2026)",
+    license: "CC BY-NC-ND 3.0 TW",
+    bibType: "misc",
+    bibFields: [
+      ["author", "{Hakka Affairs Council (Taiwan)}"],
+      ["title", "Hakka Proficiency Certification Basic Vocabulary (115年度客語能力認證基本詞彙)"],
+      ["year", "2026"],
+      ["url", "https://elearning.hakka.gov.tw/hakka/download-files"],
+    ],
+    bibNote: "CC BY-NC-ND 3.0 TW (non-commercial only)",
+    apa: "Hakka Affairs Council (Taiwan). (2026). Hakka proficiency certification basic vocabulary (115年度客語能力認證基本詞彙) [Data set]. https://elearning.hakka.gov.tw/hakka/download-files",
+    mla: 'Hakka Affairs Council (Taiwan). "Hakka Proficiency Certification Basic Vocabulary (115年度客語能力認證基本詞彙)." 2026, https://elearning.hakka.gov.tw/hakka/download-files.',
+    lsa: "Hakka Affairs Council (Taiwan). 2026. Hakka proficiency certification basic vocabulary (115年度客語能力認證基本詞彙). https://elearning.hakka.gov.tw/hakka/download-files.",
+    gbt7714: "臺灣客家委員會. 115年度客語能力認證基本詞彙[DS/OL]. 2026. https://elearning.hakka.gov.tw/hakka/download-files.",
+  },
+};
+
+function collectUpstreamDefs(sources: EntryCitationSources): UpstreamSourceDef[] {
+  const seen = new Set<string>();
+  const out: UpstreamSourceDef[] = [];
+  const push = (id: string | null) => {
+    if (!id || seen.has(id)) return;
+    const def = UPSTREAM_SOURCE_DEFS[id];
+    if (!def) return;
+    seen.add(id);
+    out.push(def);
+  };
+
+  for (const raw of sources.glossSources ?? []) {
+    push(mapRawSourceToKey(raw));
+  }
+  for (const raw of sources.exampleSources ?? []) {
+    push(mapRawSourceToKey(raw));
+  }
+  if (sources.hasHkilang) push("hkilang_tts");
+  if (sources.hasCldf) push("hakkacl_cldf");
+  if (sources.hasMcpdict) push("mcpdict");
+  for (const hist of sources.histLexSources ?? []) {
+    push(hist);
+  }
+  if (sources.hasMoe) push("moe_taiwan_hakka");
+  if (sources.hasHakkaCert) push("hakka_cert_115");
+
+  return out;
+}
+
+function formatUpstreamItem(def: UpstreamSourceDef, format: CitationFormat, viaUrl?: string): CitationItem {
+  let text: string;
+  if (format === "bibtex") {
+    text = formatBibEntry(
+      def.bibType,
+      def.id,
+      def.bibFields,
+      viaUrl ? `${def.bibNote}; accessed verbatim via OpenHakka (${viaUrl})` : def.bibNote,
+    );
+  } else if (format === "apa") {
+    text = viaUrl ? `${def.apa} (Accessed verbatim via OpenHakka: ${viaUrl})` : def.apa;
+  } else if (format === "mla") {
+    text = viaUrl ? `${def.mla} Accessed verbatim via OpenHakka, ${viaUrl}.` : def.mla;
+  } else if (format === "lsa") {
+    text = viaUrl ? `${def.lsa} Accessed verbatim via OpenHakka: ${viaUrl}.` : def.lsa;
+  } else {
+    text = viaUrl ? `${def.gbt7714} (經由 OpenHakka 原文檢視: ${viaUrl})` : def.gbt7714;
+  }
+  return {
+    id: def.id,
+    labelZhHant: def.labelZhHant,
+    labelZhHans: def.labelZhHans,
+    labelEn: def.labelEn,
+    license: def.license,
+    text,
+  };
+}
+
+function formatOpenHakkaEntryItem(
+  key: string,
+  title: string,
+  year: string,
+  url: string,
+  format: CitationFormat,
+  hasUpstream: boolean,
+): CitationItem {
+  let text: string;
+  if (format === "bibtex") {
+    text = formatBibEntry(
+      "misc",
+      key,
+      [
+        ["author", "{OpenHakka / HakkaCL Contributors}"],
+        ["title", `${title} — OpenHakka Open Dictionary`],
+        ["year", year],
+        ["url", url],
+      ],
+      hasUpstream
+        ? "Web presentation and multi-source compilation; cite the upstream source entries below as applicable"
+        : undefined,
+    );
+  } else if (format === "apa") {
+    text = `OpenHakka / HakkaCL contributors. (${year}). ${title}. OpenHakka Open Dictionary. ${url}`;
+  } else if (format === "mla") {
+    text = `OpenHakka / HakkaCL contributors. "${title}." OpenHakka Open Dictionary, ${year}, ${url}.`;
+  } else if (format === "lsa") {
+    text = `OpenHakka / HakkaCL contributors. ${year}. ${title}. OpenHakka Open Dictionary. ${url}.`;
+  } else {
+    text = `OpenHakka / HakkaCL Contributors. ${title} — OpenHakka Open Dictionary[DB/OL]. ${year}. ${url}.`;
+  }
+  return {
+    id: key,
+    labelZhHant: "OpenHakka 本頁彙編",
+    labelZhHans: "OpenHakka 本页汇编",
+    labelEn: "OpenHakka entry",
+    license: "CC BY 4.0 / CC BY-SA 4.0",
+    text,
+  };
+}
+
+export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFormat): CitationItem[] {
+  const year = (opts.builtAt || "2026").slice(0, 4);
+  const url = `https://openhakka.com${opts.path.startsWith("/") ? opts.path : `/${opts.path}`}`;
+  const upstreamDefs = opts.sources ? collectUpstreamDefs(opts.sources) : [];
+
+  if (opts.sources?.hasCoreRecord === false && upstreamDefs.length > 0) {
+    return upstreamDefs.map((def) => formatUpstreamItem(def, format, url));
+  }
+
+  const primary = formatOpenHakkaEntryItem(
+    opts.key,
+    opts.title,
+    year,
+    url,
+    format,
+    upstreamDefs.length > 0,
+  );
+  return [primary, ...upstreamDefs.map((def) => formatUpstreamItem(def, format))];
+}
+
+export function formatEntryCitationText(opts: EntryCitationOpts, format: CitationFormat): string {
+  return buildEntryCitations(opts, format)
+    .map((item) => item.text)
+    .join("\n\n");
+}
+
+export function buildEntryBibtex(opts: EntryCitationOpts): string {
+  return formatEntryCitationText(opts, "bibtex");
+}
+
+export function buildSiteCitation(
+  format: CitationFormat,
+  version: string,
+  builtAt?: string,
+): string {
   const year = (builtAt || "2026").slice(0, 4);
-  const url = `https://openhakka.com${path.startsWith("/") ? path : `/${path}`}`;
-
-  const hist = [...new Set(sources?.histLexSources ?? [])];
-  const hasMoe = Boolean(sources?.hasMoe);
-  const hasHakkaCert = Boolean(sources?.hasHakkaCert);
-  const hasVerbatim = hasMoe || hasHakkaCert || hist.length > 0;
-
-  if (sources?.hasCoreRecord === false && hasVerbatim) {
-    if (hasMoe && !hasHakkaCert && hist.length === 0) {
-      return `@misc{${key},\n  author = {{Taiwan Ministry of Education}},\n  title = {${title} — Dictionary of Frequently-Used Taiwan Hakka (臺灣客語辭典)},\n  url = {${url}},\n  note = {CC BY-ND 3.0 TW; accessed verbatim via OpenHakka; official site: https://hakkadict.moe.edu.tw/}\n}`;
-    }
-    if (hasHakkaCert && !hasMoe && hist.length === 0) {
-      return `@misc{${key},\n  author = {{Hakka Affairs Council (Taiwan)}},\n  title = {${title} — Hakka Proficiency Certification Basic Vocabulary (115年度客語能力認證基本詞彙)},\n  year = {2026},\n  url = {${url}},\n  note = {CC BY-NC-ND 3.0 TW (non-commercial only); accessed verbatim via OpenHakka; source: https://elearning.hakka.gov.tw/hakka/download-files}\n}`;
-    }
-    if (!hasMoe && !hasHakkaCert && hist.length === 1) {
-      if (hist[0] === "rey1926") {
-        return `@book{${key},\n  author = {Rey, Charles},\n  title = {${title} — Dictionnaire Chinois-Français dialecte Hac-ka},\n  year = {1926},\n  publisher = {Imprimerie de la Société des Missions-Étrangères, Hong Kong},\n  url = {${url}},\n  note = {Public Domain original; structured edition and Traditional Chinese reference gloss by HakkaCL (CC BY 4.0) via OpenHakka}\n}`;
-      }
-      if (hist[0] === "maciver1926") {
-        return `@book{${key},\n  author = {MacIver, Donald and MacKenzie, M. C.},\n  title = {${title} — A Chinese-English Dictionary: Hakka-Dialect as Spoken in Kwang-Tung Province},\n  year = {1926},\n  publisher = {Presbyterian Mission Press, Shanghai},\n  url = {${url}},\n  note = {Public Domain original; structured edition and Traditional Chinese reference gloss by HakkaCL (CC BY 4.0) via OpenHakka}\n}`;
-      }
-    }
-    const fallbackNotes = collectUpstreamBibNotes(sources);
-    return `@misc{${key},\n  author = {{OpenHakka / HakkaCL (Verbatim Reference Compilation)}},\n  title = {${title} — OpenHakka Reference Entry},\n  year = {${year}},\n  url = {${url}},\n  note = {Verbatim reference entry compiling: ${fallbackNotes.join("; ")}. Please cite the primary source(s) directly.}\n}`;
+  if (format === "bibtex") {
+    return formatBibEntry(
+      "misc",
+      `openhakka${year}`,
+      [
+        ["author", "{HakkaCL}"],
+        ["title", "OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter"],
+        ["version", version],
+        ["year", year],
+        ["url", "https://openhakka.com"],
+      ],
+      "Code: MIT; standalone original glossaries: CC BY 4.0; compiled dataset: CC BY-SA 4.0; isolated reference editions retain upstream licenses",
+    );
   }
-
-  const upstreamNotes = sources ? collectUpstreamBibNotes(sources) : [];
-  if (upstreamNotes.length > 0) {
-    return `@misc{${key},\n  author = {{OpenHakka / HakkaCL Contributors}},\n  title = {${title} — OpenHakka Open Dictionary},\n  year = {${year}},\n  url = {${url}},\n  note = {Includes material from: ${upstreamNotes.join("; ")}. Please also cite the primary source(s) used.}\n}`;
+  if (format === "apa") {
+    return `HakkaCL. (${year}). OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter (Version ${version}) [Digital dictionary]. https://openhakka.com`;
   }
-
-  return `@misc{${key},\n  author = {{OpenHakka / HakkaCL Contributors}},\n  title = {${title} — OpenHakka Open Dictionary},\n  year = {${year}},\n  url = {${url}}\n}`;
+  if (format === "mla") {
+    return `HakkaCL. OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter. Version ${version}, ${year}, https://openhakka.com.`;
+  }
+  if (format === "lsa") {
+    return `HakkaCL. ${year}. OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter (version ${version}). https://openhakka.com.`;
+  }
+  return `HakkaCL. OpenHakka: Open Multi-Dialect Hakka Dictionary and Ruby Typesetter (Version ${version})[DB/OL]. ${year}. https://openhakka.com.`;
 }

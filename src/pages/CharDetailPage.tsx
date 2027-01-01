@@ -14,7 +14,7 @@ import type {
 } from "../types";
 import type { ContributionTrigger } from "../engine/contribution";
 import { useAnnounce } from "../engine/a11y";
-import { buildEntryBibtex } from "../engine/citation";
+import { CiteModal } from "../components/CiteModal";
 import { resolveSourceAttribution } from "../engine/provenance";
 import { copyToClipboard } from "../engine/clipboard";
 import { AppLink } from "../components/AppLink";
@@ -223,6 +223,7 @@ export function CharDetailPage(props: Props) {
   const [mapActiveBucket, setMapActiveBucket] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ lidx: number; seq: number } | null>(null);
   const [highlightMc, setHighlightMc] = useState<string | null>(null);
+  const [citeOpen, setCiteOpen] = useState(false);
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -233,6 +234,7 @@ export function CharDetailPage(props: Props) {
 
   useEffect(() => {
     setHighlightMc(null);
+    setCiteOpen(false);
   }, [props.char]);
 
   const copyText = async (key: string, text: string) => {
@@ -708,7 +710,7 @@ export function CharDetailPage(props: Props) {
       currentReading: activeReadings[0] ?? "",
     });
 
-  const bibtex = buildEntryBibtex({
+  const citationOpts = {
     key: `openhakka_char_${cpHex}`,
     title: `${props.char} (U+${cpHex})`,
     path: `/char/${encodeURIComponent(props.char)}`,
@@ -716,12 +718,14 @@ export function CharDetailPage(props: Props) {
     sources: {
       hasCoreRecord: Boolean(rec || cldfReadings.length > 0),
       glossSources: charGlosses.map((g) => g.src),
-      hasMoe: Boolean(moeEntry),
+      hasMoe: Boolean(moeEntry) || cldfReadings.some((r) => r.source === "moe_taiwan"),
       hasHakkaCert: Boolean(hakkaCertEntry),
       histLexSources: histLexEntry?.sources.map((s) => s.src) ?? [],
       hasCldf: cldfReadings.length > 0,
+      hasMcpdict: cldfReadings.some((r) => r.source.includes("mcpdict")),
+      hasHkilang: cldfReadings.some((r) => r.source.includes("hkilang")),
     },
-  });
+  };
 
   const homophoneEntries = useMemo(
     () =>
@@ -1352,15 +1356,14 @@ export function CharDetailPage(props: Props) {
     !histLexEntry
   ) {
     return (
+      <>
       <EntryLayout
         tocItems={[]}
         isBookmarked={props.isBookmarked}
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(props.char)}
         imeHref="https://ime.hakkacl.org"
-        onCopyBibtex={() => copyText("bib", bibtex)}
-        copiedBibtex={copiedKey === "bib"}
-        copyBibtexFailed={copyFailedKey === "bib"}
+        onOpenCite={() => setCiteOpen(true)}
         reportLabel={l("貢獻讀音", "贡献读音", "Contribute reading")}
         onReport={openContributeReading}
         externalLinks={<ExternalCharLinks char={props.char} cpHex={cpHex} />}
@@ -1387,19 +1390,24 @@ export function CharDetailPage(props: Props) {
           </div>
         </div>
       </EntryLayout>
+      <CiteModal
+        open={citeOpen}
+        onClose={() => setCiteOpen(false)}
+        citationOpts={citationOpts}
+      />
+      </>
     );
   }
 
   return (
+    <>
     <EntryLayout
       tocItems={tocItems}
       isBookmarked={props.isBookmarked}
       onToggleBookmark={props.onToggleBookmark}
       onSendToAnnotator={() => props.sendToAnnotator(rec?.ex?.hak || props.char)}
       imeHref="https://ime.hakkacl.org"
-      onCopyBibtex={() => copyText("bib", bibtex)}
-      copiedBibtex={copiedKey === "bib"}
-      copyBibtexFailed={copyFailedKey === "bib"}
+      onOpenCite={() => setCiteOpen(true)}
       reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
       onReport={openContributeReading}
       externalLinks={<ExternalCharLinks char={props.char} cpHex={cpHex} />}
@@ -1431,9 +1439,7 @@ export function CharDetailPage(props: Props) {
         onToggleBookmark={props.onToggleBookmark}
         onSendToAnnotator={() => props.sendToAnnotator(rec?.ex?.hak || props.char)}
         imeHref="https://ime.hakkacl.org"
-        onCopyBibtex={() => copyText("bib", bibtex)}
-        copiedBibtex={copiedKey === "bib"}
-        copyBibtexFailed={copyFailedKey === "bib"}
+        onOpenCite={() => setCiteOpen(true)}
         reportLabel={l("糾音/補音", "纠音/补音", "Suggest reading")}
         onReport={openContributeReading}
       />
@@ -1807,5 +1813,11 @@ export function CharDetailPage(props: Props) {
         </section>
       )}
     </EntryLayout>
+    <CiteModal
+      open={citeOpen}
+      onClose={() => setCiteOpen(false)}
+      citationOpts={citationOpts}
+    />
+    </>
   );
 }
