@@ -43,7 +43,7 @@
 - **自有来源**：`openhakka_core_glossary`、`openhakka_pan_glossary`、`to_hakka`、`hakkacl_char_tables`、`hakkacl_word_tables`、`hakkacl_cldf`、`hakkacl_hist_dicts`。
 - **第三方来源**：其余登记来源，例如 `syndict2026meihui`、`wiktionary_zh`、`wiktionary_en`、`cc_cedict`、`wikipedia_hak` 等。
 
-一个值同时来自自有和第三方来源时显示感叹号；点击后列出来源集合中的全部来源。仅由自有来源提供的值不显示图标。该归属规则由 `src/engine/sourceRegistry.ts` 统一维护。
+为避免图标过密，界面按内容区显示来源按钮，不逐值重复：词头、参考音、方言读音表、例句区、普通话对应区、同义词区各最多一个；释义按可见的来源组显示；教育部、客委会原文和每部历史辞书各一个。只要该区含有第三方来源，就显示一个感叹号，点击后列出该区全部相关来源；仅含自有来源的内容区不显示图标。该归属规则由 `src/engine/sourceRegistry.ts` 统一维护。
 
 ## WordRecord 字段
 

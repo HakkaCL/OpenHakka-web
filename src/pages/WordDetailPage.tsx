@@ -528,6 +528,19 @@ export function WordDetailPage(props: Props) {
       preferVerbatimOverUnverified: false,
     });
 
+  // Section-level attribution: one control per content block, never one per value.
+  const mdSources = uniqueSources((record.md ?? []).flatMap((value) => value.sources));
+  const synSources = uniqueSources((record.syn ?? []).flatMap((value) => value.sources));
+  const exampleSources = uniqueSources(displayExamples.map((example) => example.sourceId));
+  const secondaryGlossSources = uniqueSources(
+    secondaryGlosses.map((gloss) => gloss.sourceId),
+  );
+  const dialectReadingSources = uniqueSources(
+    attestedDialects.flatMap((dm) =>
+      (record.d[dm.slug] ?? []).map((reading) => reading.sourceId),
+    ),
+  );
+
   const dialectsFirst = !hasSubstantiveGloss && attestedDialects.length > 0;
 
   const tocItems: EntryTocItem[] = [];
@@ -889,7 +902,7 @@ export function WordDetailPage(props: Props) {
           )}
 
           {record.md && record.md.length > 0 && (
-            <div className="border-t border-paper-border/60 pt-3 text-xs text-ink-muted">
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1 border-t border-paper-border/60 pt-3 text-xs text-ink-muted">
               <span>
                 {locale === "en"
                   ? "Mandarin: "
@@ -897,34 +910,43 @@ export function WordDetailPage(props: Props) {
                     ? "普通话对应："
                     : "普通話對應："}
               </span>
-              {record.md.map((m, i) => (
-                <span key={m.value} className="inline-flex items-center gap-0.5 text-ink-secondary">
-                  {i > 0 && <span aria-hidden="true" className="pr-1 text-ink-muted">·</span>}
-                  {m.value}
-                  <SourceInfoButton
-                    sources={m.sources}
-                    context={l("普通話對應", "普通话对应", "Mandarin equivalent")}
-                    onOpen={setSourceInfo}
-                  />
-                </span>
-              ))}
+              <SourceInfoButton
+                sources={mdSources}
+                context={l("普通話對應", "普通话对应", "Mandarin equivalent")}
+                onOpen={setSourceInfo}
+              />
+              <span className="text-ink-secondary">
+                {record.md.map((m, i) => (
+                  <span key={m.value}>
+                    {i > 0 && " · "}
+                    {m.value}
+                  </span>
+                ))}
+              </span>
             </div>
           )}
 
           {secondaryGlosses.length > 0 && (
             <div className="border-t border-paper-border/60 pt-3">
-              <button
-                type="button"
-                onClick={() => setShowSecondary((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs text-ink-muted transition-colors hover:text-seal"
-              >
-                {showSecondary ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
-                <span>{t.otherRefsLabel(secondaryGlosses.length)}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSecondary((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs text-ink-muted transition-colors hover:text-seal"
+                >
+                  {showSecondary ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                  <span>{t.otherRefsLabel(secondaryGlosses.length)}</span>
+                </button>
+                <SourceInfoButton
+                  sources={secondaryGlossSources}
+                  context={l("釋義", "释义", "Gloss")}
+                  onOpen={setSourceInfo}
+                />
+              </div>
 
               {showSecondary && (
                 <div className="mt-3 space-y-3 pl-5 text-sm">
@@ -935,11 +957,6 @@ export function WordDetailPage(props: Props) {
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
                         <span className="font-medium text-ink-secondary">{secAttr.label}</span>
                         <span className="font-mono text-[11px]">{gl.license}</span>
-                        <SourceInfoButton
-                          sources={[gl.sourceId]}
-                          context={l("釋義", "释义", "Gloss")}
-                          onOpen={setSourceInfo}
-                        />
                         {gl.via && (
                           <span>
                             {locale === "en"
@@ -993,8 +1010,13 @@ export function WordDetailPage(props: Props) {
   const dialectsSection =
     attestedDialects.length > 0 ? (
       <section id="dialects" className="scroll-mt-24">
-        <h2 className="border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-          {t.dialectMatrixTitle}
+        <h2 className="flex items-center gap-1.5 border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+          <span>{t.dialectMatrixTitle}</span>
+          <SourceInfoButton
+            sources={dialectReadingSources}
+            context={l("方言讀音", "方言读音", "Dialect reading")}
+            onOpen={setSourceInfo}
+          />
         </h2>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
@@ -1015,7 +1037,6 @@ export function WordDetailPage(props: Props) {
               {attestedDialects.map((dm) => {
                 const list = record.d[dm.slug]!;
                 const active = dm.slug === props.activeDialect;
-                const readingSources = uniqueSources(list.map((reading) => reading.sourceId));
                 return (
                   <tr
                     key={dm.slug}
@@ -1048,14 +1069,7 @@ export function WordDetailPage(props: Props) {
                         .join(" / ")}
                     </td>
                     <td className="py-3 text-xs text-ink-secondary">
-                      <span className="inline-flex flex-wrap items-center gap-1">
-                        {formatDialectNoteSources(list, locale)}
-                        <SourceInfoButton
-                          sources={readingSources}
-                          context={l("方言讀音", "方言读音", "Dialect reading")}
-                          onOpen={setSourceInfo}
-                        />
-                      </span>
+                      {formatDialectNoteSources(list, locale)}
                     </td>
                   </tr>
                 );
@@ -1156,8 +1170,13 @@ export function WordDetailPage(props: Props) {
       {/* Corpus & Curated Examples */}
       {hasExamples && (
         <section id="examples" className="scroll-mt-24">
-          <h2 className="border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-            {t.examplesTitle}
+          <h2 className="flex items-center gap-1.5 border-b border-paper-border pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+            <span>{t.examplesTitle}</span>
+            <SourceInfoButton
+              sources={exampleSources}
+              context={l("例句", "例句", "Example")}
+              onOpen={setSourceInfo}
+            />
           </h2>
           <div className="mt-5 space-y-5">
             {displayExamples.map((ex, i) => {
@@ -1189,11 +1208,6 @@ export function WordDetailPage(props: Props) {
                         <span className="font-mono">{exAttr.license}</span>
                       </>
                     )}
-                    <SourceInfoButton
-                      sources={[ex.sourceId]}
-                      context={l("例句", "例句", "Example")}
-                      onOpen={setSourceInfo}
-                    />
                   </footer>
                 </blockquote>
               );
@@ -1229,25 +1243,24 @@ export function WordDetailPage(props: Props) {
 
           {record.syn && record.syn.length > 0 && (
             <div>
-              <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                {t.synsetTitle}
+              <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                <span>{t.synsetTitle}</span>
+                <SourceInfoButton
+                  sources={synSources}
+                  context={l("同義詞", "同义词", "Synonym")}
+                  onOpen={setSourceInfo}
+                />
               </h2>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {record.syn.map((sib) => (
-                  <span key={sib.value} className="inline-flex items-center gap-0.5">
-                    <AppLink
-                      to={`/word/${encodeURIComponent(sib.value)}`}
-                      onNavigate={props.navigate}
-                      className="font-serif text-xl text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
-                    >
-                      {sib.value}
-                    </AppLink>
-                    <SourceInfoButton
-                      sources={sib.sources}
-                      context={l("同義詞", "同义词", "Synonym")}
-                      onOpen={setSourceInfo}
-                    />
-                  </span>
+                  <AppLink
+                    key={sib.value}
+                    to={`/word/${encodeURIComponent(sib.value)}`}
+                    onNavigate={props.navigate}
+                    className="font-serif text-xl text-ink underline decoration-paper-borderStrong underline-offset-4 transition-colors hover:text-seal hover:decoration-seal"
+                  >
+                    {sib.value}
+                  </AppLink>
                 ))}
               </div>
             </div>
