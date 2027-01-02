@@ -6,16 +6,27 @@
       "author": "OpenHakka / HakkaCL contributors",
       "license": "CC BY 4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-      "url": "https://github.com/HakkaCL/OpenHakka-web",
-      "version": "workspace data/glossary/core_hakka_glossary.tsv"
+      "url": "https://github.com/HakkaCL/OpenHakka-Glossary",
+      "version": "v0.1.0",
+      "note": "Unified data/glossary.tsv (grade A)"
     },
     "openhakka_pan_glossary": {
       "title": "OpenHakka Pan-Hakka Original Glossary (B-grade)",
       "author": "OpenHakka / HakkaCL contributors",
       "license": "CC BY 4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-      "url": "https://github.com/HakkaCL/OpenHakka-web",
-      "version": "workspace data/glossary/panhakka_original_glossary.tsv"
+      "url": "https://github.com/HakkaCL/OpenHakka-Glossary",
+      "version": "v0.1.0",
+      "note": "Unified data/glossary.tsv (grade B)"
+    },
+    "hsu2009tiengong": {
+      "title": "臺灣四縣腔‧海陸腔客家話辭典 (Dictionary of Taiwan Sixian and Hailu Hakka)",
+      "author": "Hsu, Chiu-Chuan (徐兆泉)",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "url": "https://github.com/Taiwanese-Corpus/moedict-data-tiengong",
+      "version": "52a8160",
+      "note": "SMC Publishing (2009), ISBN 978-957-638-715-9; released under CC BY-SA 4.0 on 2015-10-03; digitized by Audrey Tang (CC0)."
     },
     "syndict2026meihui": {
       "title": "Meizhou–Huizhou Hakka Wordlist: A Chinese Dialect Vocabulary Dataset",

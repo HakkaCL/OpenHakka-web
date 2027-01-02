@@ -85,8 +85,10 @@ export interface Manifest {
   toHakkaRelease?: string;
   charTablesRelease?: string;
   wordTablesRelease?: string;
+  glossaryRelease?: string;
   histDictsRelease?: string;
   histDictsVersions?: Record<string, string>;
+  tiengongCommit?: string;
   counts: {
     words: number;
     searchHot?: number;
@@ -109,6 +111,9 @@ export interface Manifest {
     histLexWordMatches?: number;
     histLexCharMatches?: number;
     zenodoEntries?: number;
+    tiengongEntries?: number;
+    tiengongWordMatches?: number;
+    tiengongCharMatches?: number;
   };
   dialects: DialectMeta[];
   cldfVarieties: CldfVarietyMeta[];
@@ -146,6 +151,16 @@ export interface CharRecord {
   es?: string;
   pos?: string;
   reg?: string;
+  /** Multi-sense curated OpenHakka glossary definitions (when a single char has >1 Grade A sense) */
+  gl?: Array<{
+    sourceId?: SourceId;
+    zh?: string;
+    en?: string;
+    pos?: string;
+    reg?: string;
+    note?: string;
+    lang?: "hak";
+  }>;
   ex?: { hak: string; zh?: string; en?: string };
   cw?: string[];
   /** Repositories contributing the displayed compound words: "to-hakka" / "word". */
@@ -181,6 +196,7 @@ export interface GlossSource {
   grade: "A" | "B" | "C";
   src: string;
   license: string;
+  lang?: "hak";
   zh?: string;
   en?: string;
   pos?: string;

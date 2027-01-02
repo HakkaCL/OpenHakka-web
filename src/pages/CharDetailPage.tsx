@@ -452,16 +452,31 @@ export function CharDetailPage(props: Props) {
   ]);
 
   const charGlosses: CharGlossSource[] = useMemo(() => {
-    if (!rec || (!rec.zh && !rec.en)) return [];
+    if (!rec || (!rec.zh && !rec.en && !rec.gl?.length)) return [];
     const zhSource = rec.provenance.zh;
     const enSource = rec.provenance.en;
     if (rec.g === "A") {
+      if (rec.gl && rec.gl.length > 0) {
+        return rec.gl.map((item) => ({
+          grade: "A" as const,
+          src: "OpenHakka 詞義庫",
+          license: "CC BY 4.0",
+          sourceId: item.sourceId ?? zhSource ?? enSource,
+          lang: item.lang ?? "hak",
+          zh: item.zh,
+          en: item.en,
+          pos: item.pos,
+          reg: item.reg,
+          note: item.note,
+        }));
+      }
       return [
         {
           grade: "A",
           src: "OpenHakka 詞義庫",
           license: "CC BY 4.0",
           sourceId: zhSource ?? enSource,
+          lang: "hak",
           zh: rec.zh,
           en: rec.en,
           pos: rec.pos,
@@ -485,8 +500,11 @@ export function CharDetailPage(props: Props) {
       });
     } else {
       if (rec.zh) {
+        const isHakkaZh =
+          zhSrc === "維基詞典（客語）" ||
+          zhSrc === "臺灣四縣腔‧海陸腔客語辭典（徐兆泉）";
         items.push({
-          grade: zhSrc === "維基詞典（客語）" ? "B" : "C",
+          grade: isHakkaZh ? "B" : "C",
           src: zhSrc,
           license: "CC BY-SA 4.0",
           sourceId: zhSource,
@@ -508,7 +526,7 @@ export function CharDetailPage(props: Props) {
       }
     }
     return items;
-  }, [rec?.g, rec?.zh, rec?.zs, rec?.en, rec?.es, rec?.pos, rec?.reg, rec?.provenance]);
+  }, [rec?.g, rec?.zh, rec?.zs, rec?.en, rec?.es, rec?.pos, rec?.reg, rec?.provenance, rec?.gl]);
 
   const { primaryGlosses, secondaryGlosses, isEnOnlyView } =
     resolveGlossLayers({
@@ -780,6 +798,7 @@ export function CharDetailPage(props: Props) {
       toHakka: props.manifest.toHakkaRelease,
       charTables: props.manifest.charTablesRelease,
       wordTables: props.manifest.wordTablesRelease,
+      glossary: props.manifest.glossaryRelease,
       histDicts: props.manifest.histDictsRelease,
       histDictsVersions: props.manifest.histDictsVersions,
     },
@@ -983,6 +1002,11 @@ export function CharDetailPage(props: Props) {
                                 {gl.reg}
                               </span>
                             )}
+                            {gl.lang === "hak" && (
+                              <span className="mr-2 inline-block rounded border border-malachite/40 bg-malachite/10 px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-malachite">
+                                {locale === "en" ? "Hakka" : "客文"}
+                              </span>
+                            )}
                             <span>{gl.zh}</span>
                           </div>
                         ) : (
@@ -1016,7 +1040,7 @@ export function CharDetailPage(props: Props) {
                         {gl.zh && gl.en && (
                           <p className="text-[14px] leading-relaxed text-ink-secondary">{gl.en}</p>
                         )}
-                        {gl.grade === "A" && rec?.ex && (
+                        {gl.grade === "A" && idx === 0 && rec?.ex && (
                           <blockquote className="space-y-0.5 border-l-2 border-paper-borderStrong pl-4">
                             <div className="flex items-start justify-between gap-3">
                               <p className="font-serif text-[17px] leading-relaxed text-ink">

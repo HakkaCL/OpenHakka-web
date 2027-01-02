@@ -409,7 +409,7 @@ export function buildGitHubIssue(
       : `- **授權確認**: 待確認（尚未勾選 CC BY 4.0 原創確認，\`${submittedAt}\`）`,
   );
 
-  // Machine-readable payload aligned 1:1 with data/glossary/panhakka_original_glossary.tsv (13 columns)
+  // Machine-readable payload aligned 1:1 with HakkaCL/OpenHakka-Glossary data/glossary.tsv (13 columns)
   const machinePayload = {
     schema: "openhakka-contribution/v1",
     submittedAt,
@@ -428,7 +428,7 @@ export function buildGitHubIssue(
       english: "",
       pos: "",
       register: "",
-      zh_gloss: data.zhGloss ?? "",
+      hak_gloss: data.zhGloss ?? "",
       en_gloss: data.enGloss ?? "",
       example_hak: data.exampleHak ?? "",
       example_zh: data.exampleZh ?? "",

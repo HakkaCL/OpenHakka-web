@@ -40,7 +40,7 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
           title: "發夢",
           path: "/word/%E7%99%BC%E5%A4%A2",
           builtAt: "2027-03-14T10:00:00Z",
-          sources: { hasCoreRecord: true, glossSources: ["OpenHakka 詞義庫"] },
+          sources: { hasCoreRecord: true, glossSources: [] },
         },
         fmt,
       );
@@ -50,21 +50,42 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       expect(items[0].text).toContain("https://openhakka.com/word/%E7%99%BC%E5%A4%A2");
       expect(items[0].text).toContain("OpenHakka Dictionary");
       expect(items[0].text).not.toMatch(/Open Dictionary|Open Multi-Dialect/);
-      expect(items[0].labelEn).toContain("website, editorial compilation & original glossary");
-      expect(items[0].license).toContain("CC BY-SA 4.0 (compilation)");
-      expect(items[0].license).toContain("CC BY 4.0 (OpenHakka original glossary)");
+      expect(items[0].labelEn).toContain("website & editorial compilation");
+      expect(items[0].license).toBe("CC BY-SA 4.0 (compilation)");
     }
     const bib = buildEntryBibtex({
       key: "openhakka_dict_test",
       title: "發夢",
       path: "/word/%E7%99%BC%E5%A4%A2",
       builtAt: "2027-03-14T10:00:00Z",
-      sources: { hasCoreRecord: true, glossSources: ["OpenHakka 詞義庫"] },
+      sources: { hasCoreRecord: true, glossSources: [] },
     });
     expect(bib.split("\n\n")).toHaveLength(1);
     expect(bib).toContain(
-      "note = {OpenHakka website and original editorial compilation (excluding third-party content): CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); OpenHakka original glossary contributions: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Full attribution: https://openhakka.com/about\\#sources.}",
+      "note = {OpenHakka website and original editorial compilation (excluding third-party content): CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Full attribution: https://openhakka.com/about\\#sources.}",
     );
+  });
+
+  it("emits a dedicated OpenHakka Glossary citation across all 5 formats", () => {
+    const opts = {
+      key: "openhakka_gloss_test",
+      title: "落水",
+      path: "/word/%E8%90%BD%E6%B0%B4",
+      builtAt: "2027-01-02T00:00:00Z",
+      releases: { glossary: "v0.1.0" },
+      sources: { hasCoreRecord: true, glossSources: ["OpenHakka 詞義庫"], exampleSources: ["OpenHakka"] },
+    };
+    for (const fmt of CITATION_FORMATS) {
+      const items = buildEntryCitations(opts, fmt);
+      expect(items.map((x) => x.id)).toEqual(["openhakka_gloss_test", "openhakka_glossary"]);
+      expect(items[0].license).toBe("CC BY-SA 4.0 (compilation)");
+      expect(items[1].license).toBe("CC BY 4.0");
+      expect(items[1].text).toContain("https://github.com/HakkaCL/OpenHakka-Glossary");
+      expect(items[1].text).toMatch(fmt === "bibtex" ? /version = \{0\.1\.0\}/ : /Version 0\.1\.0/);
+    }
+    const bib = buildEntryBibtex(opts);
+    expect(bib).toContain("@misc{openhakka_glossary,");
+    expect(bib).toContain("OpenHakka Glossary: Pan-Hakka Vernacular Glossary and Hakka--English Parallel Corpus");
   });
 
   it("does not claim an OpenHakka glossary when glosses are all from upstream sources", () => {
@@ -156,6 +177,7 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       const items = buildEntryCitations(opts, fmt);
       expect(items.map((item) => item.id)).toEqual([
         "openhakka_dict_provenance_only",
+        "openhakka_glossary",
         "syndict2026meihui",
       ]);
     }
@@ -219,6 +241,7 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
         "to_hakka",
         "hakkacl_char_tables",
         "hakkacl_word_tables",
+        "openhakka_glossary",
         "hakkacl_cldf",
       ]);
       const toHakka = items.find((item) => item.id === "to_hakka");
@@ -327,7 +350,13 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       builtAt: "2027-01-01T00:00:00Z",
       sources: {
         hasCoreRecord: true,
-        glossSources: ["OpenHakka 詞義庫", "梅惠客家話詞表（薪典及貢獻者）", "維基詞典（客語）", "CC-CEDICT"],
+        glossSources: [
+          "OpenHakka 詞義庫",
+          "梅惠客家話詞表（薪典及貢獻者）",
+          "臺灣四縣腔‧海陸腔客語辭典（徐兆泉）",
+          "維基詞典（客語）",
+          "CC-CEDICT",
+        ],
         exampleSources: ["Wiktionary", "梅惠客家話詞表（薪典及貢獻者）"],
         hasHkilang: true,
         hasCldf: true,
@@ -341,7 +370,9 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
     const keys = blocks.map((b) => /^@(?:misc|book)\{([^,]+),/.exec(b)?.[1]);
     expect(keys).toEqual([
       "openhakka_dict_multi",
+      "openhakka_glossary",
       "syndict2026meihui",
+      "hsu2009tiengong",
       "wiktionary_zh",
       "cc_cedict",
       "wiktionary_en",
@@ -480,6 +511,36 @@ describe("resolveSourceAttribution & getLicenseHref", () => {
 
     const oh = resolveSourceAttribution("OpenHakka 詞義庫", "en");
     expect(oh.label).toBe("OpenHakka Glossary");
+    expect(oh.href).toBe("https://github.com/HakkaCL/OpenHakka-Glossary");
     expect(oh.license).toBe("CC BY 4.0");
+
+    const hsu = resolveSourceAttribution("臺灣四縣腔‧海陸腔客語辭典（徐兆泉）", "en");
+    expect(hsu.label).toBe("Dictionary of Taiwan Sixian & Hailu Hakka (Hsu, 2009)");
+    expect(hsu.href).toBe("https://github.com/Taiwanese-Corpus/moedict-data-tiengong");
+    expect(hsu.license).toBe("CC BY-SA 4.0");
+  });
+
+  it("formats Hsu (2009) Tiengong citations with ISBN, CC BY-SA 4.0, and URL across all 5 formats", () => {
+    const opts = {
+      key: "openhakka_hsu_test",
+      title: "河背",
+      path: "/word/%E6%B2%B3%E8%83%8C",
+      builtAt: "2027-01-02T00:00:00Z",
+      sources: {
+        hasCoreRecord: true,
+        glossSources: ["臺灣四縣腔‧海陸腔客語辭典（徐兆泉）"],
+      },
+    };
+    for (const fmt of CITATION_FORMATS) {
+      const item = buildEntryCitations(opts, fmt).find((x) => x.id === "hsu2009tiengong");
+      expect(item).toBeDefined();
+      expect(item?.license).toBe("CC BY-SA 4.0");
+      expect(item?.text).toContain("978-957-638-715-9");
+      expect(item?.text).toContain("CC BY-SA 4.0");
+      expect(item?.text).toContain("Taiwanese-Corpus/moedict-data-tiengong");
+    }
+    const bib = buildEntryBibtex(opts);
+    expect(bib).toContain("@book{hsu2009tiengong,");
+    expect(bib).toContain("isbn = {978-957-638-715-9}");
   });
 });

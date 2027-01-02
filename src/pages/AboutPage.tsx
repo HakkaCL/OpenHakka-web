@@ -48,9 +48,9 @@ export function AboutPage({ manifest, navigate }: Props) {
       count: g.A ?? 0,
       text: "text-malachite",
       desc: l(
-        "由 OpenHakka 編寫並經人工校對的釋義，含繁中、英文釋義，部分附同義詞或例句。",
-        "由 OpenHakka 编写并经人工校对的释义，含繁中、英文释义，部分附同义词或例句。",
-        "Written by OpenHakka and manually checked, with Chinese and English glosses; some include synonyms or examples.",
+        "來自獨立倉 OpenHakka-Glossary（CC BY 4.0）的核心詞條，以通用客家白話文撰寫並經審校，附 1:1 平行英文釋義、普通話對應詞、原創例句與同義詞群。",
+        "来自独立仓 OpenHakka-Glossary（CC BY 4.0）的核心词条，以通用客家白话文撰写并经审校，附 1:1 平行英文释义、普通话对应词、原创例句与同义词群。",
+        "Core entries from the standalone OpenHakka-Glossary repository (CC BY 4.0), written in reviewed Pan-Hakka vernacular with 1:1 parallel English glosses, Mandarin equivalents, original examples, and synsets.",
       ),
     },
     {
@@ -59,9 +59,9 @@ export function AboutPage({ manifest, navigate }: Props) {
       count: g.B ?? 0,
       text: "text-ochre",
       desc: l(
-        "來自明確標為客家話的開放資料，例如薪典及貢獻者《梅惠客家話詞表》和維基詞典的客家話條目。",
-        "来自明确标为客家话的开放资料，例如薪典及贡献者《梅惠客家话词表》和维基词典的客家话条目。",
-        "From open sources explicitly tagged as Hakka, such as the Meizhou–Huizhou Hakka Wordlist (SynDict & contributors) and Hakka senses in Wiktionary.",
+        "包含 OpenHakka-Glossary 擴充詞條（CC BY 4.0），以及薪典及貢獻者《梅惠客家話詞表》、徐兆泉《臺灣四縣腔‧海陸腔客語辭典》與維基詞典的客語條目。",
+        "包含 OpenHakka-Glossary 扩充词条（CC BY 4.0），以及薪典及贡献者《梅惠客家话词表》、徐兆泉《台湾四县腔‧海陆腔客语辞典》与维基词典的客语条目。",
+        "Includes OpenHakka-Glossary expansion entries (CC BY 4.0) plus Hakka-tagged open sources such as the Meizhou–Huizhou Hakka Wordlist, Hsu (2009), and Hakka senses in Wiktionary.",
       ),
     },
     {
@@ -166,11 +166,22 @@ export function AboutPage({ manifest, navigate }: Props) {
     href?: string;
   }> = [
     {
-      name: l("OpenHakka 原始碼與 HakkaCL 核心詞表", "OpenHakka 源代码与 HakkaCL 核心词表", "OpenHakka code & HakkaCL core tables"),
+      name: l("OpenHakka 詞義庫（OpenHakka-Glossary）", "OpenHakka 词义库（OpenHakka-Glossary）", "OpenHakka Glossary (OpenHakka-Glossary)"),
       detail: l(
-        "應用程式原始碼採 MIT；HakkaCL 詞義庫與標準核心字詞表採 CC BY 4.0（與 BY-SA 資料彙編後整體依 CC BY-SA 4.0 釋出）。",
-        "应用程序源代码采 MIT；HakkaCL 词义库与标准核心字词表采 CC BY 4.0（与 BY-SA 数据汇编后整体依 CC BY-SA 4.0 释出）。",
-        "Application code is MIT; the HakkaCL glossary and core tables are CC BY 4.0 (compiled datasets combining BY-SA sources are CC BY-SA 4.0).",
+        "獨立純淨資料倉（v0.1.0）：1,401 個詞頭／1,603 條義項通用客家白話文釋義，與 3,206 對 1:1 平行客英句對。",
+        "独立纯净数据仓（v0.1.0）：1,401 个词头／1,603 条义项通用客家白话文释义，与 3,206 对 1:1 平行客英句对。",
+        "Standalone pure-CC BY 4.0 repository (v0.1.0): 1,401 headwords / 1,603 Pan-Hakka vernacular senses and 3,206 1:1 Hakka–English parallel sentence pairs.",
+      ),
+      license: "CC BY 4.0",
+      licenseHref: "https://creativecommons.org/licenses/by/4.0/",
+      href: "https://github.com/HakkaCL/OpenHakka-Glossary",
+    },
+    {
+      name: l("OpenHakka 原始碼與 HakkaCL 核心字詞表", "OpenHakka 源代码与 HakkaCL 核心字词表", "OpenHakka code & HakkaCL core tables"),
+      detail: l(
+        "應用程式原始碼採 MIT；HakkaCL 標準核心字詞表與比較數據採 CC BY 4.0（與 BY-SA 資料彙編後整體依 CC BY-SA 4.0 釋出）。",
+        "应用程序源代码采 MIT；HakkaCL 标准核心字词表与比较数据采 CC BY 4.0（与 BY-SA 数据汇编后整体依 CC BY-SA 4.0 释出）。",
+        "Application code is MIT; HakkaCL core character/word tables and comparative datasets are CC BY 4.0 (compiled datasets combining BY-SA sources are CC BY-SA 4.0).",
       ),
       license: "MIT / CC BY 4.0",
       licenseHref: "https://creativecommons.org/licenses/by/4.0/",
@@ -186,6 +197,21 @@ export function AboutPage({ manifest, navigate }: Props) {
       license: "CC BY-SA 4.0",
       licenseHref: "https://creativecommons.org/licenses/by-sa/4.0/",
       href: "https://zenodo.org/records/24754884",
+    },
+    {
+      name: l(
+        "臺灣四縣腔‧海陸腔客語辭典（徐兆泉，2009）",
+        "台湾四县腔‧海陆腔客语辞典（徐兆泉，2009）",
+        "Dictionary of Taiwan Sixian & Hailu Hakka (Hsu, 2009)",
+      ),
+      detail: l(
+        "徐兆泉編著（南天書局，ISBN 978-957-638-715-9），2015 年萌典松由作者以 CC BY-SA 4.0 釋出（數位轉換：唐鳳 CC0，Taiwanese-Corpus/moedict-data-tiengong），提供 B 級客語詞義、單字釋義與客語例句。",
+        "徐兆泉编著（南天书局，ISBN 978-957-638-715-9），2015 年萌典松由作者以 CC BY-SA 4.0 释出（数字转换：唐凤 CC0，Taiwanese-Corpus/moedict-data-tiengong），提供 B 级客语词义、单字释义与客语例句。",
+        "Compiled by Hsu Chiu-Chuan (SMC Publishing, ISBN 978-957-638-715-9), released under CC BY-SA 4.0 at the 2015 Moedict Hackathon (digitized by Audrey Tang, CC0, via Taiwanese-Corpus/moedict-data-tiengong), providing Grade B Hakka word/character glosses and examples.",
+      ),
+      license: "CC BY-SA 4.0",
+      licenseHref: "https://creativecommons.org/licenses/by-sa/4.0/",
+      href: "https://github.com/Taiwanese-Corpus/moedict-data-tiengong",
     },
     {
       name: l("中／英文維基詞典與客家語維基百科", "中／英文维基词典与客家语维基百科", "Chinese/English Wiktionary & Hakka Wikipedia"),
@@ -297,6 +323,15 @@ export function AboutPage({ manifest, navigate }: Props) {
         "An open-source Hakka romanization and NLP toolkit for developers.",
       ),
       href: "https://github.com/HakkaCL/hakka",
+    },
+    {
+      name: "OpenHakka-Glossary",
+      desc: l(
+        "獨立 CC BY 4.0 客家白話文詞義庫與 3,206 對客英平行語料。",
+        "独立 CC BY 4.0 客家白话文词义库与 3,206 对客英平行语料。",
+        "Standalone CC BY 4.0 Pan-Hakka vernacular glossary and 3,206-pair Hakka–English parallel corpus.",
+      ),
+      href: "https://github.com/HakkaCL/OpenHakka-Glossary",
     },
     {
       name: "OpenHakka-web",
@@ -562,9 +597,9 @@ export function AboutPage({ manifest, navigate }: Props) {
             </h2>
             <p className="text-[15px] leading-relaxed text-ink-secondary">
               {l(
-                "在文章、報告或教材中引用整個平台時，可於下方切換引用格式；各詞條／單字頁的「引用」按鈕亦會依該頁實際收錄來源動態生成 APA、MLA、LSA、GB/T 7714 與 BibTeX 引用：",
-                "在文章、报告或教材中引用整个平台时，可于下方切换引用格式；各词条／单字页的「引用」按钮亦会依该页实际收录来源动态生成 APA、MLA、LSA、GB/T 7714 与 BibTeX 引用：",
-                "Use the format switcher below when citing the OpenHakka platform as a whole. On individual word or character pages, the “Cite” button dynamically generates APA, MLA, LSA, GB/T 7714, and BibTeX citations for the exact sources shown on that page:",
+                "在文章、報告或教材中引用整個平台時，可於下方切換引用格式；各詞條／單字頁的「引用」按鈕亦會依該頁實際收錄來源動態生成 APA、MLA、LSA、GB/T 7714 與 BibTeX 引用（若只使用詞義庫或客英平行語料，也可獨立引用 HakkaCL/OpenHakka-Glossary v0.1.0）：",
+                "在文章、报告或教材中引用整个平台时，可于下方切换引用格式；各词条／单字页的「引用」按钮亦会依该页实际收录来源动态生成 APA、MLA、LSA、GB/T 7714 与 BibTeX 引用（若只使用词义库或客英平行语料，也可独立引用 HakkaCL/OpenHakka-Glossary v0.1.0）：",
+                "Use the format switcher below when citing the OpenHakka platform as a whole. On individual word or character pages, the “Cite” button dynamically generates APA, MLA, LSA, GB/T 7714, and BibTeX citations for the exact sources shown (if you only use the glossary or Hakka–English parallel corpus, cite HakkaCL/OpenHakka-Glossary v0.1.0 directly):",
               )}
             </p>
             <div className="space-y-3">

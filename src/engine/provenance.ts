@@ -58,7 +58,7 @@ export function resolveSourceAttribution(
   if (base === "OpenHakka 詞義庫" || base === "OpenHakka") {
     return withLic(
       pick(locale, "OpenHakka 詞義庫", "OpenHakka 词义库", "OpenHakka Glossary"),
-      "https://github.com/HakkaCL/OpenHakka-web",
+      "https://github.com/HakkaCL/OpenHakka-Glossary",
       "CC BY 4.0",
     );
   }
@@ -131,6 +131,19 @@ export function resolveSourceAttribution(
     return withLic(
       pick(locale, "客家語維基百科", "客家语维基百科", "Hakka Wikipedia"),
       "https://hak.wikipedia.org/",
+      "CC BY-SA 4.0",
+    );
+  }
+
+  if (base.includes("徐兆泉") || base.includes("臺灣四縣腔‧海陸腔客語辭典")) {
+    return withLic(
+      pick(
+        locale,
+        "臺灣四縣腔‧海陸腔客語辭典（徐兆泉）",
+        "台湾四县腔‧海陆腔客语辞典（徐兆泉）",
+        "Dictionary of Taiwan Sixian & Hailu Hakka (Hsu, 2009)",
+      ),
+      "https://github.com/Taiwanese-Corpus/moedict-data-tiengong",
       "CC BY-SA 4.0",
     );
   }

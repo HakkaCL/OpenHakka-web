@@ -25,6 +25,7 @@ class ProvenanceRegistryTest(unittest.TestCase):
         for source_id in (
             "openhakka_core_glossary",
             "openhakka_pan_glossary",
+            "hsu2009tiengong",
             "syndict2026meihui",
             "wiktionary_zh",
             "wiktionary_en",

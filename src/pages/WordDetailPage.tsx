@@ -213,6 +213,7 @@ export function WordDetailPage(props: Props) {
     toHakka: props.manifest.toHakkaRelease,
     charTables: props.manifest.charTablesRelease,
     wordTables: props.manifest.wordTablesRelease,
+    glossary: props.manifest.glossaryRelease,
     histDicts: props.manifest.histDictsRelease,
     histDictsVersions: props.manifest.histDictsVersions,
   };
@@ -714,6 +715,11 @@ export function WordDetailPage(props: Props) {
                                 {gl.reg}
                               </span>
                             )}
+                            {gl.lang === "hak" && (
+                              <span className="mr-2 inline-block rounded border border-malachite/40 bg-malachite/10 px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-malachite">
+                                {locale === "en" ? "Hakka" : "客文"}
+                              </span>
+                            )}
                             <span>{gl.zh}</span>
                           </div>
                         ) : (
@@ -990,6 +996,11 @@ export function WordDetailPage(props: Props) {
                         {gl.pos && (
                           <span className="rounded border border-paper-border px-1 py-0 text-[11px]">
                             {gl.pos}
+                          </span>
+                        )}
+                        {gl.lang === "hak" && (
+                          <span className="rounded border border-malachite/40 bg-malachite/10 px-1 py-0 text-[11px] text-malachite">
+                            {locale === "en" ? "Hakka" : "客文"}
                           </span>
                         )}
                       </div>

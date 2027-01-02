@@ -31,7 +31,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache
-          key: dict-data-v7-${{ hashFiles('scripts/build_dict_data.py', 'data/glossary/core_hakka_glossary.tsv') }}
+          key: dict-data-v8-${{ hashFiles('scripts/build_dict_data.py') }}
       - name: Install dependencies
         run: npm ci
       - name: Run data-pipeline unit tests

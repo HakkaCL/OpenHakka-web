@@ -121,7 +121,7 @@ describe("contribution schema, validation, and issue builder", () => {
       "english",
       "pos",
       "register",
-      "zh_gloss",
+      "hak_gloss",
       "en_gloss",
       "example_hak",
       "example_zh",
@@ -131,7 +131,7 @@ describe("contribution schema, validation, and issue builder", () => {
       "note",
     ]);
     expect(jsonPayload.tsvDraft.headword).toBe("測試詞");
-    expect(jsonPayload.tsvDraft.zh_gloss).toBe("說明 ```\n@admin [bad](https://x.y)");
+    expect(jsonPayload.tsvDraft.hak_gloss).toBe("說明 ```\n@admin [bad](https://x.y)");
 
     const url = buildGitHubFallbackUrl(parsed.data);
     expect(url.startsWith("https://github.com/HakkaCL/OpenHakka-web/issues/new?")).toBe(true);

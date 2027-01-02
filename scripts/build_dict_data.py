@@ -15,7 +15,7 @@ Data sources (all openly licensed — zero copyrighted modern dictionary glosses
   Meizhou–Huizhou Hakka senses, Mandarin equivalents, synsets & examples (Grade B)
 - HakkaCL/Hakka-CLDF `MC_Readings` (CC0 1.0 upstream): complete 廣韻 positions
   and 反切 per character, compiled from nk2028/tshet-uinh-data
-- data/glossary/core_hakka_glossary.tsv (CC BY 4.0): original A-grade core entries & synsets
+- HakkaCL/OpenHakka-Glossary v0.1.0 (`data/glossary.tsv`, CC BY 4.0): Pan-Hakka vernacular A/B-grade entries, synsets & 1:1 Hakka–English parallel examples
 - Hakka Wikipedia eval sentences (CC BY-SA 4.0, optional local source): KWIC examples
 
 Outputs go to `public/data/` (gitignored) and `data/review/blank_panhakka_queue.tsv`.
@@ -52,9 +52,53 @@ GLOSSARY_TSV = ROOT / "data" / "glossary" / "core_hakka_glossary.tsv"
 PANHAKKA_GLOSSARY_TSV = ROOT / "data" / "glossary" / "panhakka_original_glossary.tsv"
 REVIEW_OUT_TSV = ROOT / "data" / "review" / "blank_panhakka_queue.tsv"
 _WIKI_ENV = os.environ.get("OPENHAKKA_WIKI_TSV", "").strip()
+_WIKI_KWIC_DEFAULT = ROOT / "data" / "corpus" / "hakka_wiki_kwic.tsv"
+_WIKI_EVAL_FALLBACK = ROOT / "data" / "corpus" / "hakka_wiki_eval.tsv"
 WIKI_LOCAL_FALLBACK = (
-    Path(_WIKI_ENV) if _WIKI_ENV else (ROOT / "data" / "corpus" / "hakka_wiki_eval.tsv")
+    Path(_WIKI_ENV)
+    if _WIKI_ENV
+    else (_WIKI_KWIC_DEFAULT if _WIKI_KWIC_DEFAULT.exists() else _WIKI_EVAL_FALLBACK)
 )
+
+# Xu Zhaoquan (徐兆泉)《臺灣四縣腔‧海陸腔客家話辭典》 (2009, 南天書局, CC BY-SA 4.0)
+# Digital conversion via Taiwanese-Corpus/moedict-data-tiengong (Audrey Tang, CC0).
+TIENGONG_REPO = "Taiwanese-Corpus/moedict-data-tiengong"
+TIENGONG_COMMIT = "52a8160"
+TIENGONG_SRC_LABEL = "臺灣四縣腔‧海陸腔客語辭典（徐兆泉）"
+TIENGONG_FILES: tuple[tuple[str, str], ...] = (
+    ("四縣腔辭典.html", "四縣"),
+    ("海陸腔辭典.html", "海陸"),
+)
+# Verified PUA mappings only (confirmed against 書名頁-序.doc & parse.p6):
+# - U+E738 = 【例】 marker, U+E897..U+E8A0 = ①..⑩ sense numbers
+# - U+E4EA = 𠊎 (first-person singular), U+E4E3 = 摎 (comitative/and)
+TIENGONG_PUA_MAP: dict[str, str] = {
+    "\ue738": "【例】",
+    "\ue897": "①",
+    "\ue898": "②",
+    "\ue899": "③",
+    "\ue89a": "④",
+    "\ue89b": "⑤",
+    "\ue89c": "⑥",
+    "\ue89d": "⑦",
+    "\ue89e": "⑧",
+    "\ue89f": "⑨",
+    "\ue8a0": "⑩",
+    "\ue4ea": "𠊎",
+    "\ue4e3": "摎",
+}
+_TIENGONG_PUA_RE = re.compile(r"[\ue000-\uf8ff\U000f0000-\U0010ffff]")
+_TIENGONG_SINGLE_HDR_RE = re.compile(
+    r"^([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323af])\s*\(([^)]*)\)"
+)
+_TIENGONG_ENTRY_HEAD_RE = re.compile(
+    r"([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323af\ue000-\uf8ff]{2,12})$"
+)
+_TIENGONG_PINYIN_START_RE = re.compile(
+    r"^[a-zA-Zāáǎàēéěèīíǐìōóǒòūúǔù]+\s"
+)
+_TIENGONG_INLINE_TAG_RE = re.compile(r"<[^>]+>")
+_TIENGONG_BLOCK_SPLIT_RE = re.compile(r"</p>|</div>|<br\s*/?>", re.I)
 
 UA = "OpenHakka-DictBuilder/0.1 (https://github.com/HakkaCL/OpenHakka-web)"
 NUM_BUCKETS = 256
@@ -63,6 +107,7 @@ CLDF_RELEASE_TAG = "v0.1.5"
 TO_HAKKA_RELEASE_TAG = "v0.2.1"
 CHAR_TABLES_RELEASE_TAG = "v1.0.1"
 WORD_TABLES_RELEASE_TAG = "v1.0.1"
+GLOSSARY_RELEASE_TAG = "v0.1.0"
 # Hakka-Historical-Dicts publishes date snapshots; this snapshot contains
 # rey1926 v0.5.0 and maciver1926 v0.4.0.
 HIST_DICTS_RELEASE_TAG = "snapshot-2027.01.01"
@@ -79,6 +124,7 @@ PROVENANCE_SCHEMA_VERSION = 2
 SID_CORE_GLOSSARY = "openhakka_core_glossary"
 SID_PAN_GLOSSARY = "openhakka_pan_glossary"
 SID_SYNDICT = "syndict2026meihui"
+SID_TIENGONG = "hsu2009tiengong"
 SID_WIKT_ZH = "wiktionary_zh"
 SID_WIKT_EN = "wiktionary_en"
 SID_CC_CEDICT = "cc_cedict"
@@ -97,12 +143,13 @@ CHAR_SOURCE_IDS = {
     "char": SID_CHAR_TABLES,
 }
 
-# Pin the core HakkaCL pronunciation sources to release tags so a citation can
-# identify the exact version that produced a build.
+# Pin the core HakkaCL pronunciation and glossary sources to release tags so a
+# citation can identify the exact version that produced a build.
 SOURCE_RELEASE_TAGS = {
     "to-hakka": TO_HAKKA_RELEASE_TAG,
     "char": CHAR_TABLES_RELEASE_TAG,
     "word": WORD_TABLES_RELEASE_TAG,
+    "glossary": GLOSSARY_RELEASE_TAG,
 }
 
 
@@ -709,6 +756,21 @@ def lookup_with_variant(
             return hit, cand
     return None, ""
 
+
+def lookup_glossary_with_variant(
+    table: dict[str, list[dict[str, object]]],
+    word: str,
+    include_hakka: bool = True,
+) -> tuple[list[dict[str, object]], str]:
+    exact = table.get(word)
+    if exact:
+        return exact, ""
+    for cand in gen_orthographic_variants(word, include_hakka=include_hakka):
+        hit = table.get(cand)
+        if hit:
+            return hit, cand
+    return [], ""
+
 # 10+1 core dialect catalog (canonical order)
 CORE_DIALECTS: list[dict[str, object]] = [
     {
@@ -860,6 +922,7 @@ REPOS = {
     "to-hakka": "HakkaCL/to-hakka",
     "char": "HakkaCL/Hakka-Char-Tables",
     "word": "HakkaCL/Hakka-Word-Tables",
+    "glossary": "HakkaCL/OpenHakka-Glossary",
     "cldf": "HakkaCL/Hakka-CLDF",
     "hist-dicts": "HakkaCL/Hakka-Historical-Dicts",
 }
@@ -1137,20 +1200,22 @@ def extract_zh_wiktionary(
     return out
 
 
-def load_curated_glossary(path: Path = GLOSSARY_TSV) -> tuple[dict[str, dict[str, object]], dict[str, list[str]]]:
-    entries: dict[str, dict[str, object]] = {}
+def load_curated_glossary(path: Path = GLOSSARY_TSV) -> tuple[dict[str, list[dict[str, object]]], dict[str, list[str]]]:
+    """Load curated OpenHakka glossary TSV, preserving multiple ordered senses per headword."""
+    entries: dict[str, list[dict[str, object]]] = defaultdict(list)
     synsets: dict[str, list[str]] = defaultdict(list)
     if not path.exists():
-        return entries, {}
+        return {}, {}
     with path.open(encoding="utf-8-sig") as f:
         for row in csv.DictReader(f, delimiter="\t"):
             hw = (row.get("headword") or "").strip()
             if not hw:
                 continue
             cid = (row.get("concept_id") or "").strip()
-            rec = {
+            gloss_val = (row.get("hak_gloss") or row.get("zh_gloss") or "").strip()
+            rec: dict[str, object] = {
                 "hw": hw,
-                "zh": (row.get("zh_gloss") or "").strip(),
+                "zh": gloss_val,
                 "en": (row.get("en_gloss") or "").strip(),
                 "md": [x.strip() for x in (row.get("mandarin") or "").split("|") if x.strip()],
                 "enKeys": [x.strip() for x in (row.get("english") or "").split("|") if x.strip()],
@@ -1163,11 +1228,224 @@ def load_curated_glossary(path: Path = GLOSSARY_TSV) -> tuple[dict[str, dict[str
                 "grade": (row.get("grade") or "A").strip() or "A",
                 "note": (row.get("note") or "").strip(),
             }
-            entries[hw] = rec
+            entries[hw].append(rec)
             if cid:
                 if hw not in synsets[cid]:
                     synsets[cid].append(hw)
-    return entries, dict(synsets)
+    return dict(entries), dict(synsets)
+
+
+def _resolve_glossary_file() -> Path | None:
+    """Resolve unified OpenHakka-Glossary TSV: env -> sibling repo -> pinned GitHub release -> local fallback."""
+    env_tsv = os.environ.get("OPENHAKKA_GLOSSARY_TSV", "").strip()
+    if env_tsv:
+        cand = Path(env_tsv)
+        if cand.exists():
+            return cand
+    env_dir = os.environ.get("OPENHAKKA_GLOSSARY_DIR", "").strip()
+    if env_dir:
+        cand = Path(env_dir) / "data" / "glossary.tsv"
+        if cand.exists():
+            return cand
+    sibling = ROOT.parent / "OpenHakka-Glossary" / "data" / "glossary.tsv"
+    if sibling.exists():
+        return sibling
+    try:
+        return download_cached(
+            gh_raw_url(REPOS["glossary"], "data/glossary.tsv", GLOSSARY_RELEASE_TAG),
+            f"openhakka_glossary_{GLOSSARY_RELEASE_TAG}.tsv",
+        )
+    except Exception as exc:
+        print(f"  [glossary] Warning: unable to fetch {REPOS['glossary']} ({GLOSSARY_RELEASE_TAG}): {exc}", flush=True)
+    local_unified = ROOT / "data" / "glossary" / "glossary.tsv"
+    if local_unified.exists():
+        return local_unified
+    return None
+
+
+def split_glossary_by_grade(
+    entries: dict[str, list[dict[str, object]]],
+    synsets: dict[str, list[str]],
+) -> tuple[dict[str, list[dict[str, object]]], dict[str, list[dict[str, object]]], dict[str, list[str]]]:
+    """Split a unified OpenHakka-Glossary load into Grade A (with synsets) and Grade B dicts."""
+    grade_a: dict[str, list[dict[str, object]]] = defaultdict(list)
+    grade_b: dict[str, list[dict[str, object]]] = defaultdict(list)
+    synsets_a: dict[str, list[str]] = defaultdict(list)
+    for hw, recs in entries.items():
+        for rec in recs:
+            g = str(rec.get("grade") or "A").strip().upper()
+            if g == "A":
+                grade_a[hw].append(rec)
+                cid = str(rec.get("cid") or "").strip()
+                if cid and hw not in synsets_a[cid]:
+                    synsets_a[cid].append(hw)
+            else:
+                grade_b[hw].append(rec)
+    # Preserve any synsets referencing Grade A headwords in original order
+    for cid, hws in synsets.items():
+        for hw in hws:
+            if hw in grade_a and hw not in synsets_a[cid]:
+                synsets_a[cid].append(hw)
+    return dict(grade_a), dict(grade_b), dict(synsets_a)
+
+
+def _decode_tiengong_pua(text: str) -> str:
+    for src, dst in TIENGONG_PUA_MAP.items():
+        if src in text:
+            text = text.replace(src, dst)
+    return text
+
+
+def _resolve_tiengong_file(filename: str) -> Path | None:
+    env_dir = os.environ.get("OPENHAKKA_TIENGONG_DIR", "").strip()
+    if env_dir:
+        cand = Path(env_dir) / filename
+        if cand.exists():
+            return cand
+    cache_name = f"tiengong_{TIENGONG_COMMIT}_{hashlib.sha1(filename.encode('utf-8')).hexdigest()[:10]}.html"
+    url = f"https://raw.githubusercontent.com/{TIENGONG_REPO}/{TIENGONG_COMMIT}/{urllib.parse.quote(filename)}"
+    try:
+        return download_cached(url, cache_name, binary=True)
+    except Exception as exc:
+        print(f"  [tiengong] Failed to fetch {filename}: {exc}", flush=True)
+        return None
+
+
+def parse_tiengong_html(
+    raw_html: str,
+    dialect_tag: str,
+) -> tuple[dict[str, dict[str, object]], dict[str, dict[str, object]]]:
+    """Parse one Xu Zhaoquan CC BY-SA 4.0 dictionary HTML file with strict zero-PUA filtering."""
+    import html as _html
+
+    words: dict[str, dict[str, object]] = {}
+    chars: dict[str, dict[str, object]] = {}
+    blocks: list[str] = []
+    for raw_blk in _TIENGONG_BLOCK_SPLIT_RE.split(raw_html):
+        txt = _html.unescape(_TIENGONG_INLINE_TAG_RE.sub("", raw_blk))
+        txt = re.sub(r"\s+", " ", txt).strip()
+        if not txt:
+            continue
+        blocks.append(_decode_tiengong_pua(txt))
+
+    i = 0
+    n = len(blocks)
+    while i < n:
+        line = blocks[i]
+        # 1) Multi-character entries: "<pinyin> <headword>＝<gloss>【例】<example>..."
+        if "＝" in line:
+            lhs, rhs = line.split("＝", 1)
+            lhs_compact = re.sub(r"\s+", "", lhs)
+            m = _TIENGONG_ENTRY_HEAD_RE.search(lhs_compact)
+            if m:
+                hw = m.group(1)
+                if not _TIENGONG_PUA_RE.search(hw):
+                    parts = rhs.split("【例】")
+                    gloss_raw = re.sub(r"\s+", " ", parts[0]).strip()
+                    # Clean trailing "又" left over before "又【例】"
+                    gloss_raw = re.sub(r"(?:又|參見)\s*$", "", gloss_raw).strip()
+                    if gloss_raw and not _TIENGONG_PUA_RE.search(gloss_raw):
+                        gloss = gloss_raw[:157].rstrip() + "…" if len(gloss_raw) > 160 else gloss_raw
+                        ex_list: list[str] = []
+                        for seg in parts[1:]:
+                            # Cut off subsequent numbered senses (②..⑩) attached after an inline example
+                            cleaned_ex = re.split(r"[②③④⑤⑥⑦⑧⑨⑩]", seg, 1)[0]
+                            cleaned_ex = re.sub(r"\s*[又再]\s*$", "", cleaned_ex).strip()
+                            cleaned_ex = re.sub(r"\s+", "", cleaned_ex)
+                            if (
+                                cleaned_ex
+                                and 4 <= len(cleaned_ex) <= 80
+                                and not _TIENGONG_PUA_RE.search(cleaned_ex)
+                                and cleaned_ex not in ex_list
+                            ):
+                                ex_list.append(cleaned_ex)
+                            if len(ex_list) >= 2:
+                                break
+                        if hw not in words:
+                            words[hw] = {
+                                "zh": gloss,
+                                "ex": ex_list,
+                                "dialects": [dialect_tag],
+                            }
+                        else:
+                            prev = words[hw]
+                            ds: list[str] = prev["dialects"]  # type: ignore[assignment]
+                            if dialect_tag not in ds:
+                                ds.append(dialect_tag)
+                            pe: list[str] = prev["ex"]  # type: ignore[assignment]
+                            for ex in ex_list:
+                                if ex not in pe and len(pe) < 2:
+                                    pe.append(ex)
+            i += 1
+            continue
+
+        # 2) Single-character entries: "<char>(...切/音/借用字/造字/源自...)" followed by senses
+        cm = _TIENGONG_SINGLE_HDR_RE.match(line)
+        if cm and any(k in cm.group(2) for k in ("切", "音", "借用字", "造字", "源自")):
+            ch = cm.group(1)
+            senses: list[str] = []
+            j = i + 1
+            while j < n and j <= i + 6:
+                nxt = blocks[j]
+                if "＝" in nxt or _TIENGONG_SINGLE_HDR_RE.match(nxt) or _TIENGONG_PINYIN_START_RE.match(nxt):
+                    break
+                if nxt.startswith(("①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩")) or (
+                    j == i + 1 and not _TIENGONG_PUA_RE.search(nxt)
+                ):
+                    g_part = nxt.split("【例】", 1)[0].strip()
+                    if g_part and not _TIENGONG_PUA_RE.search(g_part) and not g_part.startswith("參考「"):
+                        senses.append(g_part)
+                j += 1
+            if senses and ch not in chars:
+                joined = " ".join(senses).strip()
+                if len(joined) > 90:
+                    joined = joined[:87].rstrip() + "…"
+                chars[ch] = {"zh": joined, "dialects": [dialect_tag]}
+            i = j
+            continue
+
+        i += 1
+
+    return words, chars
+
+
+def load_tiengong_dict() -> tuple[dict[str, dict[str, object]], dict[str, dict[str, object]]]:
+    """Load and merge Four-County (四縣) + Hailu (海陸) entries from moedict-data-tiengong."""
+    merged_words: dict[str, dict[str, object]] = {}
+    merged_chars: dict[str, dict[str, object]] = {}
+    for filename, dtag in TIENGONG_FILES:
+        fp = _resolve_tiengong_file(filename)
+        if fp is None or not fp.exists():
+            print(f"  [tiengong] Missing {filename}; skipping.", flush=True)
+            continue
+        raw_html = fp.read_text(encoding="utf-8", errors="replace")
+        w_part, c_part = parse_tiengong_html(raw_html, dtag)
+        for hw, rec in w_part.items():
+            if hw not in merged_words:
+                merged_words[hw] = rec
+            else:
+                prev = merged_words[hw]
+                ds: list[str] = prev["dialects"]  # type: ignore[assignment]
+                if dtag not in ds:
+                    ds.append(dtag)
+                prev_zh = str(prev["zh"])
+                cur_zh = str(rec["zh"])
+                if cur_zh and cur_zh != prev_zh and cur_zh not in prev_zh and len(prev_zh) < 100:
+                    merged_zh = f"{prev_zh}；{cur_zh}"
+                    prev["zh"] = merged_zh[:157].rstrip() + "…" if len(merged_zh) > 160 else merged_zh
+                pe: list[str] = prev["ex"]  # type: ignore[assignment]
+                for ex in rec["ex"]:  # type: ignore[union-attr]
+                    if ex not in pe and len(pe) < 2:
+                        pe.append(ex)
+        for ch, rec in c_part.items():
+            if ch not in merged_chars:
+                merged_chars[ch] = rec
+            else:
+                ds = merged_chars[ch]["dialects"]  # type: ignore[assignment]
+                if dtag not in ds:
+                    ds.append(dtag)
+        print(f"  [tiengong] Parsed {filename} ({dtag}): {len(w_part):,} words, {len(c_part):,} chars.", flush=True)
+    return merged_words, merged_chars
 
 
 ZENODO_STRUCT_TAG_RE = re.compile(r"【[^】]*】|［[^］]*］|\[[^\]]*\]")
@@ -1641,18 +1919,22 @@ def extract_wiktionary_hakka(path: Path, target_words: set[str], target_chars: s
 def build_kwic_index(words_set: set[str], wiki_path: Path) -> dict[str, list[str]]:
     """Index up to 2 short real CC BY-SA 4.0 Hakka Wikipedia sentences per word."""
     if not wiki_path.exists():
-        print("  [wiki] Local Hakka Wikipedia eval file not found; skipping KWIC.", flush=True)
+        print("  [wiki] Local Hakka Wikipedia KWIC file not found; skipping KWIC.", flush=True)
         return {}
     kwic: dict[str, list[str]] = defaultdict(list)
     sents: list[str] = []
+    seen_sents: set[str] = set()
     for line in wiki_path.read_text(encoding="utf-8", errors="ignore").splitlines():
-        if not line or line.startswith("#"):
+        if not line or line.startswith("#") or line.startswith("pageid\t"):
             continue
         cols = line.split("\t")
-        # Pick column with most Han characters
-        text = max(cols, key=lambda c: len(HAN_RE.findall(c))).strip()
+        if len(cols) == 3:
+            text = cols[2].strip()
+        else:
+            text = max(cols, key=lambda c: len(HAN_RE.findall(c))).strip()
         han_len = len(HAN_RE.findall(text))
-        if 6 <= han_len <= 64 and text not in sents:
+        if 6 <= han_len <= 64 and text not in seen_sents:
+            seen_sents.add(text)
             sents.append(text)
     # Match multi-char words using substring scan for lengths 2..6
     for sent in sents:
@@ -1665,7 +1947,7 @@ def build_kwic_index(words_set: set[str], wiki_path: Path) -> dict[str, list[str
                     if len(kwic[sub]) < 2:
                         kwic[sub].append(sent)
                         seen_in_sent.add(sub)
-    print(f"  [wiki] Indexed KWIC examples for {len(kwic):,} words from {len(sents):,} sentences.", flush=True)
+    print(f"  [wiki] Indexed KWIC examples for {len(kwic):,} words from {len(sents):,} sentences ({wiki_path.name}).", flush=True)
     return dict(kwic)
 
 
@@ -1760,12 +2042,23 @@ def main(argv: list[str] | None = None) -> None:
         if prons:
             hy_rt_words[w] = (prons, wt)
 
-    # 2. Load curated A-grade glossary + OpenHakka pan-dialect original glossary + Zenodo 24754884 (CC BY-SA 4.0)
-    glossary, synsets = load_curated_glossary(GLOSSARY_TSV)
-    pan_glossary, _ = load_curated_glossary(PANHAKKA_GLOSSARY_TSV)
+    # 2. Load OpenHakka-Glossary (unified CC BY 4.0 TSV split by `grade`) + Zenodo 24754884 + Tiengong (CC BY-SA 4.0)
+    glossary_path = _resolve_glossary_file()
+    if glossary_path is not None:
+        print(f"Loading OpenHakka-Glossary ({GLOSSARY_RELEASE_TAG}) from {glossary_path}...", flush=True)
+        unified_entries, unified_synsets = load_curated_glossary(glossary_path)
+        glossary, pan_glossary, synsets = split_glossary_by_grade(unified_entries, unified_synsets)
+    else:
+        glossary, synsets = load_curated_glossary(GLOSSARY_TSV)
+        pan_glossary, _ = load_curated_glossary(PANHAKKA_GLOSSARY_TSV)
     if pan_glossary:
-        print(f"Loaded OpenHakka pan-dialect original glossary: {len(pan_glossary):,} entries.", flush=True)
-    print(f"Loaded curated A-grade glossary: {len(glossary)} entries, {len(synsets)} synsets.", flush=True)
+        print(f"Loaded OpenHakka pan-dialect original glossary: {len(pan_glossary):,} headwords ({sum(len(v) for v in pan_glossary.values()):,} senses).", flush=True)
+    print(f"Loaded curated A-grade glossary: {len(glossary)} headwords ({sum(len(v) for v in glossary.values())} senses), {len(synsets)} synsets.", flush=True)
+    tiengong_words, tiengong_chars = load_tiengong_dict()
+    print(
+        f"Loaded Tiengong (CC BY-SA 4.0): {len(tiengong_words):,} multi-char words, {len(tiengong_chars):,} single chars.",
+        flush=True,
+    )
     zenodo_p = download_cached(
         "https://zenodo.org/api/records/24754884/files/%E6%A2%85%E6%83%A0%E5%AE%A2%E5%AE%B6%E8%A9%B1%E8%A9%9E%E8%A1%A8.csv/content",
         "zenodo_meihui_24754884.csv",
@@ -2089,6 +2382,7 @@ def main(argv: list[str] | None = None) -> None:
     review_candidates: list[dict[str, object]] = []
     grade_counts = Counter()
     variant_gloss_gains = Counter()
+    tiengong_word_matches = 0
 
     # Pre-index word -> compounds for char pages
     char_compounds: dict[str, list[tuple[int, str]]] = defaultdict(list)
@@ -2123,9 +2417,10 @@ def main(argv: list[str] | None = None) -> None:
 
         # Determine layered glosses non-destructively (keep original headword untouched; track variant link `via`)
         # Two-tier variant lookup: Hakka pairs (唔↔毋/冇↔無/佢↔渠/𠊎↔厓/涯) ONLY for Hakka-specific sources.
-        g_entry, g_via = lookup_with_variant(glossary, w, include_hakka=True)
-        p_entry, p_via = lookup_with_variant(pan_glossary, w, include_hakka=True)
+        g_entries, g_via = lookup_glossary_with_variant(glossary, w, include_hakka=True)
+        p_entries, p_via = lookup_glossary_with_variant(pan_glossary, w, include_hakka=True)
         z_entry, z_via = lookup_with_variant(zen_entries, w, include_hakka=True)
+        t_entry, t_via = lookup_with_variant(tiengong_words, w, include_hakka=True)
 
         zh_exact = zh_wikt.get(w)
         zh_hak: list[str] = list(zh_exact["hak"]) if (zh_exact and zh_exact["hak"]) else []  # type: ignore[arg-type]
@@ -2192,75 +2487,90 @@ def main(argv: list[str] | None = None) -> None:
         concept_id = ""
         grade = ""
 
-        if g_entry:
+        if g_entries:
             grade = "A"
-            zh_gloss = str(g_entry["zh"])
-            en_gloss = str(g_entry["en"])
-            for md_value in g_entry["md"]:  # type: ignore[union-attr]
-                _add_sourced_value(mandarin_values, str(md_value), SID_CORE_GLOSSARY)
-            en_keys.extend(g_entry["enKeys"])  # type: ignore[arg-type]
-            concept_id = str(g_entry["cid"])
-            if concept_id and concept_id in synsets:
-                for sibling in synsets[concept_id]:
-                    if sibling != w:
-                        _add_sourced_value(synonym_values, sibling, SID_CORE_GLOSSARY)
             if g_via:
                 variant_gloss_gains["glossary_A"] += 1
-            gloss_sources.append({
-                "grade": "A",
-                "src": "OpenHakka 詞義庫",
-                "license": "CC BY 4.0",
-                "sourceId": SID_CORE_GLOSSARY,
-                "zh": zh_gloss,
-                "en": en_gloss,
-                "pos": str(g_entry["pos"]),
-                "reg": str(g_entry["reg"]),
-                "note": str(g_entry["note"]),
-                **({"via": g_via} if g_via else {}),
-            })
-            if g_entry["exHak"]:
-                examples.append({
-                    "hak": str(g_entry["exHak"]),
-                    "zh": str(g_entry["exZh"]),
-                    "en": str(g_entry["exEn"]),
-                    "src": "OpenHakka",
+            for g_entry in g_entries:
+                g_zh = str(g_entry["zh"])
+                g_en = str(g_entry["en"])
+                if g_zh and not zh_gloss:
+                    zh_gloss = g_zh
+                if g_en and not en_gloss:
+                    en_gloss = g_en
+                for md_value in g_entry["md"]:  # type: ignore[union-attr]
+                    _add_sourced_value(mandarin_values, str(md_value), SID_CORE_GLOSSARY)
+                en_keys.extend(g_entry["enKeys"])  # type: ignore[arg-type]
+                cid_val = str(g_entry["cid"])
+                if cid_val:
+                    if not concept_id:
+                        concept_id = cid_val
+                    if cid_val in synsets:
+                        for sibling in synsets[cid_val]:
+                            if sibling != w:
+                                _add_sourced_value(synonym_values, sibling, SID_CORE_GLOSSARY)
+                gloss_sources.append({
+                    "grade": "A",
+                    "src": "OpenHakka 詞義庫",
+                    "license": "CC BY 4.0",
                     "sourceId": SID_CORE_GLOSSARY,
+                    "lang": "hak",
+                    "zh": g_zh,
+                    "en": g_en,
+                    "pos": str(g_entry["pos"]),
+                    "reg": str(g_entry["reg"]),
+                    "note": str(g_entry["note"]),
+                    **({"via": g_via} if g_via else {}),
                 })
+                if g_entry["exHak"] and len(examples) < 4:
+                    ex_obj = {
+                        "hak": str(g_entry["exHak"]),
+                        "zh": str(g_entry["exZh"]),
+                        "en": str(g_entry["exEn"]),
+                        "src": "OpenHakka",
+                        "sourceId": SID_CORE_GLOSSARY,
+                    }
+                    if ex_obj not in examples:
+                        examples.append(ex_obj)
 
-        if p_entry:
+        if p_entries:
             if not grade:
                 grade = "B"
-            p_zh = str(p_entry["zh"])
-            p_en = str(p_entry["en"])
-            if p_zh and not zh_gloss:
-                zh_gloss = p_zh
-            if p_en and not en_gloss:
-                en_gloss = p_en
-            for md_value in p_entry["md"]:  # type: ignore[union-attr]
-                _add_sourced_value(mandarin_values, str(md_value), SID_PAN_GLOSSARY)
-            en_keys.extend(p_entry["enKeys"])  # type: ignore[arg-type]
             if p_via:
                 variant_gloss_gains["openhakka_B"] += 1
-            gloss_sources.append({
-                "grade": "B",
-                "src": "OpenHakka 詞義庫",
-                "license": "CC BY 4.0",
-                "sourceId": SID_PAN_GLOSSARY,
-                "zh": p_zh,
-                "en": p_en,
-                "pos": str(p_entry["pos"]),
-                "reg": str(p_entry["reg"]),
-                "note": str(p_entry["note"]),
-                **({"via": p_via} if p_via else {}),
-            })
-            if p_entry["exHak"] and len(examples) < 4:
-                examples.append({
-                    "hak": str(p_entry["exHak"]),
-                    "zh": str(p_entry["exZh"]),
-                    "en": str(p_entry["exEn"]),
-                    "src": "OpenHakka",
+            for p_entry in p_entries:
+                p_zh = str(p_entry["zh"])
+                p_en = str(p_entry["en"])
+                if p_zh and not zh_gloss:
+                    zh_gloss = p_zh
+                if p_en and not en_gloss:
+                    en_gloss = p_en
+                for md_value in p_entry["md"]:  # type: ignore[union-attr]
+                    _add_sourced_value(mandarin_values, str(md_value), SID_PAN_GLOSSARY)
+                en_keys.extend(p_entry["enKeys"])  # type: ignore[arg-type]
+                gloss_sources.append({
+                    "grade": "B",
+                    "src": "OpenHakka 詞義庫",
+                    "license": "CC BY 4.0",
                     "sourceId": SID_PAN_GLOSSARY,
+                    "lang": "hak",
+                    "zh": p_zh,
+                    "en": p_en,
+                    "pos": str(p_entry["pos"]),
+                    "reg": str(p_entry["reg"]),
+                    "note": str(p_entry["note"]),
+                    **({"via": p_via} if p_via else {}),
                 })
+                if p_entry["exHak"] and len(examples) < 4:
+                    ex_obj = {
+                        "hak": str(p_entry["exHak"]),
+                        "zh": str(p_entry["exZh"]),
+                        "en": str(p_entry["exEn"]),
+                        "src": "OpenHakka",
+                        "sourceId": SID_PAN_GLOSSARY,
+                    }
+                    if ex_obj not in examples:
+                        examples.append(ex_obj)
 
         if z_entry:
             if not grade:
@@ -2290,6 +2600,30 @@ def main(argv: list[str] | None = None) -> None:
             for ex in (z_entry["ex"] or []):  # type: ignore[union-attr]
                 if len(examples) < 4:
                     examples.append({**ex, "sourceId": SID_SYNDICT})
+
+        if t_entry:
+            t_zh = str(t_entry["zh"])
+            if t_zh:
+                tiengong_word_matches += 1
+                if not grade:
+                    grade = "B"
+                if not zh_gloss:
+                    zh_gloss = t_zh
+                if t_via:
+                    variant_gloss_gains["tiengong_B"] += 1
+                gloss_sources.append({
+                    "grade": "B",
+                    "src": TIENGONG_SRC_LABEL,
+                    "license": "CC BY-SA 4.0",
+                    "sourceId": SID_TIENGONG,
+                    "zh": t_zh,
+                    **({"via": t_via} if t_via else {}),
+                })
+            for tex in (t_entry["ex"] or []):  # type: ignore[union-attr]
+                if len(examples) < 4:
+                    tex_obj = {"hak": str(tex), "src": TIENGONG_SRC_LABEL, "sourceId": SID_TIENGONG}
+                    if tex_obj not in examples:
+                        examples.append(tex_obj)
 
         if zh_hak:
             if not grade:
@@ -2495,6 +2829,7 @@ def main(argv: list[str] | None = None) -> None:
 
     # 8. Build core_chars.json
     core_chars_out: dict[str, dict[str, object]] = {}
+    tiengong_char_matches = 0
     all_chars = sorted(set(chars_data.keys()) | set(chars_meta.keys()))
     for ch in all_chars:
         if not HAN_RE.match(ch) and ch != "□":
@@ -2503,10 +2838,11 @@ def main(argv: list[str] | None = None) -> None:
         readings = dict(chars_data.get(ch, {}))
         if not readings and not meta.get("mc"):
             continue
-        g_entry = glossary.get(ch)
+        g_entries = glossary.get(ch, [])
         zh_entry = zh_wikt.get(ch)
         w_entry = wikt.get(ch)
         c_entry = cedict.get(ch)
+        tg_char = tiengong_chars.get(ch)
         rec: dict[str, object] = {}
         char_provenance: dict[str, object] = {}
         if meta.get("mc"):
@@ -2570,21 +2906,35 @@ def main(argv: list[str] | None = None) -> None:
         )
         if variant_forms:
             rec["v"] = variant_forms
-        if g_entry:
+        if g_entries:
+            g_first = g_entries[0]
             rec["g"] = "A"
-            rec["zh"] = g_entry["zh"]
-            rec["en"] = g_entry["en"]
-            if g_entry.get("pos"):
-                rec["pos"] = g_entry["pos"]
-            if g_entry.get("reg"):
-                rec["reg"] = g_entry["reg"]
-            if g_entry.get("exHak"):
+            rec["zh"] = g_first["zh"]
+            rec["en"] = g_first["en"]
+            if g_first.get("pos"):
+                rec["pos"] = g_first["pos"]
+            if g_first.get("reg"):
+                rec["reg"] = g_first["reg"]
+            if len(g_entries) > 1:
+                rec["gl"] = [
+                    {
+                        "sourceId": SID_CORE_GLOSSARY,
+                        "lang": "hak",
+                        "zh": str(ge["zh"]),
+                        **({"en": str(ge["en"])} if ge.get("en") else {}),
+                        **({"pos": str(ge["pos"])} if ge.get("pos") else {}),
+                        **({"reg": str(ge["reg"])} if ge.get("reg") else {}),
+                        **({"note": str(ge["note"])} if ge.get("note") else {}),
+                    }
+                    for ge in g_entries
+                ]
+            if g_first.get("exHak"):
                 ex_obj = {
                     k: v
                     for k, v in (
-                        ("hak", g_entry.get("exHak", "")),
-                        ("zh", g_entry.get("exZh", "")),
-                        ("en", g_entry.get("exEn", "")),
+                        ("hak", g_first.get("exHak", "")),
+                        ("zh", g_first.get("exZh", "")),
+                        ("en", g_first.get("exEn", "")),
                     )
                     if v
                 }
@@ -2596,15 +2946,24 @@ def main(argv: list[str] | None = None) -> None:
             if rec.get("ex"):
                 char_provenance["ex"] = SID_CORE_GLOSSARY
         else:
+            zh_source = ""
             if zh_entry and zh_entry["hak"]:
                 rec["g"] = "B"
                 rec["zh"] = "；".join(zh_entry["hak"][:2])[:70]  # type: ignore[index]
                 rec["zs"] = "維基詞典（客語）"
+                zh_source = SID_WIKT_ZH
+            elif tg_char and tg_char.get("zh"):
+                rec["g"] = "B"
+                rec["zh"] = str(tg_char["zh"])
+                rec["zs"] = TIENGONG_SRC_LABEL
+                zh_source = SID_TIENGONG
+                tiengong_char_matches += 1
             elif zh_entry and zh_entry["gen"]:
                 rec["zh"] = "；".join(zh_entry["gen"][:2])[:70]  # type: ignore[index]
                 rec["zs"] = "維基詞典（中文）"
-            if rec.get("zh"):
-                char_provenance["zh"] = SID_WIKT_ZH
+                zh_source = SID_WIKT_ZH
+            if rec.get("zh") and zh_source:
+                char_provenance["zh"] = zh_source
             en_source = ""
             if w_entry and w_entry["hak"]:
                 rec.setdefault("g", "B")
@@ -2837,8 +3196,8 @@ def main(argv: list[str] | None = None) -> None:
                 "w": hw,
                 "p": rec["p"],
                 "g": rec["g"],
-                "zh": glossary[hw]["zh"] if hw in glossary else first_zh,
-                "en": glossary[hw]["en"] if hw in glossary else first_en,
+                "zh": glossary[hw][0]["zh"] if hw in glossary else first_zh,
+                "en": glossary[hw][0]["en"] if hw in glossary else first_en,
             })
         if len(seo_words) >= 500:
             break
@@ -3032,8 +3391,10 @@ def main(argv: list[str] | None = None) -> None:
         "toHakkaRelease": TO_HAKKA_RELEASE_TAG,
         "charTablesRelease": CHAR_TABLES_RELEASE_TAG,
         "wordTablesRelease": WORD_TABLES_RELEASE_TAG,
+        "glossaryRelease": GLOSSARY_RELEASE_TAG,
         "histDictsRelease": HIST_DICTS_RELEASE_TAG,
         "histDictsVersions": {src_id: version for src_id, _rel, version in HIST_LEX_SOURCES},
+        "tiengongCommit": TIENGONG_COMMIT,
         "counts": {
             "words": len(words_readings),
             "searchHot": len(search_hot),
@@ -3056,6 +3417,9 @@ def main(argv: list[str] | None = None) -> None:
             "histLexWordMatches": hist_word_matches,
             "histLexCharMatches": hist_char_matches,
             "zenodoEntries": len(zen_entries),
+            "tiengongEntries": len(tiengong_words),
+            "tiengongWordMatches": tiengong_word_matches,
+            "tiengongCharMatches": tiengong_char_matches,
         },
         "dialects": [
             {

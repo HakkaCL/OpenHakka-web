@@ -29,6 +29,7 @@ export interface CitationReleases {
   toHakka?: string;
   charTables?: string;
   wordTables?: string;
+  glossary?: string;
   histDicts?: string;
   histDictsVersions?: Record<string, string>;
 }
@@ -76,6 +77,7 @@ const DEFAULT_CITATION_RELEASES: Required<CitationReleases> = {
   toHakka: "v0.2.1",
   charTables: "v1.0.1",
   wordTables: "v1.0.1",
+  glossary: "v0.1.0",
   histDicts: "snapshot-2027.01.01",
   histDictsVersions: {
     rey1926: "0.5.0",
@@ -181,6 +183,7 @@ function resolveCitationReleases(releases?: CitationReleases): Required<Citation
     toHakka: releases?.toHakka ?? DEFAULT_CITATION_RELEASES.toHakka,
     charTables: releases?.charTables ?? DEFAULT_CITATION_RELEASES.charTables,
     wordTables: releases?.wordTables ?? DEFAULT_CITATION_RELEASES.wordTables,
+    glossary: releases?.glossary ?? DEFAULT_CITATION_RELEASES.glossary,
     histDicts: releases?.histDicts ?? DEFAULT_CITATION_RELEASES.histDicts,
     histDictsVersions: {
       ...DEFAULT_CITATION_RELEASES.histDictsVersions,
@@ -302,6 +305,34 @@ function makeWordTablesDef(release: string): UpstreamSourceDef {
   };
 }
 
+function makeGlossaryDef(release: string): UpstreamSourceDef {
+  const version = stripVersionPrefix(release);
+  const shown = versionWithPrefix(release);
+  const title = "OpenHakka Glossary: Pan-Hakka Vernacular Glossary and Hakka–English Parallel Corpus";
+  const bibTitle = "OpenHakka Glossary: Pan-Hakka Vernacular Glossary and Hakka--English Parallel Corpus";
+  return {
+    id: "openhakka_glossary",
+    labelZhHant: `OpenHakka 詞義庫 ${shown}（OpenHakka Glossary）`,
+    labelZhHans: `OpenHakka 词义库 ${shown}（OpenHakka Glossary）`,
+    labelEn: `OpenHakka Glossary ${shown}`,
+    license: HAKKA_DATASET_LICENSE,
+    bibType: "misc",
+    bibFields: [
+      ["author", "{HakkaCL contributors}"],
+      ["title", bibTitle],
+      ["version", version],
+      ["year", "2027"],
+      ["url", "https://github.com/HakkaCL/OpenHakka-Glossary"],
+    ],
+    bibNote:
+      "CC BY 4.0; pan-Hakka vernacular definitions and 1:1 Hakka--English parallel corpus; editorial references are listed in NOTICE.md",
+    apa: `HakkaCL contributors. (2027). ${title} (Version ${version}) [Data set]. GitHub. https://github.com/HakkaCL/OpenHakka-Glossary`,
+    mla: `HakkaCL contributors. "${title}." Version ${version}, GitHub, 2027, https://github.com/HakkaCL/OpenHakka-Glossary.`,
+    lsa: `HakkaCL contributors. 2027. ${title} (Version ${version}). https://github.com/HakkaCL/OpenHakka-Glossary.`,
+    gbt7714: `HakkaCL Contributors. ${title} (Version ${version})[DS/OL]. GitHub, 2027. https://github.com/HakkaCL/OpenHakka-Glossary.`,
+  };
+}
+
 function makeCldfDef(release: string): UpstreamSourceDef {
   const version = stripVersionPrefix(release);
   const shown = versionWithPrefix(release);
@@ -370,7 +401,8 @@ function makeHistDictsDef(
 
 function mapRawSourceToKey(raw: string): string | null {
   const s = raw.trim();
-  if (!s || s === "OpenHakka 詞義庫" || s === "OpenHakka") return null;
+  if (!s) return null;
+  if (s === "OpenHakka 詞義庫" || s === "OpenHakka") return "openhakka_glossary";
   if (s.includes("梅惠客家話詞表") || s.toLowerCase().includes("zenodo")) {
     return "syndict2026meihui";
   }
@@ -378,6 +410,7 @@ function mapRawSourceToKey(raw: string): string | null {
   if (s.startsWith("Wiktionary")) return "wiktionary_en";
   if (s === "CC-CEDICT") return "cc_cedict";
   if (s.startsWith("客家語維基百科")) return "wikipedia_hak";
+  if (s.includes("徐兆泉") || s.includes("臺灣四縣腔‧海陸腔客語辭典")) return "hsu2009tiengong";
   return null;
 }
 
@@ -618,6 +651,29 @@ const UPSTREAM_SOURCE_DEFS: Record<string, UpstreamSourceDef> = {
     lsa: "Hakka Affairs Council (Taiwan). 2026. Hakka proficiency certification basic vocabulary (115年度客語能力認證基本詞彙). https://elearning.hakka.gov.tw/hakka/download-files.",
     gbt7714: "臺灣客家委員會. 115年度客語能力認證基本詞彙[DS/OL]. 2026. https://elearning.hakka.gov.tw/hakka/download-files.",
   },
+  hsu2009tiengong: {
+    id: "hsu2009tiengong",
+    labelZhHant: "臺灣四縣腔‧海陸腔客家話辭典（徐兆泉，2009）",
+    labelZhHans: "台湾四县腔‧海陆腔客家话辞典（徐兆泉，2009）",
+    labelEn: "Dictionary of Taiwan Sixian and Hailu Hakka (Hsu, 2009)",
+    license: "CC BY-SA 4.0",
+    bibType: "book",
+    bibFields: [
+      ["author", "Hsu, Chiu-Chuan (徐兆泉)"],
+      ["title", "臺灣四縣腔‧海陸腔客家話辭典 (Dictionary of Taiwan Sixian and Hailu Hakka)"],
+      ["year", "2009"],
+      ["publisher", "SMC Publishing (南天書局)"],
+      ["address", "Taipei"],
+      ["isbn", "978-957-638-715-9"],
+      ["url", "https://github.com/Taiwanese-Corpus/moedict-data-tiengong"],
+    ],
+    bibNote:
+      "Released under CC BY-SA 4.0 by the author on 2015-10-03 (12th Moedict Hackathon); digital conversion by Audrey Tang (CC0), commit 52a8160",
+    apa: "Hsu, C.-C. (徐兆泉). (2009). 臺灣四縣腔‧海陸腔客家話辭典 [Dictionary of Taiwan Sixian and Hailu Hakka]. SMC Publishing (南天書局). ISBN 978-957-638-715-9. (CC BY-SA 4.0 release via Taiwanese-Corpus/moedict-data-tiengong, commit 52a8160: https://github.com/Taiwanese-Corpus/moedict-data-tiengong)",
+    mla: "Hsu, Chiu-Chuan (徐兆泉). 臺灣四縣腔‧海陸腔客家話辭典 [Dictionary of Taiwan Sixian and Hailu Hakka]. SMC Publishing (南天書局), 2009. ISBN 978-957-638-715-9. CC BY-SA 4.0 via Taiwanese-Corpus/moedict-data-tiengong (commit 52a8160), https://github.com/Taiwanese-Corpus/moedict-data-tiengong.",
+    lsa: "Hsu, Chiu-Chuan (徐兆泉). 2009. 臺灣四縣腔‧海陸腔客家話辭典 [Dictionary of Taiwan Sixian and Hailu Hakka]. Taipei: SMC Publishing (南天書局). ISBN 978-957-638-715-9. (CC BY-SA 4.0 via https://github.com/Taiwanese-Corpus/moedict-data-tiengong, commit 52a8160).",
+    gbt7714: "徐兆泉. 臺灣四縣腔‧海陸腔客家話辭典[M]. 臺北: 南天書局, 2009. ISBN 978-957-638-715-9. (2015-10-03 以 CC BY-SA 4.0 釋出；數位轉換：唐鳳 CC0，Taiwanese-Corpus/moedict-data-tiengong commit 52a8160).",
+  },
 };
 
 function collectUpstreamDefs(
@@ -631,6 +687,7 @@ function collectUpstreamDefs(
     to_hakka: makeToHakkaDef(releases.toHakka),
     hakkacl_char_tables: makeCharTablesDef(releases.charTables),
     hakkacl_word_tables: makeWordTablesDef(releases.wordTables),
+    openhakka_glossary: makeGlossaryDef(releases.glossary),
     hakkacl_cldf: makeCldfDef(releases.cldf),
   };
   const push = (id: string | null) => {
@@ -644,7 +701,13 @@ function collectUpstreamDefs(
   if (sources.usesToHakka) push("to_hakka");
   if (sources.usesCharTables) push("hakkacl_char_tables");
   if (sources.usesWordTables) push("hakkacl_word_tables");
-  for (const sourceId of sources.provenanceSources ?? []) push(sourceId);
+  for (const sourceId of sources.provenanceSources ?? []) {
+    push(
+      sourceId === "openhakka_core_glossary" || sourceId === "openhakka_pan_glossary"
+        ? "openhakka_glossary"
+        : sourceId,
+    );
+  }
   for (const raw of sources.glossSources ?? []) {
     push(mapRawSourceToKey(raw));
   }
@@ -716,7 +779,6 @@ function formatOpenHakkaEntryItem(
   url: string,
   format: CitationFormat,
   upstreamDefs: UpstreamSourceDef[],
-  hasOwnGlossary: boolean,
   accessed: AccessDateParts,
 ): CitationItem {
   let text: string;
@@ -726,11 +788,6 @@ function formatOpenHakkaEntryItem(
   const attributionParts = [
     "OpenHakka website and original editorial compilation (excluding third-party content): CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
   ];
-  if (hasOwnGlossary) {
-    attributionParts.push(
-      "OpenHakka original glossary contributions: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
-    );
-  }
   if (upstreamDefs.length > 0) {
     attributionParts.push(
       `OpenHakka does not claim authorship of third-party definitions or other third-party material. This page contains material from: ${sourceSummary}. Third-party material and separately licensed verbatim sections retain their own licenses and are not covered by the OpenHakka license notices above`,
@@ -765,27 +822,12 @@ function formatOpenHakkaEntryItem(
   }
   return {
     id: key,
-    labelZhHant: hasOwnGlossary
-      ? "OpenHakka Dictionary — 網站、編纂與原創詞義庫"
-      : "OpenHakka Dictionary — 網站與編纂",
-    labelZhHans: hasOwnGlossary
-      ? "OpenHakka Dictionary — 网站、编纂与原创词义库"
-      : "OpenHakka Dictionary — 网站与编纂",
-    labelEn: hasOwnGlossary
-      ? "OpenHakka Dictionary — website, editorial compilation & original glossary"
-      : "OpenHakka Dictionary — website & editorial compilation",
-    license: hasOwnGlossary
-      ? "CC BY-SA 4.0 (compilation) · CC BY 4.0 (OpenHakka original glossary)"
-      : "CC BY-SA 4.0 (compilation)",
+    labelZhHant: "OpenHakka Dictionary — 網站與編纂",
+    labelZhHans: "OpenHakka Dictionary — 网站与编纂",
+    labelEn: "OpenHakka Dictionary — website & editorial compilation",
+    license: "CC BY-SA 4.0 (compilation)",
     text,
   };
-}
-
-function hasOpenHakkaOriginalGlossary(sources?: EntryCitationSources): boolean {
-  return (sources?.glossSources ?? []).some((source) => {
-    const trimmed = source.trim();
-    return trimmed === "OpenHakka 詞義庫" || trimmed === "OpenHakka";
-  });
 }
 
 export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFormat): CitationItem[] {
@@ -794,7 +836,6 @@ export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFor
   const releases = resolveCitationReleases(opts.releases);
   const url = `https://openhakka.com${opts.path.startsWith("/") ? opts.path : `/${opts.path}`}`;
   const upstreamDefs = opts.sources ? collectUpstreamDefs(opts.sources, releases) : [];
-  const hasOwnGlossary = hasOpenHakkaOriginalGlossary(opts.sources);
 
   if (opts.sources?.hasCoreRecord === false && upstreamDefs.length > 0) {
     return upstreamDefs.map((def) => formatUpstreamItem(def, format, accessed, url));
@@ -807,7 +848,6 @@ export function buildEntryCitations(opts: EntryCitationOpts, format: CitationFor
     url,
     format,
     upstreamDefs,
-    hasOwnGlossary,
     accessed,
   );
   return [primary, ...upstreamDefs.map((def) => formatUpstreamItem(def, format, accessed))];
@@ -843,7 +883,7 @@ export function buildSiteCitation(
         ["url", "https://openhakka.com"],
         ["urldate", accessed.iso],
       ],
-      "Code: MIT; OpenHakka original glossary: CC BY 4.0; compiled dataset: CC BY-SA 4.0; third-party definitions and isolated reference editions retain their own licenses",
+      "Code: MIT; compiled dataset: CC BY-SA 4.0; OpenHakka Glossary (HakkaCL/OpenHakka-Glossary): CC BY 4.0; third-party definitions and isolated reference editions retain their own licenses",
     );
   }
   if (format === "apa") {

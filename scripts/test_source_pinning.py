@@ -3,9 +3,11 @@ import unittest
 
 from build_dict_data import (
     CORE_DIALECTS,
+    GLOSSARY_RELEASE_TAG,
     HIST_DICTS_RELEASE_TAG,
     HIST_LEX_SOURCES,
     SOURCE_RELEASE_TAGS,
+    TIENGONG_COMMIT,
 )
 
 
@@ -36,6 +38,14 @@ class SourcePinningTest(unittest.TestCase):
             {src_id: version for src_id, _rel_path, version in HIST_LEX_SOURCES},
             {"rey1926": "0.5.0", "maciver1926": "0.4.0"},
         )
+
+    def test_tiengong_commit_is_pinned_sha(self):
+        self.assertRegex(TIENGONG_COMMIT, re.compile(r"^[0-9a-f]{7,40}$"))
+
+    def test_glossary_is_pinned_to_release_tag(self):
+        self.assertIn("glossary", SOURCE_RELEASE_TAGS)
+        self.assertRegex(GLOSSARY_RELEASE_TAG, re.compile(r"^v\d+\.\d+\.\d+$"))
+        self.assertEqual(SOURCE_RELEASE_TAGS["glossary"], GLOSSARY_RELEASE_TAG)
 
 
 if __name__ == "__main__":
