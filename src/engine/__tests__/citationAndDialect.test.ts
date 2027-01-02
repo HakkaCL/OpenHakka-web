@@ -73,18 +73,18 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       title: "落水",
       path: "/word/%E8%90%BD%E6%B0%B4",
       builtAt: "2027-01-02T00:00:00Z",
-      releases: { glossary: "v0.1.1" },
+      releases: { glossary: "v0.1.2" },
       sources: { hasCoreRecord: true, glossSources: ["OpenHakka 詞義庫"], exampleSources: ["OpenHakka"] },
     };
     for (const fmt of CITATION_FORMATS) {
       const items = buildEntryCitations(opts, fmt);
       expect(items.map((x) => x.id)).toEqual(["openhakka_gloss_test", "openhakka_glossary"]);
       expect(items[0].license).toBe("CC BY-SA 4.0 (compilation)");
-      expect(items[0].text).toContain("HakkaCL standalone datasets used on this page: OpenHakka Glossary v0.1.1 — CC BY 4.0");
+      expect(items[0].text).toContain("HakkaCL standalone datasets used on this page: OpenHakka Glossary v0.1.2 — CC BY 4.0");
       expect(items[0].text).not.toContain("third-party definitions");
       expect(items[1].license).toBe("CC BY 4.0");
       expect(items[1].text).toContain("https://github.com/HakkaCL/OpenHakka-Glossary");
-      expect(items[1].text).toMatch(fmt === "bibtex" ? /version = \{0\.1\.1\}/ : /Version 0\.1\.1/);
+      expect(items[1].text).toMatch(fmt === "bibtex" ? /version = \{0\.1\.2\}/ : /Version 0\.1\.2/);
     }
     const bib = buildEntryBibtex(opts);
     expect(bib).toContain("@misc{openhakka_glossary,");
@@ -97,7 +97,7 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
         title: "天光日",
         path: "/word/%E5%A4%A9%E5%85%89%E6%97%A5",
         builtAt: "2027-01-02T00:00:00Z",
-        releases: { glossary: "v0.1.1" },
+        releases: { glossary: "v0.1.2" },
         sources: {
           hasCoreRecord: true,
           glossSources: ["OpenHakka 詞義庫", "梅惠客家話詞表（薪典及貢獻者）"],
@@ -105,20 +105,20 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       },
       "apa",
     );
-    expect(mixed[0].text).toContain("HakkaCL standalone datasets used on this page: OpenHakka Glossary v0.1.1 — CC BY 4.0");
+    expect(mixed[0].text).toContain("HakkaCL standalone datasets used on this page: OpenHakka Glossary v0.1.2 — CC BY 4.0");
     expect(mixed[0].text).toContain("This page contains material from: Meizhou–Huizhou Hakka Wordlist (SynDict and contributors) — CC BY-SA 4.0");
     expect(mixed[0].text).not.toContain("This page contains material from: OpenHakka Glossary");
   });
 
   it("builds standalone OpenHakka Glossary citations separately from the website", () => {
     for (const fmt of CITATION_FORMATS) {
-      const text = buildGlossaryCitation(fmt, "v0.1.1");
+      const text = buildGlossaryCitation(fmt, "v0.1.2");
       expect(text).toContain("https://github.com/HakkaCL/OpenHakka-Glossary");
-      expect(text).toMatch(fmt === "bibtex" ? /version = \{0\.1\.1\}/ : /Version 0\.1\.1/);
+      expect(text).toMatch(fmt === "bibtex" ? /version = \{0\.1\.2\}/ : /Version 0\.1\.2/);
       expect(text).not.toContain("urldate");
       expect(text).not.toContain("openhakka.com");
     }
-    expect(buildGlossaryCitation("bibtex", "v0.1.1")).toContain("@misc{openhakka_glossary,");
+    expect(buildGlossaryCitation("bibtex", "v0.1.2")).toContain("@misc{openhakka_glossary,");
   });
 
   it("does not claim an OpenHakka glossary when glosses are all from upstream sources", () => {
