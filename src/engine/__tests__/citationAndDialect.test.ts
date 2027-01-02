@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildEntryBibtex,
   buildEntryCitations,
+  buildGlossaryCitation,
   buildSiteCitation,
   CITATION_FORMATS,
   type EntryCitationOpts,
@@ -66,7 +67,7 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
     );
   });
 
-  it("emits a dedicated OpenHakka Glossary citation across all 5 formats", () => {
+  it("emits a dedicated OpenHakka Glossary citation and separates HakkaCL datasets from third-party text", () => {
     const opts = {
       key: "openhakka_gloss_test",
       title: "落水",
@@ -79,6 +80,8 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
       const items = buildEntryCitations(opts, fmt);
       expect(items.map((x) => x.id)).toEqual(["openhakka_gloss_test", "openhakka_glossary"]);
       expect(items[0].license).toBe("CC BY-SA 4.0 (compilation)");
+      expect(items[0].text).toContain("HakkaCL standalone datasets used on this page: OpenHakka Glossary v0.1.0 — CC BY 4.0");
+      expect(items[0].text).not.toContain("third-party definitions");
       expect(items[1].license).toBe("CC BY 4.0");
       expect(items[1].text).toContain("https://github.com/HakkaCL/OpenHakka-Glossary");
       expect(items[1].text).toMatch(fmt === "bibtex" ? /version = \{0\.1\.0\}/ : /Version 0\.1\.0/);
@@ -86,6 +89,36 @@ describe("buildEntryCitations & buildEntryBibtex", () => {
     const bib = buildEntryBibtex(opts);
     expect(bib).toContain("@misc{openhakka_glossary,");
     expect(bib).toContain("OpenHakka Glossary: Pan-Hakka Vernacular Glossary and Hakka--English Parallel Corpus");
+
+    // Mixed entry: HakkaCL dataset and third-party source stay cleanly separated in primary note.
+    const mixed = buildEntryCitations(
+      {
+        key: "openhakka_mixed_test",
+        title: "天光日",
+        path: "/word/%E5%A4%A9%E5%85%89%E6%97%A5",
+        builtAt: "2027-01-02T00:00:00Z",
+        releases: { glossary: "v0.1.0" },
+        sources: {
+          hasCoreRecord: true,
+          glossSources: ["OpenHakka 詞義庫", "梅惠客家話詞表（薪典及貢獻者）"],
+        },
+      },
+      "apa",
+    );
+    expect(mixed[0].text).toContain("HakkaCL standalone datasets used on this page: OpenHakka Glossary v0.1.0 — CC BY 4.0");
+    expect(mixed[0].text).toContain("This page contains material from: Meizhou–Huizhou Hakka Wordlist (SynDict and contributors) — CC BY-SA 4.0");
+    expect(mixed[0].text).not.toContain("This page contains material from: OpenHakka Glossary");
+  });
+
+  it("builds standalone OpenHakka Glossary citations separately from the website", () => {
+    for (const fmt of CITATION_FORMATS) {
+      const text = buildGlossaryCitation(fmt, "v0.1.0");
+      expect(text).toContain("https://github.com/HakkaCL/OpenHakka-Glossary");
+      expect(text).toMatch(fmt === "bibtex" ? /version = \{0\.1\.0\}/ : /Version 0\.1\.0/);
+      expect(text).not.toContain("urldate");
+      expect(text).not.toContain("openhakka.com");
+    }
+    expect(buildGlossaryCitation("bibtex", "v0.1.0")).toContain("@misc{openhakka_glossary,");
   });
 
   it("does not claim an OpenHakka glossary when glosses are all from upstream sources", () => {

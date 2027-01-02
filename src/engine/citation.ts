@@ -772,6 +772,15 @@ function formatUpstreamItem(
   };
 }
 
+const HAKKACL_DATASET_IDS = new Set([
+  "openhakka_glossary",
+  "to_hakka",
+  "hakkacl_char_tables",
+  "hakkacl_word_tables",
+  "hakkacl_cldf",
+  "hakkacl_hist_dicts",
+]);
+
 function formatOpenHakkaEntryItem(
   key: string,
   title: string,
@@ -782,15 +791,21 @@ function formatOpenHakkaEntryItem(
   accessed: AccessDateParts,
 ): CitationItem {
   let text: string;
-  const sourceSummary = upstreamDefs
-    .map((def) => `${def.labelEn.replace(/&/g, "and")} — ${def.license}`)
-    .join("; ");
+  const hakkaclDefs = upstreamDefs.filter((def) => HAKKACL_DATASET_IDS.has(def.id));
+  const thirdPartyDefs = upstreamDefs.filter((def) => !HAKKACL_DATASET_IDS.has(def.id));
+  const summarize = (defs: UpstreamSourceDef[]) =>
+    defs.map((def) => `${def.labelEn.replace(/&/g, "and")} — ${def.license}`).join("; ");
   const attributionParts = [
     "OpenHakka website and original editorial compilation (excluding third-party content): CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
   ];
-  if (upstreamDefs.length > 0) {
+  if (hakkaclDefs.length > 0) {
     attributionParts.push(
-      `OpenHakka does not claim authorship of third-party definitions or other third-party material. This page contains material from: ${sourceSummary}. Third-party material and separately licensed verbatim sections retain their own licenses and are not covered by the OpenHakka license notices above`,
+      `HakkaCL standalone datasets used on this page: ${summarize(hakkaclDefs)}`,
+    );
+  }
+  if (thirdPartyDefs.length > 0) {
+    attributionParts.push(
+      `OpenHakka does not claim authorship of third-party definitions or other third-party material. This page contains material from: ${summarize(thirdPartyDefs)}. Third-party material and separately licensed verbatim sections retain their own licenses and are not covered by the OpenHakka license notices above`,
     );
   }
   const note = `${attributionParts.join("; ")}. Full attribution: https://openhakka.com/about#sources.`;
@@ -863,6 +878,13 @@ export function buildEntryBibtex(opts: EntryCitationOpts): string {
   return formatEntryCitationText(opts, "bibtex");
 }
 
+export function buildGlossaryCitation(
+  format: CitationFormat,
+  release: string = DEFAULT_CITATION_RELEASES.glossary,
+): string {
+  return formatUpstreamItem(makeGlossaryDef(release), format, formatAccessDate()).text;
+}
+
 export function buildSiteCitation(
   format: CitationFormat,
   version: string,
@@ -883,7 +905,7 @@ export function buildSiteCitation(
         ["url", "https://openhakka.com"],
         ["urldate", accessed.iso],
       ],
-      "Code: MIT; compiled dataset: CC BY-SA 4.0; OpenHakka Glossary (HakkaCL/OpenHakka-Glossary): CC BY 4.0; third-party definitions and isolated reference editions retain their own licenses",
+      "Code: MIT; compiled website dataset: CC BY-SA 4.0; standalone OpenHakka Glossary (HakkaCL/OpenHakka-Glossary) is cited separately under CC BY 4.0; third-party definitions and isolated reference editions retain their own licenses",
     );
   }
   if (format === "apa") {

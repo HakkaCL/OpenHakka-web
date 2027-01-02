@@ -3,6 +3,7 @@ import { ArrowRight, Check, Copy, Download, ExternalLink } from "lucide-react";
 import type { Manifest } from "../types";
 import { useAnnounce } from "../engine/a11y";
 import {
+  buildGlossaryCitation,
   buildSiteCitation,
   CITATION_FORMATS,
   type CitationFormat,
@@ -31,7 +32,8 @@ export function AboutPage({ manifest, navigate }: Props) {
   const { t, locale } = useI18n();
   const announce = useAnnounce();
   const [citeFormat, setCiteFormat] = useState<CitationFormat>("apa");
-  const [copyStatus, setCopyStatus] = useState<"idle" | "ok" | "err">("idle");
+  const [copiedTarget, setCopiedTarget] = useState<"site" | "glossary" | null>(null);
+  const [failedTarget, setFailedTarget] = useState<"site" | "glossary" | null>(null);
 
   const l = (zhHant: string, zhHans: string, en: string) =>
     locale === "en" ? en : locale === "zh-Hans" ? zhHans : zhHant;
@@ -115,38 +117,53 @@ export function AboutPage({ manifest, navigate }: Props) {
     },
   ];
 
-  const activeCitation = buildSiteCitation(citeFormat, manifest.version, manifest.builtAt);
+  const glossaryVersion = manifest.glossaryRelease || "v0.1.0";
+  const activeSiteCitation = buildSiteCitation(citeFormat, manifest.version, manifest.builtAt);
+  const activeGlossaryCitation = buildGlossaryCitation(citeFormat, glossaryVersion);
 
-  const copyCitation = async () => {
-    setCopyStatus("idle");
-    const ok = await copyToClipboard(activeCitation);
+  const copyCitation = async (target: "site" | "glossary", text: string) => {
+    setFailedTarget(null);
+    const ok = await copyToClipboard(text);
     if (ok) {
-      setCopyStatus("ok");
+      setCopiedTarget(target);
       announce(t.copied);
       window.setTimeout(() => {
-        setCopyStatus((cur) => (cur === "ok" ? "idle" : cur));
+        setCopiedTarget((cur) => (cur === target ? null : cur));
       }, 2200);
     } else {
-      setCopyStatus("err");
+      setFailedTarget(target);
       announce(t.copyFailed);
       window.setTimeout(() => {
-        setCopyStatus((cur) => (cur === "err" ? "idle" : cur));
+        setFailedTarget((cur) => (cur === target ? null : cur));
       }, 3200);
     }
   };
 
-  const downloadSiteBib = () => {
-    const bib = buildSiteCitation("bibtex", manifest.version, manifest.builtAt);
-    const year = (manifest.builtAt || "2026").slice(0, 4);
+  const downloadBib = (filename: string, bib: string) => {
     const blob = new Blob([bib + "\n"], { type: "application/x-bibtex;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `openhakka${year}.bib`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const downloadSiteBib = () => {
+    const year = (manifest.builtAt || "2026").slice(0, 4);
+    downloadBib(
+      `openhakka${year}.bib`,
+      buildSiteCitation("bibtex", manifest.version, manifest.builtAt),
+    );
+  };
+
+  const downloadGlossaryBib = () => {
+    downloadBib(
+      `openhakka-glossary-${glossaryVersion}.bib`,
+      buildGlossaryCitation("bibtex", glossaryVersion),
+    );
   };
 
   const tocItems = [
@@ -597,13 +614,13 @@ export function AboutPage({ manifest, navigate }: Props) {
             </h2>
             <p className="text-[15px] leading-relaxed text-ink-secondary">
               {l(
-                "在文章、報告或教材中引用整個平台時，可於下方切換引用格式；各詞條／單字頁的「引用」按鈕亦會依該頁實際收錄來源動態生成 APA、MLA、LSA、GB/T 7714 與 BibTeX 引用（若只使用詞義庫或客英平行語料，也可獨立引用 HakkaCL/OpenHakka-Glossary v0.1.0）：",
-                "在文章、报告或教材中引用整个平台时，可于下方切换引用格式；各词条／单字页的「引用」按钮亦会依该页实际收录来源动态生成 APA、MLA、LSA、GB/T 7714 与 BibTeX 引用（若只使用词义库或客英平行语料，也可独立引用 HakkaCL/OpenHakka-Glossary v0.1.0）：",
-                "Use the format switcher below when citing the OpenHakka platform as a whole. On individual word or character pages, the “Cite” button dynamically generates APA, MLA, LSA, GB/T 7714, and BibTeX citations for the exact sources shown (if you only use the glossary or Hakka–English parallel corpus, cite HakkaCL/OpenHakka-Glossary v0.1.0 directly):",
+                "詞典網站與獨立詞義庫分別授權、分別引用：下方可一次切換 APA、MLA、LSA、GB/T 7714 與 BibTeX 格式，各自複製或下載 .bib；個別詞條／單字頁的「引用」按鈕則會依該頁實際收錄來源動態列出完整引用。",
+                "词典网站与独立词义库分别授权、分别引用：下方可一次切换 APA、MLA、LSA、GB/T 7714 与 BibTeX 格式，各自复制或下载 .bib；个别词条／单字页的「引用」按钮则会依该页实际收录来源动态列出完整引用。",
+                "The dictionary website and the standalone glossary are licensed and cited separately. Switch between APA, MLA, LSA, GB/T 7714, and BibTeX below to copy or download each .bib file; on individual entry pages, the “Cite” button dynamically lists the exact sources shown.",
               )}
             </p>
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-border">
+            <div className="space-y-4">
+              <div className="border-b border-paper-border">
                 <div
                   role="tablist"
                   aria-label={l("引用格式", "引用格式", "Citation format")}
@@ -619,7 +636,8 @@ export function AboutPage({ manifest, navigate }: Props) {
                         aria-selected={active}
                         onClick={() => {
                           setCiteFormat(fmt);
-                          setCopyStatus("idle");
+                          setCopiedTarget(null);
+                          setFailedTarget(null);
                         }}
                         className={underlineTabClass(active, "bar", active)}
                       >
@@ -628,45 +646,99 @@ export function AboutPage({ manifest, navigate }: Props) {
                     );
                   })}
                 </div>
-                <div className="flex items-center gap-2 pb-1">
-                  {copyStatus === "err" && (
-                    <span role="alert" className="text-[11px] text-seal">{t.copyFailed}</span>
-                  )}
-                  {citeFormat === "bibtex" && (
-                    <button
-                      type="button"
-                      onClick={downloadSiteBib}
-                      className={`${btnClass("subtle", "sm")} font-normal`}
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      {l("下載 .bib", "下载 .bib", "Download .bib")}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void copyCitation()}
-                    className={`${btnClass("subtle", "sm")} font-normal`}
-                  >
-                    {copyStatus === "ok" ? (
-                      <Check className="h-3.5 w-3.5 text-malachite" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    {copyStatus === "ok"
-                      ? t.copied
-                      : l(`複製 ${SITE_CITE_LABELS[citeFormat]}`, `复制 ${SITE_CITE_LABELS[citeFormat]}`, `Copy ${SITE_CITE_LABELS[citeFormat]}`)}
-                  </button>
-                </div>
               </div>
-              {citeFormat === "bibtex" ? (
-                <pre className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-paper-warm p-3.5 font-mono text-xs leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
-                  <code>{activeCitation}</code>
-                </pre>
-              ) : (
-                <p className="min-w-0 break-words rounded-lg bg-paper-warm p-3.5 text-[13px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
-                  {activeCitation}
-                </p>
-              )}
+
+              {(
+                [
+                  {
+                    target: "site" as const,
+                    title: l(
+                      "OpenHakka 詞典網站（openhakka.com）",
+                      "OpenHakka 词典网站（openhakka.com）",
+                      "OpenHakka Dictionary website (openhakka.com)",
+                    ),
+                    meta: `v${manifest.version} · CC BY-SA 4.0`,
+                    text: activeSiteCitation,
+                    onDownload: downloadSiteBib,
+                  },
+                  {
+                    target: "glossary" as const,
+                    title: l(
+                      "OpenHakka 詞義庫與客英平行語料（OpenHakka-Glossary）",
+                      "OpenHakka 词义库与客英平行语料（OpenHakka-Glossary）",
+                      "OpenHakka Glossary & parallel corpus (OpenHakka-Glossary)",
+                    ),
+                    meta: `${glossaryVersion} · CC BY 4.0`,
+                    href: "https://github.com/HakkaCL/OpenHakka-Glossary",
+                    text: activeGlossaryCitation,
+                    onDownload: downloadGlossaryBib,
+                  },
+                ]
+              ).map((card) => (
+                <div
+                  key={card.target}
+                  className="min-w-0 space-y-2.5 rounded-lg border border-paper-border bg-paper p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        {card.href ? (
+                          <a
+                            href={card.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-sm font-medium text-ink transition-colors hover:text-seal"
+                          >
+                            <span>{card.title}</span>
+                            <ExternalLink className="h-3 w-3 text-ink-muted" />
+                          </a>
+                        ) : (
+                          <h3 className="text-sm font-medium text-ink">{card.title}</h3>
+                        )}
+                        <span className="font-mono text-[11px] text-ink-muted">{card.meta}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {failedTarget === card.target && (
+                        <span role="alert" className="text-[11px] text-seal">{t.copyFailed}</span>
+                      )}
+                      {citeFormat === "bibtex" && (
+                        <button
+                          type="button"
+                          onClick={card.onDownload}
+                          className={`${btnClass("subtle", "sm")} font-normal`}
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          {l("下載 .bib", "下载 .bib", "Download .bib")}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void copyCitation(card.target, card.text)}
+                        className={`${btnClass("subtle", "sm")} font-normal`}
+                      >
+                        {copiedTarget === card.target ? (
+                          <Check className="h-3.5 w-3.5 text-malachite" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {copiedTarget === card.target
+                          ? t.copied
+                          : l(`複製 ${SITE_CITE_LABELS[citeFormat]}`, `复制 ${SITE_CITE_LABELS[citeFormat]}`, `Copy ${SITE_CITE_LABELS[citeFormat]}`)}
+                      </button>
+                    </div>
+                  </div>
+                  {citeFormat === "bibtex" ? (
+                    <pre className="min-w-0 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper-warm p-3 font-mono text-xs leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
+                      <code>{card.text}</code>
+                    </pre>
+                  ) : (
+                    <p className="min-w-0 break-words rounded bg-paper-warm p-3 text-[13px] leading-relaxed text-ink select-all [overflow-wrap:anywhere]">
+                      {card.text}
+                    </p>
+                  )}
+                </div>
+              ))}
             </div>
           </section>
 
