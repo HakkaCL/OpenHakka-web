@@ -15,7 +15,7 @@ Data sources (all openly licensed — zero copyrighted modern dictionary glosses
   Meizhou–Huizhou Hakka senses, Mandarin equivalents, synsets & examples (Grade B)
 - HakkaCL/Hakka-CLDF `MC_Readings` (CC0 1.0 upstream): complete 廣韻 positions
   and 反切 per character, compiled from nk2028/tshet-uinh-data
-- HakkaCL/OpenHakka-Glossary v0.1.2 (`data/glossary.tsv`, CC BY 4.0): Pan-Hakka vernacular A/B-grade entries, synsets & 1:1 Hakka–English parallel examples
+- HakkaCL/OpenHakka-Glossary v0.1.3 (`data/glossary.tsv`, CC BY 4.0): Pan-Hakka vernacular A/B-grade entries, synsets & 1:1 Hakka–English parallel examples
 - Hakka Wikipedia eval sentences (CC BY-SA 4.0, optional local source): KWIC examples
 
 Outputs go to `public/data/` (gitignored) and `data/review/blank_panhakka_queue.tsv`.
@@ -107,7 +107,7 @@ CLDF_RELEASE_TAG = "v0.1.5"
 TO_HAKKA_RELEASE_TAG = "v0.2.1"
 CHAR_TABLES_RELEASE_TAG = "v1.0.1"
 WORD_TABLES_RELEASE_TAG = "v1.0.1"
-GLOSSARY_RELEASE_TAG = "v0.1.2"
+GLOSSARY_RELEASE_TAG = "v0.1.3"
 # Hakka-Historical-Dicts publishes date snapshots; this snapshot contains
 # rey1926 v0.5.0 and maciver1926 v0.4.0.
 HIST_DICTS_RELEASE_TAG = "snapshot-2027.01.01"
