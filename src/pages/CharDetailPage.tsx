@@ -1213,28 +1213,44 @@ export function CharDetailPage(props: Props) {
 
           {secondaryGlosses.length > 0 && (
             <div className="border-t border-paper-border/60 pt-3">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex items-baseline gap-2 text-xs text-ink-secondary">
                 <button
                   type="button"
+                  aria-expanded={showSecondary}
                   onClick={() => setShowSecondary((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-xs text-ink-muted transition-colors hover:text-seal"
+                  className="inline-flex flex-wrap items-baseline text-left transition-colors hover:text-seal"
                 >
-                  {showSecondary ? (
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  )}
-                  <span>{t.otherRefsLabel(secondaryGlosses.length)}</span>
+                  <span className="font-medium">
+                    {l("更多辭書參考", "更多辞书参考", "More references")}
+                  </span>
+                  <span className="ml-2 font-normal text-ink-muted">
+                    ·{" "}
+                    {l(
+                      `${secondaryGlosses.length} 條`,
+                      `${secondaryGlosses.length} 条`,
+                      `${secondaryGlosses.length} ${secondaryGlosses.length === 1 ? "entry" : "entries"}`,
+                    )}
+                  </span>
                 </button>
                 <SourceInfoButton
                   sources={secondaryGlossSources}
                   context={l("釋義", "释义", "Gloss")}
                   onOpen={setSourceInfo}
                 />
+                <button
+                  type="button"
+                  aria-expanded={showSecondary}
+                  onClick={() => setShowSecondary((v) => !v)}
+                  className="ml-auto flex-1 cursor-pointer text-right text-[11px] text-ink-muted transition-colors hover:text-seal"
+                >
+                  {showSecondary
+                    ? l("收合 ▾", "收起 ▾", "Collapse ▾")
+                    : l("展開 ▸", "展开 ▸", "Expand ▸")}
+                </button>
               </div>
 
               {showSecondary && (
-                <div className="mt-3 space-y-3 pl-5 text-sm">
+                <div className="mt-3 space-y-3 text-sm">
                   {secondaryGlosses.map((gl, idx) => {
                     const secAttr = resolveSourceAttribution(gl.src, locale, props.char);
                     return (
