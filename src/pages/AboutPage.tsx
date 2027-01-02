@@ -117,7 +117,7 @@ export function AboutPage({ manifest, navigate }: Props) {
     },
   ];
 
-  const glossaryVersion = manifest.glossaryRelease || "v0.1.3";
+  const glossaryVersion = manifest.glossaryRelease || "v0.1.4";
   const activeSiteCitation = buildSiteCitation(citeFormat, manifest.version, manifest.builtAt);
   const activeGlossaryCitation = buildGlossaryCitation(citeFormat, glossaryVersion);
 
