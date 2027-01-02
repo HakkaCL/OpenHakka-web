@@ -503,15 +503,29 @@ export function CharDetailPage(props: Props) {
         const isHakkaZh =
           zhSrc === "維基詞典（客語）" ||
           zhSrc === "臺灣四縣腔‧海陸腔客語辭典（徐兆泉）";
-        items.push({
-          grade: isHakkaZh ? "B" : "C",
-          src: zhSrc,
-          license: "CC BY-SA 4.0",
-          sourceId: zhSource,
-          zh: rec.zh,
-          pos: rec.pos,
-          reg: rec.reg,
-        });
+        if (rec.gl && rec.gl.length > 0) {
+          for (const item of rec.gl) {
+            items.push({
+              grade: isHakkaZh ? "B" : "C",
+              src: zhSrc,
+              license: "CC BY-SA 4.0",
+              sourceId: item.sourceId ?? zhSource,
+              zh: item.zh,
+              pos: item.pos ?? rec.pos,
+              reg: item.reg ?? rec.reg,
+            });
+          }
+        } else {
+          items.push({
+            grade: isHakkaZh ? "B" : "C",
+            src: zhSrc,
+            license: "CC BY-SA 4.0",
+            sourceId: zhSource,
+            zh: rec.zh,
+            pos: rec.pos,
+            reg: rec.reg,
+          });
+        }
       }
       if (rec.en) {
         items.push({

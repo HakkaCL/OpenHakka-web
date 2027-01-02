@@ -54,8 +54,9 @@ class TiengongParserTests(unittest.TestCase):
         )
         words, chars = parse_tiengong_html(sample_html, "四縣")
         self.assertIn("丫", chars)
-        self.assertIn("①分叉如「ㄚ」形。", str(chars["丫"]["zh"]))
-        self.assertIn("②手指縫", str(chars["丫"]["zh"]))
+        self.assertEqual(chars["丫"]["senses"], ["分叉如「ㄚ」形。", "手指縫，用於四縣腔。"])
+        self.assertNotIn("①", str(chars["丫"]["zh"]))
+        self.assertNotIn("②", str(chars["丫"]["zh"]))
         self.assertIn("唔使", words)
         self.assertEqual(words["唔使"]["zh"], "𠊎無愛。")
         self.assertEqual(words["唔使"]["ex"], ["𠊎摎佢共下去。"])
@@ -65,7 +66,46 @@ class TiengongParserTests(unittest.TestCase):
         self.assertIn("壞例句", words)
         self.assertEqual(words["壞例句"]["zh"], "乾淨釋義。")
         self.assertEqual(words["壞例句"]["ex"], [])
+        self.assertEqual(words["河背"]["senses"], ["對岸。", "小地名。"])
         self.assertEqual(words["河背"]["ex"], ["佇河背釣魚。"])
+
+    def test_splits_circled_numerals_and_recovers_truncated_senses(self):
+        sample_html = (
+            "<p>han4 ki2 限期＝\ue897限定日期。\ue738時間恁及，無限期做完成。"
+            "\ue898限定的日期。\ue738做亟兜仔，限期就會到哩。</p>"
+        )
+        words, _ = parse_tiengong_html(sample_html, "四縣")
+        self.assertIn("限期", words)
+        self.assertEqual(words["限期"]["senses"], ["限定日期。", "限定的日期。"])
+        self.assertEqual(
+            words["限期"]["ex"],
+            ["時間恁及，無限期做完成。", "做亟兜仔，限期就會到哩。"],
+        )
+        for s in words["限期"]["senses"]:  # type: ignore[union-attr]
+            self.assertNotRegex(str(s), r"[①②③④⑤⑥⑦⑧⑨⑩]")
+
+    def test_keeps_preamble_and_deduplicates_romanized_variants(self):
+        html_s = (
+            "<p>hag4 ngi1 客語＝又作「客話、客喂」。\ue897「客人」所說的語言。\ue898客家話。</p>"
+            "<p>song1 cung1 傷重＝源自福佬語，又作「傷當(sóng dong)，意為\ue897嚴重。</p>"
+        )
+        html_h = (
+            "<p>shong1 chung1 傷重＝源自福佬語，又作「傷當(shòng dong)，意為\ue897嚴重。</p>"
+        )
+        w_s, _ = parse_tiengong_html(html_s, "四縣")
+        w_h, _ = parse_tiengong_html(html_h, "海陸")
+        self.assertEqual(
+            w_s["客語"]["senses"],
+            ["又作「客話、客喂」。「客人」所說的語言。", "客家話。"],
+        )
+        self.assertEqual(
+            w_s["傷重"]["senses"],
+            ["源自福佬語，又作「傷當(sóng dong)，意為嚴重。"],
+        )
+        from build_dict_data import _merge_tiengong_senses
+
+        _merge_tiengong_senses(w_s["傷重"], w_h["傷重"], 160)
+        self.assertEqual(len(w_s["傷重"]["senses"]), 1)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

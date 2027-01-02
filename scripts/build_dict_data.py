@@ -1311,6 +1311,96 @@ def _resolve_tiengong_file(filename: str) -> Path | None:
         return None
 
 
+_TIENGONG_SENSE_SPLIT_RE = re.compile(r"[①②③④⑤⑥⑦⑧⑨⑩]")
+_TIENGONG_DEDUPE_PAREN_RE = re.compile(r"（[^）]*）|\([^)]*\)")
+_TIENGONG_DEDUPE_PUNCT_RE = re.compile(r"[\s，。、；：！？「」『』“”‘’\"'·…—\-]+")
+
+
+def _tiengong_sense_key(text: str) -> str:
+    s = _TIENGONG_DEDUPE_PAREN_RE.sub("", text)
+    return _TIENGONG_DEDUPE_PUNCT_RE.sub("", s)
+
+
+def _clean_tiengong_gloss(raw: str) -> str:
+    s = re.sub(r"\s+", " ", raw).strip()
+    return re.sub(r"(?:又|再|參見)\s*$", "", s).strip()
+
+
+def _parse_tiengong_examples(segments: list[str], ex_list: list[str]) -> None:
+    for seg in segments:
+        if len(ex_list) >= 2:
+            break
+        cleaned_ex = _TIENGONG_SENSE_SPLIT_RE.split(seg, 1)[0]
+        cleaned_ex = re.sub(r"\s*[又再]\s*$", "", cleaned_ex).strip()
+        cleaned_ex = re.sub(r"\s+", "", cleaned_ex)
+        if (
+            cleaned_ex
+            and 4 <= len(cleaned_ex) <= 80
+            and not _TIENGONG_PUA_RE.search(cleaned_ex)
+            and cleaned_ex not in ex_list
+        ):
+            ex_list.append(cleaned_ex)
+
+
+def _parse_tiengong_rhs(rhs: str) -> tuple[list[str], list[str]]:
+    """Split a Tiengong dictionary entry RHS into clean senses and examples."""
+    senses: list[str] = []
+    seen_keys: set[str] = set()
+    ex_list: list[str] = []
+
+    if _TIENGONG_SENSE_SPLIT_RE.search(rhs):
+        chunks = _TIENGONG_SENSE_SPLIT_RE.split(rhs)
+        preamble = _clean_tiengong_gloss(chunks[0].split("【例】", 1)[0])
+        if _TIENGONG_PUA_RE.search(preamble):
+            preamble = ""
+        preamble_used = False
+        for seg in chunks[1:]:
+            seg_parts = seg.split("【例】")
+            g_part = _clean_tiengong_gloss(seg_parts[0])
+            if g_part and not _TIENGONG_PUA_RE.search(g_part):
+                if preamble and not preamble_used:
+                    sep = "" if preamble[-1] in "。：，為" else " "
+                    g_part = f"{preamble}{sep}{g_part}"
+                    preamble_used = True
+                if len(g_part) > 160:
+                    g_part = g_part[:157].rstrip() + "…"
+                k = _tiengong_sense_key(g_part)
+                if k and k not in seen_keys and len(senses) < 6:
+                    seen_keys.add(k)
+                    senses.append(g_part)
+            if len(ex_list) < 2 and len(seg_parts) > 1:
+                _parse_tiengong_examples(seg_parts[1:], ex_list)
+    else:
+        parts = rhs.split("【例】")
+        g_part = _clean_tiengong_gloss(parts[0])
+        if g_part and not _TIENGONG_PUA_RE.search(g_part):
+            if len(g_part) > 160:
+                g_part = g_part[:157].rstrip() + "…"
+            senses.append(g_part)
+            if len(parts) > 1:
+                _parse_tiengong_examples(parts[1:], ex_list)
+
+    return senses, ex_list
+
+
+def _merge_tiengong_senses(
+    prev: dict[str, object],
+    rec: dict[str, object],
+    max_len: int,
+) -> None:
+    prev_senses: list[str] = prev.setdefault("senses", [])  # type: ignore[assignment]
+    seen = {_tiengong_sense_key(s) for s in prev_senses}
+    for s in rec.get("senses", []):  # type: ignore[union-attr]
+        s_str = str(s)
+        k = _tiengong_sense_key(s_str)
+        if k and k not in seen and len(prev_senses) < 6:
+            seen.add(k)
+            prev_senses.append(s_str)
+    if prev_senses:
+        joined = "；".join(prev_senses)
+        prev["zh"] = joined[: max_len - 3].rstrip() + "…" if len(joined) > max_len else joined
+
+
 def parse_tiengong_html(
     raw_html: str,
     dialect_tag: str,
@@ -1340,38 +1430,24 @@ def parse_tiengong_html(
             if m:
                 hw = m.group(1)
                 if not _TIENGONG_PUA_RE.search(hw):
-                    parts = rhs.split("【例】")
-                    gloss_raw = re.sub(r"\s+", " ", parts[0]).strip()
-                    # Clean trailing "又" left over before "又【例】"
-                    gloss_raw = re.sub(r"(?:又|參見)\s*$", "", gloss_raw).strip()
-                    if gloss_raw and not _TIENGONG_PUA_RE.search(gloss_raw):
-                        gloss = gloss_raw[:157].rstrip() + "…" if len(gloss_raw) > 160 else gloss_raw
-                        ex_list: list[str] = []
-                        for seg in parts[1:]:
-                            # Cut off subsequent numbered senses (②..⑩) attached after an inline example
-                            cleaned_ex = re.split(r"[②③④⑤⑥⑦⑧⑨⑩]", seg, 1)[0]
-                            cleaned_ex = re.sub(r"\s*[又再]\s*$", "", cleaned_ex).strip()
-                            cleaned_ex = re.sub(r"\s+", "", cleaned_ex)
-                            if (
-                                cleaned_ex
-                                and 4 <= len(cleaned_ex) <= 80
-                                and not _TIENGONG_PUA_RE.search(cleaned_ex)
-                                and cleaned_ex not in ex_list
-                            ):
-                                ex_list.append(cleaned_ex)
-                            if len(ex_list) >= 2:
-                                break
+                    senses, ex_list = _parse_tiengong_rhs(rhs)
+                    if senses:
+                        rec: dict[str, object] = {
+                            "senses": senses,
+                            "zh": "；".join(senses)[:160]
+                            if len("；".join(senses)) <= 160
+                            else "；".join(senses)[:157].rstrip() + "…",
+                            "ex": ex_list,
+                            "dialects": [dialect_tag],
+                        }
                         if hw not in words:
-                            words[hw] = {
-                                "zh": gloss,
-                                "ex": ex_list,
-                                "dialects": [dialect_tag],
-                            }
+                            words[hw] = rec
                         else:
                             prev = words[hw]
                             ds: list[str] = prev["dialects"]  # type: ignore[assignment]
                             if dialect_tag not in ds:
                                 ds.append(dialect_tag)
+                            _merge_tiengong_senses(prev, rec, 160)
                             pe: list[str] = prev["ex"]  # type: ignore[assignment]
                             for ex in ex_list:
                                 if ex not in pe and len(pe) < 2:
@@ -1384,23 +1460,41 @@ def parse_tiengong_html(
         if cm and any(k in cm.group(2) for k in ("切", "音", "借用字", "造字", "源自")):
             ch = cm.group(1)
             senses: list[str] = []
+            seen_keys: set[str] = set()
             j = i + 1
             while j < n and j <= i + 6:
                 nxt = blocks[j]
                 if "＝" in nxt or _TIENGONG_SINGLE_HDR_RE.match(nxt) or _TIENGONG_PINYIN_START_RE.match(nxt):
                     break
-                if nxt.startswith(("①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩")) or (
-                    j == i + 1 and not _TIENGONG_PUA_RE.search(nxt)
-                ):
-                    g_part = nxt.split("【例】", 1)[0].strip()
-                    if g_part and not _TIENGONG_PUA_RE.search(g_part) and not g_part.startswith("參考「"):
+                if _TIENGONG_SENSE_SPLIT_RE.search(nxt):
+                    raw_parts = _TIENGONG_SENSE_SPLIT_RE.split(nxt)
+                elif j == i + 1 and not _TIENGONG_PUA_RE.search(nxt):
+                    raw_parts = [nxt]
+                else:
+                    raw_parts = []
+                for seg in raw_parts:
+                    g_part = _clean_tiengong_gloss(seg.split("【例】", 1)[0])
+                    if (
+                        not g_part
+                        or _TIENGONG_PUA_RE.search(g_part)
+                        or not HAN_RE.search(g_part)
+                        or g_part.startswith("參考「")
+                    ):
+                        continue
+                    if len(g_part) > 90:
+                        g_part = g_part[:87].rstrip() + "…"
+                    k = _tiengong_sense_key(g_part)
+                    if k and k not in seen_keys and len(senses) < 6:
+                        seen_keys.add(k)
                         senses.append(g_part)
                 j += 1
             if senses and ch not in chars:
-                joined = " ".join(senses).strip()
-                if len(joined) > 90:
-                    joined = joined[:87].rstrip() + "…"
-                chars[ch] = {"zh": joined, "dialects": [dialect_tag]}
+                joined = "；".join(senses)
+                chars[ch] = {
+                    "senses": senses,
+                    "zh": joined[:87].rstrip() + "…" if len(joined) > 90 else joined,
+                    "dialects": [dialect_tag],
+                }
             i = j
             continue
 
@@ -1428,11 +1522,7 @@ def load_tiengong_dict() -> tuple[dict[str, dict[str, object]], dict[str, dict[s
                 ds: list[str] = prev["dialects"]  # type: ignore[assignment]
                 if dtag not in ds:
                     ds.append(dtag)
-                prev_zh = str(prev["zh"])
-                cur_zh = str(rec["zh"])
-                if cur_zh and cur_zh != prev_zh and cur_zh not in prev_zh and len(prev_zh) < 100:
-                    merged_zh = f"{prev_zh}；{cur_zh}"
-                    prev["zh"] = merged_zh[:157].rstrip() + "…" if len(merged_zh) > 160 else merged_zh
+                _merge_tiengong_senses(prev, rec, 160)
                 pe: list[str] = prev["ex"]  # type: ignore[assignment]
                 for ex in rec["ex"]:  # type: ignore[union-attr]
                     if ex not in pe and len(pe) < 2:
@@ -1441,9 +1531,11 @@ def load_tiengong_dict() -> tuple[dict[str, dict[str, object]], dict[str, dict[s
             if ch not in merged_chars:
                 merged_chars[ch] = rec
             else:
-                ds = merged_chars[ch]["dialects"]  # type: ignore[assignment]
+                prev_c = merged_chars[ch]
+                ds = prev_c["dialects"]  # type: ignore[assignment]
                 if dtag not in ds:
                     ds.append(dtag)
+                _merge_tiengong_senses(prev_c, rec, 90)
         print(f"  [tiengong] Parsed {filename} ({dtag}): {len(w_part):,} words, {len(c_part):,} chars.", flush=True)
     return merged_words, merged_chars
 
@@ -2602,23 +2694,26 @@ def main(argv: list[str] | None = None) -> None:
                     examples.append({**ex, "sourceId": SID_SYNDICT})
 
         if t_entry:
-            t_zh = str(t_entry["zh"])
-            if t_zh:
+            t_senses = [str(s) for s in (t_entry.get("senses") or []) if str(s).strip()]  # type: ignore[union-attr]
+            if not t_senses and t_entry.get("zh"):
+                t_senses = [str(t_entry["zh"])]
+            if t_senses:
                 tiengong_word_matches += 1
                 if not grade:
                     grade = "B"
                 if not zh_gloss:
-                    zh_gloss = t_zh
+                    zh_gloss = t_senses[0]
                 if t_via:
                     variant_gloss_gains["tiengong_B"] += 1
-                gloss_sources.append({
-                    "grade": "B",
-                    "src": TIENGONG_SRC_LABEL,
-                    "license": "CC BY-SA 4.0",
-                    "sourceId": SID_TIENGONG,
-                    "zh": t_zh,
-                    **({"via": t_via} if t_via else {}),
-                })
+                for t_s in t_senses:
+                    gloss_sources.append({
+                        "grade": "B",
+                        "src": TIENGONG_SRC_LABEL,
+                        "license": "CC BY-SA 4.0",
+                        "sourceId": SID_TIENGONG,
+                        "zh": t_s,
+                        **({"via": t_via} if t_via else {}),
+                    })
             for tex in (t_entry["ex"] or []):  # type: ignore[union-attr]
                 if len(examples) < 4:
                     tex_obj = {"hak": str(tex), "src": TIENGONG_SRC_LABEL, "sourceId": SID_TIENGONG}
@@ -2953,10 +3048,15 @@ def main(argv: list[str] | None = None) -> None:
                 rec["zs"] = "維基詞典（客語）"
                 zh_source = SID_WIKT_ZH
             elif tg_char and tg_char.get("zh"):
+                tg_senses = [str(s) for s in (tg_char.get("senses") or []) if str(s).strip()]  # type: ignore[union-attr]
+                if not tg_senses:
+                    tg_senses = [str(tg_char["zh"])]
                 rec["g"] = "B"
-                rec["zh"] = str(tg_char["zh"])
+                rec["zh"] = tg_senses[0]
                 rec["zs"] = TIENGONG_SRC_LABEL
                 zh_source = SID_TIENGONG
+                if len(tg_senses) > 1:
+                    rec["gl"] = [{"sourceId": SID_TIENGONG, "zh": s} for s in tg_senses]
                 tiengong_char_matches += 1
             elif zh_entry and zh_entry["gen"]:
                 rec["zh"] = "；".join(zh_entry["gen"][:2])[:70]  # type: ignore[index]
