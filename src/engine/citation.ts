@@ -77,7 +77,7 @@ const DEFAULT_CITATION_RELEASES: Required<CitationReleases> = {
   toHakka: "v0.2.1",
   charTables: "v1.0.1",
   wordTables: "v1.0.1",
-  glossary: "v0.1.0",
+  glossary: "v0.1.1",
   histDicts: "snapshot-2027.01.01",
   histDictsVersions: {
     rey1926: "0.5.0",

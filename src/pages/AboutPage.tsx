@@ -117,7 +117,7 @@ export function AboutPage({ manifest, navigate }: Props) {
     },
   ];
 
-  const glossaryVersion = manifest.glossaryRelease || "v0.1.0";
+  const glossaryVersion = manifest.glossaryRelease || "v0.1.1";
   const activeSiteCitation = buildSiteCitation(citeFormat, manifest.version, manifest.builtAt);
   const activeGlossaryCitation = buildGlossaryCitation(citeFormat, glossaryVersion);
 
@@ -185,9 +185,9 @@ export function AboutPage({ manifest, navigate }: Props) {
     {
       name: l("OpenHakka 詞義庫（OpenHakka-Glossary）", "OpenHakka 词义库（OpenHakka-Glossary）", "OpenHakka Glossary (OpenHakka-Glossary)"),
       detail: l(
-        "獨立純淨資料倉（v0.1.0）：1,401 個詞頭／1,603 條義項通用客家白話文釋義，與 3,206 對 1:1 平行客英句對。",
-        "独立纯净数据仓（v0.1.0）：1,401 个词头／1,603 条义项通用客家白话文释义，与 3,206 对 1:1 平行客英句对。",
-        "Standalone pure-CC BY 4.0 repository (v0.1.0): 1,401 headwords / 1,603 Pan-Hakka vernacular senses and 3,206 1:1 Hakka–English parallel sentence pairs.",
+        `獨立純淨資料倉（${glossaryVersion}）：1,401 個詞頭／1,603 條義項通用客家白話文釋義，與 3,206 對 1:1 平行客英句對。`,
+        `独立纯净数据仓（${glossaryVersion}）：1,401 个词头／1,603 条义项通用客家白话文释义，与 3,206 对 1:1 平行客英句对。`,
+        `Standalone pure-CC BY 4.0 repository (${glossaryVersion}): 1,401 headwords / 1,603 Pan-Hakka vernacular senses and 3,206 1:1 Hakka–English parallel sentence pairs.`,
       ),
       license: "CC BY 4.0",
       licenseHref: "https://creativecommons.org/licenses/by/4.0/",
